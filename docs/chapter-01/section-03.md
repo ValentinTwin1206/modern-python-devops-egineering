@@ -163,37 +163,27 @@ The dedicated `projects/proj2_irislab/environment.yml` file defines the `irislab
 name: irislab
 
 channels:
+  - https://prefix.dev/valentintwin1206/irislab
   - conda-forge
   - nodefaults
 
 dependencies:
   - python=3.12
-
-  # CLI
   - click
   - rich
-
-  # Image / numerical processing
   - pillow
   - numpy
-
-  # MediaPipe native runtime
+  - glib
   - libgl
   - libegl
   - libgles
-
-  # Native C++ extension
   - pybind11
   - cmake
   - ninja
-
-  # Development / testing
   - pytest
-
-  # Packages not available from conda-forge
   - pip
   - pip:
-      - mediapipe
+      - mediapipe==0.10.35
 ```
 
 - `name`: Sets the Conda environment name to `irislab`.

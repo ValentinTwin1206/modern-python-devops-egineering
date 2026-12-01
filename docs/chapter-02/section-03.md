@@ -28,7 +28,7 @@ Conda distribution has four primary building blocks. A **package format** stores
 | Package Format | Stores the built payload together with generated package metadata. | `.conda`, `.tar.bz2` |
 | Build Recipe | Defines package metadata, build instructions, dependencies, and tests. | `recipe/meta.yaml`, `recipe/recipe.yaml` |
 | Package Manager | Resolves dependencies and creates or updates isolated environments. | `conda`, `mamba`, `micromamba`, `pixi` |
-| Remote Repository | Publishes packages and channel indexes for supported platforms and architectures. | conda-forge, Anaconda.org, Cloudsmith |
+| Remote Repository | Publishes packages and channel indexes for supported platforms and architectures. | conda-forge, Anaconda.org, prefix.dev |
 
 ### Project Layout
 
@@ -196,9 +196,7 @@ A `.conda` file is a ZIP container with separate compressed metadata and payload
 
 ### Create the Environment
 
-For the Conda environment and C++ extension build, see [Python Conda Environments](../chapter-01/section-03.md).
-Its `Dockerfile.devEnv` image installs Miniconda, configures `conda-forge`, and includes the compiler toolchain,
-MediaPipe model, and project files. Choose the workflow that matches the local `mpe/proj2_irislab` image:
+For the Conda environment and C++ extension build, see [Python Conda Environments](../chapter-01/section-03.md). Its `Dockerfile.devEnv` image installs Miniconda and the compiler toolchain, configures `conda-forge`, and includes the MediaPipe model and project files. Choose the workflow that matches the local `mpe/proj2_irislab` image:
 
 === "Build and package locally"
 
@@ -223,20 +221,18 @@ MediaPipe model, and project files. Choose the workflow that matches the local `
       /bin/bash
     ```
 
-Install the packaging tools in Conda's `base` environment rather than in the
-project's `irislab` environment. This separation keeps the *Packaging Workflow*
-independent from the *Development Workflow*.
+Install the packaging tools in Conda's `base` environment rather than in the project's `irislab` environment. This separation keeps the *Packaging Workflow* independent from the *Development Workflow*.
 
 ```bash
-conda install \
-    --name base \
-    --channel conda-forge \
-    conda-build \
-    conda-package-handling
+conda install --name base --channel conda-forge \
+  pixi=0.85.0 \
+  conda-build \
+  conda-package-handling
 ```
 
-- `conda-build`: Builds Conda packages from recipes.
-- `conda-package-handling`: Provides `cph` for listing package archives and inspecting their metadata and contents.
+- `pixi`: Used to upload the Conda packages to the `valentintwin1206/irislab` channel on `https://prefix.dev`.
+- `conda-build`: Reads the Conda recipe, builds its outputs for the target platform, and runs the package tests.
+- `conda-package-handling`: Provides the `cph` command to list Conda archives and inspect their metadata and packaged files.
 
 ### Create the Package
 
@@ -260,17 +256,14 @@ directory:
 find "/tmp/conda-bld" -mindepth 1 -delete
 ```
 
-From the project root, build both packages with `conda build`. The `--channel conda-forge` option
-provides the public compilers, CMake, Python, Pillow, and other dependencies required by the recipe.
-The recipe targets Python 3.12 so the published extension is compatible with the IrisLab API container.
+From the project root, run `conda build` (provided by `conda-build`) to read `recipe/meta.yaml`. It builds `libirislab` first, then builds `irislab-tools`, which contains the Python package and the `_native` extension compiled with
+CMake and linked against `libirislab`. The `--channel conda-forge` option supplies the build dependencies. The recipe targets Python 3.12 to match the [IrisLab API](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/projects/proj3_irislab_api).
 
 ```bash
 conda build recipe/ --channel conda-forge --croot /tmp/conda-bld
 ```
 
-`conda-build` invokes the recipe scripts automatically. It first builds `libirislab`, then builds
-the `_native` Python extension against that package. You do not need to run CMake separately
-for the packaging workflow. This command writes packages to `/tmp/conda-bld` inside the container. Copy the resulting package archives into the bind-mounted directory to make them available on the host:
+Afterwards, the package archives are available in the `/tmp/conda-bld` folder inside the container. Copy the package archives to the bind-mounted directory to make them available on the host:
 
 ```bash
 mkdir -p /opt/conda/conda-bld
@@ -335,90 +328,38 @@ The two archives have different payloads and dependency metadata, so inspect the
 !!! warning "Do not reproduce this upload"
     Uploading the package is shown to demonstrate a complete packaging workflow; students should not reproduce the upload. Typically, a CI pipeline with comprehensive quality gates, version bumps, and release checks is responsible for uploading a package to its target registry. You can build and inspect the artifacts locally. The project's `Dockerfile.devEnv` provides the tools needed for that workflow.
 
-Before uploading, set the repository slug and enter your API key in the development container. The key is hidden while you type:
+The two Conda packages `libirislab-*.conda` and `irislab-tools-*.conda` are published to the public Conda channel `valentintwin1206/irislab` hosted at `https://prefix.dev`. Inside the development container, verify that both built packages are present:
 
 ```bash
-export CLOUDSMITH_REPOSITORY="<owner>/<repository>"
-read -rsp "Cloudsmith API key: " CLOUDSMITH_API_KEY
+ls projects/proj2_irislab/.build/libirislab-0.0.2-*.conda
+ls projects/proj2_irislab/.build/irislab-tools-0.0.2-*.conda
+```
+
+The package upload is handled via `pixi`, a package and environment manager in the Conda ecosystem. Pixi requires an API key for `prefix.dev` to authenticate uploads and reads it from `PREFIX_API_KEY`. Enter the channel-scoped token without echoing it, then export it to the local environment:
+
+```bash
+read -rsp "prefix.dev API token: " PREFIX_API_KEY
 printf '\n'
-export CLOUDSMITH_API_KEY
+export PREFIX_API_KEY
 ```
 
-Install the Cloudsmith CLI in the Conda base environment before uploading:
+Upload both package artifacts together so consumers can resolve the native library dependency:
 
 ```bash
-conda run --name base python -m pip install cloudsmith-cli==1.26.0
+pixi upload prefix --channel valentintwin1206/irislab \
+    projects/proj2_irislab/.build/libirislab-0.0.2-*.conda \
+    projects/proj2_irislab/.build/irislab-tools-0.0.2-*.conda
 ```
 
-A compiled Conda package is built for a target platform. The channel organizes those artifacts under platform directories and exposes each directory through a generated `repodata.json` index. Because this recipe emits two outputs, each platform receives both a `libirislab-*.conda` and a `irislab-tools-*.conda` artifact.
-
-```text
-repository-root/
-├── linux-64/
-│   ├── repodata.json
-│   ├── libirislab-0.0.2-<build>.conda
-│   └── irislab-tools-0.0.2-<build>.conda
-├── osx-arm64/
-│   ├── repodata.json
-│   ├── libirislab-0.0.2-<build>.conda
-│   └── irislab-tools-0.0.2-<build>.conda
-└── win-64/
-    ├── repodata.json
-    ├── libirislab-0.0.2-<build>.conda
-    └── irislab-tools-0.0.2-<build>.conda
-```
-
-Upload the two archives created in the previous step so the exact native-library pin can be satisfied at install time:
+Verify that both packages are indexed with version `0.0.2` in the public Conda channel by running the following:
 
 ```bash
-mapfile -t PACKAGES < <(find "/opt/conda/conda-bld" -type f \( \
-  -name 'libirislab-*.conda' -o -name 'irislab-tools-*.conda' \
-\) -print)
-for PACKAGE in "${PACKAGES[@]}"; do
-    cloudsmith push conda "${CLOUDSMITH_REPOSITORY}" "$PACKAGE"
-done
+curl -fsSL https://prefix.dev/valentintwin1206/irislab/linux-64/repodata.json | jq
 ```
-
-Verify that Cloudsmith received both artifacts:
-
-```bash
-cloudsmith list packages "${CLOUDSMITH_REPOSITORY}" -q "libirislab OR irislab-tools"
-```
-
-!!! info "Python Wheels"
-    A wheel workflow can publish platform-specific files under one Python project name, but a Python index does not solve the native `libirislab` dependency as a separate environment package. Conda keeps the native library, Python extension, and their dependency metadata visible to the solver.
 
 ## Consumer Workflow
 
 ### Install the Package
-
-Configure `.condarc` before creating the environment. Replace `<cloudsmith-repo>` with the repository slug. Conda creates `.condarc` automatically when the first command writes to it.
-
-Expose the Cloudsmith channel URL to your local environment:
-
-```bash
-CLOUDSMITH_CHANNEL="https://token:${CLOUDSMITH_API_KEY}@conda.cloudsmith.io/<cloudsmith-repo>/"
-```
-
-Clear existing channels:
-
-```bash
-conda config --remove-key channels
-```
-
-Add the required channels:
-
-```bash
-conda config --add channels nodefaults
-conda config --add channels conda-forge
-conda config --add channels "$CLOUDSMITH_CHANNEL"
-```
-
-Set strict channel priority:
-
-```bash
-conda config --set channel_priority strict
-```
 
 Create a small consumer project:
 
@@ -426,39 +367,44 @@ Create a small consumer project:
 mkdir irislab-consumer && cd irislab-consumer
 ```
 
-Record the `irislab-tools` package as an environment dependency:
+Define the public channels `conda-forge`, `nodefault`, and `prefix.dev/valentintwin1206/irislab` in the `environment.yml`. The package `irislab-tools` has `libirislab` as a direct dependency, so both packages get installed automatically. The `mediapipe` package needs to be set as a nested `pip` dependency.
 
 ```yaml
-name: irislab-demo
+name: irislab-consumer
+
+channels:
+  - https://prefix.dev/valentintwin1206/irislab
+  - conda-forge
+  - nodefaults
+
 dependencies:
   - python=3.12
-  - irislab-tools
+  - irislab-tools=0.0.1
+  - pip
+  - pip:
+      - mediapipe==0.10.35
 ```
 
-Then, create the environment:
+Create and activate the Conda environment:
 
 ```bash
 conda env create --file environment.yml
+conda activate irislab-consumer
 ```
 
-> Both `irislab-tools` and its exact `libirislab` dependency get installed.
-
-Since `mediapipe` is not available from `conda-forge`, install it from PyPI:
-
-```bash
-conda run --name "irislab-demo" python -m pip install mediapipe
-```
+To analyze images, also download the Face Landmarker model as described in the
+IrisLab project README.
 
 ### Use the Package
 
-Use the installed `irislab-tools` package from the consumer environment. It provides both a *Python API* and a Command-line Interface*.
+Use the installed `irislab-tools` package from the `irislab-consumer` environment. It provides both a *Python API* and a *Command-line Interface*.
 
 === "Python API"
 
     Activate the consumer environment:
 
     ```bash
-    conda activate irislab-demo
+    conda activate irislab-consumer
     ```
 
     Then,  use the *Python API* by implementing `irislab.analyze()` with the image path. The result exposes the detected eye color and comparison metrics: 
@@ -481,6 +427,6 @@ Use the installed `irislab-tools` package from the consumer environment. It prov
     Activate the environment and pass a portrait image to `irislab`. The command prints its iris-color analysis in the terminal:
 
     ```bash
-    conda activate irislab-demo
+    conda activate irislab-consumer
     irislab --image samples/blue-eyes.png
     ```

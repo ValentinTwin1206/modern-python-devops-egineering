@@ -283,7 +283,13 @@ docker version
 
 ### Create the Package
 
-Before building the `0.0.2` API image, update the project version in [`pyproject.toml`](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/projects/proj3_irislab_api/pyproject.toml) and the FastAPI version in [`main.py`](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/projects/proj3_irislab_api/src/irislab_api/main.py) to `0.0.2`. Use `0.0.2` for the image tag and archive name in the commands below. The API consumes pAIguard `0.0.2` from PyPI; the IrisLab `0.0.1` packages remain Conda dependencies.
+Before building the `0.0.2` API image, update the API version declarations and lockfile as shown below. Use `0.0.2` for the image tag and archive name in the commands that follow. Dependency versions are separate: pAIguard remains at `0.0.2`, and the IrisLab Conda packages remain at `0.0.1`.
+
+| File | Version change |
+|------|----------------|
+| [`pyproject.toml`](../../projects/proj3_irislab_api/pyproject.toml) | Set `[project].version` to `0.0.2`. |
+| [`src/irislab_api/main.py`](../../projects/proj3_irislab_api/src/irislab_api/main.py) | Set the FastAPI application version to `0.0.2`. |
+| [`uv.lock`](../../projects/proj3_irislab_api/uv.lock) | Regenerate with `uv lock` so the locked `irislab-api` project version matches `pyproject.toml`. |
 
 The same `Dockerfile` can produce different output formats depending on the build command. The first workflow creates a normal local image managed by Docker, while the second creates a portable OCI image archive as a file on disk.
 

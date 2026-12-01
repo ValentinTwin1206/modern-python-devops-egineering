@@ -314,9 +314,7 @@ The filename tags tell the package manager which Python interpreter, ABI, and pl
 
 ### Create the Environment
 
-The `Dockerfile.devEnv` image uses Ubuntu 24.04 with Python 3.12, `python3-venv`,
-`sudo`, `unzip`, and `uv`, then copies the project into `/app`.
-Choose the workflow that matches the local `mpe/proj1_paiguard` image:
+The `Dockerfile.devEnv` image uses Ubuntu 24.04 with Python 3.12, `python3-venv`, `sudo`, `unzip`, and `uv`, then copies the project into `/app`. Choose the workflow that matches the local `mpe/proj1_paiguard` image:
 
 === "Build and package locally"
 
