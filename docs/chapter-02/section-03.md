@@ -2,7 +2,7 @@
 
 Conda packages distribute Python projects together with managed dependencies from the Conda ecosystem. Unlike Python wheels, which primarily distribute Python packages, Conda packages can bundle Python modules, native libraries, command-line tools, and software from multiple language ecosystems.
 
-The Conda workflow connects project definition, multi-language dependency resolution, package building, package hosting, and local installation. A recipe declares Python modules and native libraries; the built `.conda` artifacts carry that dependency graph; a channel exposes package metadata through platform-specific indexes; and a local environment installs the Python and native components into one prefix.
+The Conda ecosystem covers dependency management, package building, distribution, and installation. the YAML-based package recipes (e.g., `meta.yaml`, `recipe.yaml`) define metadata, dependencies, and build instructions through inline commands or external scripts. The resulting packages bundle the required (Conda package) components, (Conda) channels distribute them, and (Conda) environments install them into a single prefix.
 
 ## Applied Project
 
