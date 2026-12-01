@@ -330,10 +330,10 @@ The two archives have different payloads and dependency metadata, so inspect the
     cat /tmp/irislab-tools-info/info/index.json
     ```
 
-### Publish the Package (Optional)
+### Publish the Package (Do not Reproduce)
 
-!!! info "Upload To Cloudsmith"
-    Uploading to Cloudsmith is optional and requires a valid Cloudsmith account. You can build and inspect the artifacts locally without a Cloudsmith account or API key. The project's `Dockerfile.devEnv` defines a development image with the tools needed to build and inspect the package locally.
+!!! warning "Do not reproduce this upload"
+    Uploading the package is shown to demonstrate a complete packaging workflow; students should not reproduce the upload. Typically, a CI pipeline with comprehensive quality gates, version bumps, and release checks is responsible for uploading a package to its target registry. You can build and inspect the artifacts locally. The project's `Dockerfile.devEnv` provides the tools needed for that workflow.
 
 Before uploading, set the repository slug and enter your API key in the development container. The key is hidden while you type:
 

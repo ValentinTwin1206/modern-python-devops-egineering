@@ -70,8 +70,8 @@ build-backend = "uv_build"
 
 [project]
 name = "paiguard"
-version = "0.1.0"
-description = "Lightweight image content moderation for Python applications."
+version = "0.0.2"
+description = "Lightweight local AI image content moderation for Python applications."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
@@ -80,6 +80,33 @@ authors = [
     { name = "Julius Pravtchev" },
     { name = "Valentin Pravtchev" }
 ]
+keywords = [
+    "AI",
+    "computer vision",
+    "image moderation",
+    "NSFW detection",
+    "violence detection",
+    "content moderation",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Multimedia :: Graphics",
+    "Topic :: Security",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
+
+[project.urls]
+Documentation = "https://valentintwin1206.github.io/modern-python-devops-egineering/"
+Repository = "https://github.com/ValentinTwin1206/modern-python-devops-egineering"
+Issues = "https://github.com/ValentinTwin1206/modern-python-devops-egineering/issues"
 
 dependencies = [
     "pydantic>=2.0",
@@ -117,7 +144,7 @@ line-length = 88
 
 - `requires-python`: Declares that PaiGuard supports Python 3.11 and newer. Since `venv` does not install or select Python, create the environment with a compatible interpreter.
 - `dependencies`: Lists the packages PaiGuard needs at runtime; `uv sync` installs them into the project environment.
-- `[project.optional-dependencies].models`: Lists the optional dependencies under the `models` group; `uv sync --group models` installs them into the project environment.
+- `[project.optional-dependencies].models`: Lists optional runtime dependencies in the `models` extra; `uv sync --extra models` installs them into the project environment.
 - `[dependency-groups].dev`: Separates development tools, such as `pytest` and `ruff`, from runtime requirements.
 - `[tool.uv.sources]`: Routes `torch` to the `pytorch-cpu` index.
 - `[[tool.uv.index]]`: Defines the PyTorch CPU package index. Setting `explicit = true` ensures this index is used only for packages explicitly mapped to it.

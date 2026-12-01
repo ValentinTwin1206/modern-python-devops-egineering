@@ -29,15 +29,9 @@ dev = [
 ]
 
 [tool.uv.sources]
-paiguard = { index = "modern-python-engineering" }
 torch = { index = "pytorch-cpu" }
 
 [[tool.uv.index]]
 name = "pytorch-cpu"
 url = "https://download.pytorch.org/whl/cpu"
-explicit = true
-
-[[tool.uv.index]]
-name = "modern-python-engineering"
-url = "https://dl.cloudsmith.io/public/pravi-brothers/modern-python-engineering/python/simple/"
 explicit = true

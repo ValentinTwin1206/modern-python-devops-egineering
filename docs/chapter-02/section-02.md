@@ -246,10 +246,10 @@ List the filesystem payload:
 dpkg -c .build/irislab-cli_0.0.2-1_amd64.deb
 ```
 
-### Publish the Package (Optional)
+### Publish the Package (Do not Reproduce)
 
-!!! info "Upload To Cloudsmith"
-    Uploading to Cloudsmith is optional and requires a valid Cloudsmith account. You can build and inspect the artifacts locally without a Cloudsmith account or API key. The project's Dev Container provides the tools needed for packaging and mounts the local project directory, so IDE changes are available inside the container immediately.
+!!! warning "Do not reproduce this upload"
+    Uploading the package is shown to demonstrate a complete packaging workflow; students should not reproduce the upload. Typically, a CI pipeline with comprehensive quality gates, version bumps, and release checks is responsible for uploading a package to its target registry. You can build and inspect the artifacts locally. The project's Dev Container provides the packaging tools and mounts the local project directory, so IDE changes are available inside the container immediately.
 
 Before uploading, set the repository slug and enter your API key in the Dev Container shell. The key is hidden while you type:
 

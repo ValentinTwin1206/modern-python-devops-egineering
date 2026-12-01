@@ -261,7 +261,7 @@ On a host machine, an OCI image is not stored as one ordinary project file. It i
 ### Create the Environment
 
 The IrisLab API uses a separate runtime `Dockerfile` for the distributable image.
-Building it requires read access to the Python index hosting pAIguard `0.0.1`
+Building it requires access to PyPI, which hosts pAIguard `0.0.2`,
 and the Conda channel hosting both IrisLab `0.0.1` packages for Linux and Python
 3.12. To publish your own copies of those dependencies, see
 [Section 01](section-01.md) and [Section 03](section-03.md).
@@ -289,7 +289,7 @@ export IRISLAB_CHANNEL="https://conda.cloudsmith.io/<owner>/<repository>/"
 
 ### Create the Package
 
-Before building the `0.0.2` API image, update the project version in [`pyproject.toml`](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/projects/proj3_irislab_api/pyproject.toml) and the FastAPI version in [`main.py`](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/projects/proj3_irislab_api/src/irislab_api/main.py) to `0.0.2`. Use `0.0.2` for the image tag and archive name in the commands below. The `0.0.1` pAIguard and IrisLab versions mentioned earlier are dependency versions and remain unchanged.
+Before building the `0.0.2` API image, update the project version in [`pyproject.toml`](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/projects/proj3_irislab_api/pyproject.toml) and the FastAPI version in [`main.py`](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/projects/proj3_irislab_api/src/irislab_api/main.py) to `0.0.2`. Use `0.0.2` for the image tag and archive name in the commands below. The API consumes pAIguard `0.0.2` from PyPI; the IrisLab `0.0.1` packages remain Conda dependencies.
 
 The same `Dockerfile` can produce different output formats depending on the build command. The first workflow creates a normal local image managed by Docker, while the second creates a portable OCI image archive as a file on disk.
 
@@ -367,10 +367,10 @@ The inspection command depends on the output format created in the previous step
     - `index.json`: Acts as the archive entry point. It points to the image manifest stored under `blobs/sha256/` and can associate that manifest with a tag.
     - `blobs/sha256/<digest>`: Stores all content-addressed image objects. Some blobs are JSON documents, such as the image manifest and image configuration, while other blobs are compressed filesystem layers.
 
-### Publish the Package (Optional)
+### Publish the Package (Do not Reproduce)
 
-!!! info "Upload To Cloudsmith"
-    Uploading to Cloudsmith is optional and requires a valid Cloudsmith account. You can build and inspect the artifacts locally without a Cloudsmith account or API key.
+!!! warning "Do not reproduce this upload"
+    Uploading the image is shown to demonstrate a complete packaging workflow; students should not reproduce the upload. Typically, a CI pipeline with comprehensive quality gates, version bumps, and release checks is responsible for uploading a package or image to its target registry. You can build and inspect the artifacts locally.
 
 Before publishing, set the repository slug and enter your API key in your shell. The key is hidden while you type:
 

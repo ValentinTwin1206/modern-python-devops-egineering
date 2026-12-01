@@ -21,39 +21,32 @@ pAIguard separates its moderation rules from framework integration and from uplo
 
 ### Install pAIguard
 
-#### Install From pyproject.toml
+#### Install From `pyproject.toml`
 
-Configure the Cloudsmith package index and PyTorch CPU index in your project's `pyproject.toml`:
+PyPI is `uv`'s default package index, so no custom index is needed for pAIguard. If installing the optional model dependencies with the CPU-only PyTorch build, map `torch` to the PyTorch CPU index in your project's `pyproject.toml`:
 
 ```toml
 [tool.uv.sources]
 torch = { index = "pytorch-cpu" }
-paiguard = { index = "modern-python-engineering" }
 
 [[tool.uv.index]]
 name = "pytorch-cpu"
 url = "https://download.pytorch.org/whl/cpu"
 explicit = true
-
-[[tool.uv.index]]
-name = "modern-python-engineering"
-url = "https://dl.cloudsmith.io/public/pravi-brothers/modern-python-engineering/python/simple/"
-explicit = true
 ```
 
-Add pAIguard to your project dependencies using `uv`.
+Add pAIguard and its optional model dependencies to your project using `uv`:
 
 ```bash
-uv add "paiguard==0.0.1"
+uv add "paiguard[models]==0.0.2"
 ```
 
 #### Install From Scratch
 
-Install `paiguard` and its dependencies from Cloudsmith, the PyTorch CPU index, and PyPI:
+Install pAIguard with its optional model dependencies from PyPI:
 
 ```bash
-uv add paiguard \
-  --index-url https://dl.cloudsmith.io/public/pravi-brothers/modern-python-engineering/python/simple/
+uv add "paiguard[models]==0.0.2"
 ```
 
 Its model weights are downloaded separately. Follow [Install Models](#install-models) to download them.

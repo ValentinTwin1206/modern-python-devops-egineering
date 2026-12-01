@@ -4,7 +4,7 @@ Python wheels are the standard built package format for Python projects. They le
 
 ## Applied Project
 
-The applied project is a packaged Python library called `pAIguard` *[pie guard]*. It runs local image classifiers to screen uploaded images for NSFW ("*not safe for work*") content and violence; the *IrisLab-API* uses these checks to moderate uploads before iris analysis. pAIguard adapts the `src`-layout structure typical for "packaged-typed" projects, keeping its importable package separate from tests and project configuration. As pAIguard's own code is pure Python and does not require separately managed system libraries or a cross-language build toolchain, it is a good fit for `venv`. Its Python dependencies and development tools can be isolated in a project-local environment. PyTorch is installed from its CPU index, and model weights are downloaded separately.
+The applied project is a packaged Python library called `pAIguard` *[pie guard]*. It runs local image classifiers to screen uploaded images for NSFW ("*not safe for work*") content and violence; the *IrisLab-API* uses these checks to moderate uploads before iris analysis. pAIguard adapts the `src`-layout structure typical for "packaged-typed" projects, keeping its importable package separate from tests and project configuration. As pAIguard's own code is pure Python and does not require separately managed system libraries or a cross-language build toolchain, it is a good fit for `venv`. Its Python dependencies and development tools can be isolated in a project-local environment. PyTorch is installed from its CPU index, and model weights are downloaded separately. The package is distributed through PyPI.
 
 ## Building Blocks
 
@@ -187,8 +187,8 @@ build-backend = "uv_build"
 
 [project]
 name = "paiguard"
-version = "0.0.1"
-description = "Lightweight image content moderation for Python applications."
+version = "0.0.3"
+description = "Lightweight local AI image content moderation for Python applications."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
@@ -197,6 +197,33 @@ authors = [
     { name = "Julius Pravtchev" },
     { name = "Valentin Pravtchev" }
 ]
+keywords = [
+    "AI",
+    "computer vision",
+    "image moderation",
+    "NSFW detection",
+    "violence detection",
+    "content moderation",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Multimedia :: Graphics",
+    "Topic :: Security",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
+
+[project.urls]
+Documentation = "https://valentintwin1206.github.io/modern-python-devops-egineering/"
+Repository = "https://github.com/ValentinTwin1206/modern-python-devops-egineering"
+Issues = "https://github.com/ValentinTwin1206/modern-python-devops-egineering/issues"
 
 dependencies = [
     "pydantic>=2.0",
@@ -238,9 +265,10 @@ module-root = "src"
 - `name`: Defines the distribution name used in package indexes and wheel filenames.
 - `version`: Identifies the published release.
 - `requires-python`: Declares compatible Python versions.
-- `dependencies`: Lists packages required when the wheel is installed, including pAIguard's built-in inference runtime.
+- `dependencies`: Lists packages required when the wheel is installed. pAIguard's heavier inference libraries are available through the optional `models` extra.
 - `[build-system]`: Selects the build backend and the packages needed to run it.
-- `[tool.uv.sources]` and `[[tool.uv.index]]`: Install the CPU-only build of `torch` from the PyTorch index. `explicit = true` keeps every other package on the default index. This setting applies to the project itself and is not stored in the wheel.
+- `[project.urls]`, `keywords`, and `classifiers`: Add useful links and searchable metadata to the package page on PyPI.
+- `[tool.uv.sources]` and `[[tool.uv.index]]`: Install the CPU-only build of `torch` from the PyTorch index in this environment. `explicit = true` keeps every other package on the default index. This setting applies to the project itself and is not stored in the wheel.
 - `[tool.uv.build-backend]`: Tells `uv_build` that importable modules live under `src/`.
 
 ### Package Layout
@@ -322,11 +350,11 @@ uv sync --all-groups
 
 ### Create the Package
 
-The project is currently versioned `0.0.1`. Build this version for the requested upload; for a future release, update `[project].version` before building because published version files cannot be overwritten.
+The published PyPI release is `0.0.2`. For this student exercise, update the project version to `0.0.3` before building; published version files cannot be overwritten.
 
 | File | Version change |
 |------|----------------|
-| [`pyproject.toml`](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/projects/proj1_paiguard/pyproject.toml) | Keep `[project].version` at `0.0.2` for this upload. |
+| [`pyproject.toml`](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/projects/proj1_paiguard/pyproject.toml) | Set `[project].version` to `0.0.3` for this exercise. |
 
 Modern Python builds split responsibilities between a **build frontend** and a **build backend**. The frontend is the command-line tool you run, while the backend is the project-specific implementation that produces the wheel (`.whl`) and source distribution (`.tar.gz`). PEP 517 defines the interface between both sides, and PEP 518 defines the `[build-system]` table in `pyproject.toml` where the backend and its requirements are declared.
 
@@ -357,69 +385,57 @@ A wheel (`.whl`) is a **ZIP archive** with Python modules and a `*.dist-info/` m
 List the files inside the wheel archive without extracting it.
 
 ```bash
-zipinfo -1 dist/paiguard-0.0.2-py3-none-any.whl
+zipinfo -1 dist/paiguard-0.0.3-py3-none-any.whl
 ```
 
 Read the wheel metadata that describes the wheel format version, generator, root layout, and compatibility tags.
 
 ```bash
-unzip -p dist/paiguard-0.0.2-py3-none-any.whl paiguard-0.0.2.dist-info/WHEEL
+unzip -p dist/paiguard-0.0.3-py3-none-any.whl paiguard-0.0.3.dist-info/WHEEL
 ```
 
 Read the package metadata that installers and package indexes use for the project name, version, description, and dependency declarations.
 
 ```bash
-unzip -p dist/paiguard-0.0.2-py3-none-any.whl paiguard-0.0.2.dist-info/METADATA
+unzip -p dist/paiguard-0.0.3-py3-none-any.whl paiguard-0.0.3.dist-info/METADATA
 ```
 
 List the files inside the source distribution TAR archive.
 
 ```bash
-tar -tzf dist/paiguard-0.0.2.tar.gz
+tar -tzf dist/paiguard-0.0.3.tar.gz
 ```
 
-### Publish the Package (Optional)
+### Publish the Package (Do not Reproduce)
 
-!!! info "Upload To Cloudsmith"
-    Uploading to Cloudsmith is optional and requires a valid Cloudsmith account. You can build and inspect the artifacts locally without a Cloudsmith account or API key. The project's `Dockerfile.devEnv` defines a development image with the tools needed to build and inspect the package locally.
+!!! warning "Do not reproduce this upload"
+    Uploading the wheel is shown to demonstrate a complete packaging workflow; students should not reproduce the upload. Typically, a CI pipeline with comprehensive quality gates, version bumps, and release checks is responsible for uploading a package to its target registry. You can build and inspect the artifacts locally. The project's `Dockerfile.devEnv` provides the tools needed for that workflow.
 
-Before publishing, set the repository slug and enter your API key in the development container. The key is hidden while you type:
+PyPI publishing requires an account with permission to release this project and a PyPI API token. Enter the token in the development container; it is hidden while you type:
 
 ```bash
-export CLOUDSMITH_REPOSITORY="<owner>/<repository>"
-read -rsp "Cloudsmith API key: " CLOUDSMITH_API_KEY
+read -rsp "PyPI API token: " UV_PUBLISH_TOKEN
 printf '\n'
-export CLOUDSMITH_API_KEY
+export UV_PUBLISH_TOKEN
 ```
 
-Cloudsmith's PyPI upload endpoint uses HTTP basic authentication. Configure `uv` with the literal username `token` and the API key as its password:
+Upload the inspected wheel and source distribution to PyPI with `uv`:
 
 ```bash
-export UV_PUBLISH_USERNAME=token
-export UV_PUBLISH_PASSWORD="$CLOUDSMITH_API_KEY"
+uv publish dist/paiguard-0.0.3-py3-none-any.whl dist/paiguard-0.0.3.tar.gz
 ```
 
-Once you have inspected the wheel package, upload it to the proprietary Python repository hosted on Cloudsmith.
-
-Publish the package to the Cloudsmith PyPI repository with `uv`.
+Verify that PyPI serves the uploaded release:
 
 ```bash
-uv publish \
-    --publish-url "https://python.cloudsmith.io/${CLOUDSMITH_REPOSITORY}/" \
-    dist/paiguard-0.0.2-py3-none-any.whl dist/paiguard-0.0.2.tar.gz
-```
-
-Check that the uploaded release is visible through the Cloudsmith `/simple/` API used by installers.
-
-```bash
-curl -fsSL "https://dl.cloudsmith.io/public/${CLOUDSMITH_REPOSITORY}/python/simple/paiguard/" | grep "paiguard-0.0.2"
+curl -fsSL https://pypi.org/pypi/paiguard/0.0.3/json
 ```
 
 ## Consumer Workflow
 
 ### Install the Package
 
-After publication, users can create a small project, install `paiguard` from the Cloudsmith PyPI repository, and run a short server in the created environment.
+After the exercise release has been published, users can create a small project, install `paiguard` from PyPI, and run a short server in the created environment.
 
 Create a new working directory for a small consumer project.
 
@@ -429,10 +445,9 @@ mkdir paiguard-consumer && cd paiguard-consumer
 
 === "`pyproject.toml`"
 
-    Add `paiguard` to the project's `[project].dependencies`. Update the
-    `[tool.uv.sources]` table and the `[[tool.uv.index]]` entries to point to the
-    appropriate package indexes. Replace `<owner>/<repository>` with your Cloudsmith
-    repository path and configure Cloudsmith credentials before running `uv sync`.
+    Add `paiguard` to the project's `[project].dependencies`. PyPI is uv's default
+    package index, so no custom index mapping is needed for pAIguard. Map `torch`
+    explicitly to the PyTorch CPU index so model installation uses the CPU build.
 
     ```toml
     [project]
@@ -440,20 +455,14 @@ mkdir paiguard-consumer && cd paiguard-consumer
     version = "0.1.0"
     requires-python = ">=3.12"
     dependencies = [
-        "paiguard[models]==0.0.1",
+        "paiguard[models]==0.0.3",
         "fastapi",
         "uvicorn",
         "python-multipart",
     ]
 
     [tool.uv.sources]
-    paiguard = { index = "modern-python-engineering" }
     torch = { index = "pytorch-cpu" }
-
-    [[tool.uv.index]]
-    name = "modern-python-engineering"
-    url = "https://dl.cloudsmith.io/basic/<owner>/<repository>/python/simple/"
-    explicit = true
 
     [[tool.uv.index]]
     name = "pytorch-cpu"

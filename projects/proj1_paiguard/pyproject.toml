@@ -4,8 +4,8 @@ build-backend = "uv_build"
 
 [project]
 name = "paiguard"
-version = "0.0.1"
-description = "Lightweight image content moderation for Python applications."
+version = "0.0.2"
+description = "Lightweight local AI image content moderation for Python applications."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
@@ -14,11 +14,38 @@ authors = [
     { name = "Julius Pravtchev" },
     { name = "Valentin Pravtchev" }
 ]
-
+keywords = [
+    "AI",
+    "computer vision",
+    "image moderation",
+    "NSFW detection",
+    "violence detection",
+    "content moderation",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Multimedia :: Graphics",
+    "Topic :: Security",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
 # TODO: Add required runtime packages in a `dependencies` array under [project],
 #       using package names and version constraints:
 #   - pydantic>=2.0,
 #   - pillow>=10.0
+
+
+[project.urls]
+Documentation = "https://valentintwin1206.github.io/modern-python-devops-egineering/"
+Repository = "https://github.com/ValentinTwin1206/modern-python-devops-egineering"
+Issues = "https://github.com/ValentinTwin1206/modern-python-devops-egineering/issues"
 
 # TODO: Add optional runtime packages for models in a `project.optional-dependencies` 
 #       array under [project.optional-dependencies],
