@@ -1,18 +1,9 @@
 # IrisLab API
 
-IrisLab API provides HTTP endpoints for iris-color analysis with IrisLab. It accepts PNG and JPEG images up to 10 MiB and 20 megapixels. Every upload is moderated with [pAIguard](../proj1_paiguard/README.md) before IrisLab analyzes it.
+IrisLab API provides HTTP endpoints for iris-color analysis with IrisLab. It accepts PNG and JPEG images up to 10 MiB and 20 megapixels. Every upload is moderated with [pAIguard](../proj1_paiguard/README.md) before [IrisLab](../proj2_irislab/) analyzes it.
 
 ## Installation
 
-### Configure Cloudsmith Repository
-
-Replace `<CLOUDSMITH_REPOSITORY>` with your Cloudsmith repository slug:
-
-```bash
-export CLOUDSMITH_REPOSITORY="<CLOUDSMITH_REPOSITORY>"
-```
-
-### Install IrisLab API
 
 Pull `irislab-api` from the public Cloudsmith broadcast:
 

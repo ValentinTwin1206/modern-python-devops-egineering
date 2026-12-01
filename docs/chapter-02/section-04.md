@@ -114,7 +114,6 @@ The complete `Dockerfile` is shown below:
 # # # # # #
 FROM mambaorg/micromamba:2.3.3 AS build
 
-ARG IRISLAB_CHANNEL
 USER root
 
 # uv installs the API; pip supplies MediaPipe, which is not in the recipe.
@@ -122,6 +121,7 @@ COPY --from=ghcr.io/astral-sh/uv:0.11.1 /uv /usr/local/bin/uv
 
 # Configure channel priority just as in the Chapter 02 consumer workflow.
 # The channel URL is public and must not contain credentials.
+ARG IRISLAB_CHANNEL=https://prefix.dev/valentintwin1206/irislab
 RUN micromamba config prepend channels conda-forge \
     && micromamba config prepend channels "${IRISLAB_CHANNEL}" \
     && micromamba config set channel_priority strict
@@ -260,32 +260,26 @@ On a host machine, an OCI image is not stored as one ordinary project file. It i
 
 ### Create the Environment
 
-The IrisLab API uses a separate runtime `Dockerfile` for the distributable image.
-Building it requires access to PyPI, which hosts pAIguard `0.0.2`,
-and the Conda channel hosting both IrisLab `0.0.1` packages for Linux and Python
-3.12. To publish your own copies of those dependencies, see
-[Section 01](section-01.md) and [Section 03](section-03.md).
+!!! info "Development Environment"
+    The development environment is provided inside a fully-equipped *Dev Container*. The `devcontainer` command is required on the Linux host to create and manage the development environment. Check whether the command is available, otherwise follow the [installation guide](./../chapter-01/section-04.md#install-dev-containers).
 
-First, confirm that Docker is installed and running on the host machine:
+From the `projects/` directory, start the project Dev Container:
+
+```bash
+devcontainer up --workspace-folder proj3_irislab_api
+```
+
+Open a shell in the container:
+
+```bash
+devcontainer exec --workspace-folder proj4_irislab_api bash
+```
+
+Inside the container, verify that the `docker` CLI is available:
 
 ```bash
 docker version
 ```
-
-Move into the API directory, which provides the build context:
-
-```bash
-cd projects/proj3_irislab_api
-```
-
-Set the public Conda channel containing the IrisLab packages. Do not
-put credentials in a build argument:
-
-```bash
-export IRISLAB_CHANNEL="https://conda.cloudsmith.io/<owner>/<repository>/"
-```
-
-> Replace `owner` and `<repository>` with the values from your Cloudsmith repository
 
 ### Create the Package
 
@@ -298,12 +292,9 @@ The same `Dockerfile` can produce different output formats depending on the buil
     This command builds the image from the API `Dockerfile`, stores the resulting image layers and metadata in Docker's local image store, and assigns the tag `irislab-api:0.0.2`.
 
     ```bash
-    docker build \
-        --build-arg "IRISLAB_CHANNEL=$IRISLAB_CHANNEL" \
-        -t irislab-api:0.0.2 .
+    docker build -t irislab-api:0.0.2 .
     ```
-
-
+    
     List local container images to confirm that the build produced the tagged image:
 
     ```bash
@@ -316,7 +307,6 @@ The same `Dockerfile` can produce different output formats depending on the buil
 
     ```bash
     docker buildx build \
-      --build-arg "IRISLAB_CHANNEL=$IRISLAB_CHANNEL" \
       --output type=oci,dest=irislab-api-0.0.2.tar \
       .
     ```

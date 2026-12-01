@@ -163,12 +163,8 @@ The resulting executable can run independently of the project's Python environme
 
 ### Create the Environment
 
-Install the Dev Container CLI on the Linux host if it is not already available:
-
-```bash
-sudo apt-get update && sudo apt-get install -y nodejs npm
-sudo npm install -g @devcontainers/cli
-```
+!!! info "Development Environment"
+    The development environment is provided inside a fully-equipped *Dev Container*. The `devcontainer` CLI is required on the Linux host to create and manage the development environment. Check whether the command is available, otherwise follow the [installation guide](./../chapter-01/section-04.md#install-dev-containers).
 
 From the `projects/` directory, start the project Dev Container:
 

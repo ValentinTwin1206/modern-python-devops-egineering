@@ -3,7 +3,6 @@
 # # # # # #
 FROM mambaorg/micromamba:2.3.3 AS build
 
-ARG IRISLAB_CHANNEL
 USER root
 
 # uv installs the API; pip supplies MediaPipe, which is not in the recipe.
@@ -11,6 +10,7 @@ COPY --from=ghcr.io/astral-sh/uv:0.11.1 /uv /usr/local/bin/uv
 
 # Configure channel priority just as in the Chapter 02 consumer workflow.
 # The channel URL is public and must not contain credentials.
+ARG IRISLAB_CHANNEL=https://prefix.dev/valentintwin1206/irislab
 RUN micromamba config prepend channels conda-forge \
     && micromamba config prepend channels "${IRISLAB_CHANNEL}" \
     && micromamba config set channel_priority strict

@@ -6,9 +6,6 @@
 # # # # # # # # # # #
 FROM mcr.microsoft.com/devcontainers/base:ubuntu-24.04
 
-# The public channel URL contains no credentials.
-ARG IRISLAB_CHANNEL
-
 USER root
 
 # Use the same micromamba and uv versions as the production image.
@@ -33,11 +30,8 @@ ENV CONDA_DIR=/opt/conda \
 ENV PATH="/home/bob/.local/bin:${CONDA_DIR}/bin:${PATH}"
 
 # Configure the same strict channel priority as the production build.
-RUN if [ -z "${IRISLAB_CHANNEL}" ]; then \
-        echo 'Set IRISLAB_CHANNEL to the public Conda channel containing irislab-tools and libirislab.' >&2; \
-        exit 1; \
-    fi \
-    && micromamba config prepend channels conda-forge \
+ARG IRISLAB_CHANNEL=https://prefix.dev/valentintwin1206/irislab
+RUN micromamba config prepend channels conda-forge \
     && micromamba config prepend channels "${IRISLAB_CHANNEL}" \
     && micromamba config set channel_priority strict
 
