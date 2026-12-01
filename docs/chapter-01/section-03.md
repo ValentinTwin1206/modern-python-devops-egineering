@@ -272,15 +272,13 @@ Choose the workflow that matches the state of the local `mpe/proj2_irislab` imag
 === "Image does not exist"
 
     From the repository's `projects/` directory, use `build.sh` to build the image and open 
-    the dedicated IrisLab development container. The command enables GPU access and forwards
-    the Cloudsmith configuration into the container session:
+    the dedicated IrisLab development container. The container uses Miniconda
+    to build packages and includes Pixi to publish built packages to prefix.dev:
 
     ```bash
     ./build.sh build \
         --path proj2_irislab/Dockerfile.devEnv \
-        --gpus all \
-        --cloudsmith-workspace "<cloudsmith-repo>" \
-        --cloudsmith-api-key "$CLOUDSMITH_API_KEY"
+        --gpus all
     ```
 
 === "Image already exists"

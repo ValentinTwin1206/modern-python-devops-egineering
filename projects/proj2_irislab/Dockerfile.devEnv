@@ -36,6 +36,7 @@ RUN curl -fsSL \
     && (conda config --system --remove-key channels || true) \
     && conda config --system --add channels conda-forge \
     && conda config --system --set channel_priority strict \
+    && conda install --yes --name base --channel conda-forge pixi=0.85.0 \
     && conda clean --all --yes
 
 #
