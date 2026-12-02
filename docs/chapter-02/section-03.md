@@ -352,12 +352,6 @@ conda create --name packaging --channel conda-forge \
 - `conda-build`: Reads the Conda recipe, builds its outputs for the target platform, and runs the package tests.
 - `conda-package-handling`: Provides the `cph` command to list Conda archives and inspect their metadata and packaged files.
 
-Afterwards, activate the `packaging` environment to make the tools and their terminal commands available:
-
-```bash
-conda activate packaging
-```
-
 ### Create the Package
 
 Before building version `0.0.2`, update both version sources in this table. The recipe applies its version to both Conda outputs, while CMake uses its project version for the native library.
