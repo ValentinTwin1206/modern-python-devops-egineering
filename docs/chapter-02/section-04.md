@@ -51,7 +51,7 @@ proj3_irislab_api/
 - `pyproject.toml` and `uv.lock`: The API's Python dependency metadata and lockfile for FastAPI and Uvicorn. IrisLab is installed separately from a Conda channel.
 - `tests/`: API contract tests for the routes and their error responses.
 
-### Web API (HTTP Interface)
+### Application Interfaces
 
 A web API exposes an application's functionality over HTTP so other programs can call it across a network. It defines endpoints, HTTP methods, request data, and responses. In this project, FastAPI route decorators map Python functions to endpoints; for example, `@router.get` defines a read operation and `@router.post` defines an image-analysis operation. This network-facing interface complements a Python package API.
 

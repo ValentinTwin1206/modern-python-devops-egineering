@@ -58,13 +58,13 @@ dependencies = [
 
 #### Add a Dependency from a Private Package Index
 
-A project may depend on packages hosted on a private package index. This example uses the course's `paiguard` package to show how to configure an index and map a package to it. When resolving across multiple indexes, `uv` uses the first index containing a package by default; see [uv's package index documentation](https://docs.astral.sh/uv/concepts/indexes/). To add pAIguard 0.1.0 from the private index, provide its name and URL:
+A project may depend on packages hosted on a private package index. This example uses the fictional `internal-audit-sdk` package to show how to configure an index and map a package to it. pAIguard is a separate, public dependency available from PyPI. When resolving across multiple indexes, `uv` uses the first index containing a package by default; see [uv's package index documentation](https://docs.astral.sh/uv/concepts/indexes/). To add `internal-audit-sdk` 1.0.0 from the private index, provide its name and URL:
 
 ```bash
-uv add "paiguard==0.1.0" --index "<repo>=https://dl.cloudsmith.io/basic/<owner>/<repo>/python/simple/"
+uv add "internal-audit-sdk==1.0.0" --index "<repo>=https://dl.cloudsmith.io/basic/<owner>/<repo>/python/simple/"
 ```
 
-> Replace `<owner>` and `<repo>` with your Cloudsmith values.
+> Replace `<owner>` and `<repo>` with your private package registry values.
 
 The command records the dependency, index, and package-to-index mapping in `pyproject.toml`. Add `explicit = true` to restrict the index to packages explicitly mapped to it; the complete project file looks like this:
 
@@ -76,16 +76,16 @@ requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115,<0.116", # Allow patch releases in 0.115
     "httpx==0.27.2", # Require this exact version
-    "paiguard==0.1.0",
+    "internal-audit-sdk==1.0.0",
     "requests>=2.32.3", # Set a minimum version
 ]
 
 [tool.uv.sources]
-paiguard = { index = "modern-python-engineering" }
+internal-audit-sdk = { index = "company-packages" }
 
 [[tool.uv.index]]
-name = "modern-python-engineering"
-url = "https://dl.cloudsmith.io/basic/<owner>/modern-python-engineering/python/simple/"
+name = "company-packages"
+url = "https://dl.cloudsmith.io/basic/<owner>/<repo>/python/simple/"
 explicit = true # Only packages mapped in [tool.uv.sources] use this index
 ```
 
@@ -139,17 +139,17 @@ dependencies = [
     "fastapi>=0.115,<0.116", # Allow patch releases in 0.115
     "flask",
     "httpx==0.27.2", # Require this exact version
-    "paiguard==0.1.0",
+    "internal-audit-sdk==1.0.0",
     "requests>=2.32.3", # Set a minimum version
 ]
 
 [tool.uv.sources]
 flask = { git = "https://github.com/pallets/flask" }
-paiguard = { index = "modern-python-engineering" }
+internal-audit-sdk = { index = "company-packages" }
 
 [[tool.uv.index]]
-name = "modern-python-engineering"
-url = "https://dl.cloudsmith.io/basic/<owner>/modern-python-engineering/python/simple/"
+name = "company-packages"
+url = "https://dl.cloudsmith.io/basic/<owner>/<repo>/python/simple/"
 explicit = true # Only packages mapped in [tool.uv.sources] use this index
 ```
 
@@ -185,7 +185,7 @@ dependencies = [
     "fastapi>=0.115,<0.116", # Allow patch releases in 0.115
     "flask",
     "httpx==0.27.2", # Require this exact version
-    "paiguard==0.1.0",
+    "internal-audit-sdk==1.0.0",
     "requests>=2.32.3", # Set a minimum version
 ]
 
@@ -200,11 +200,11 @@ docs = [
 
 [tool.uv.sources]
 flask = { git = "https://github.com/pallets/flask" }
-paiguard = { index = "modern-python-engineering" }
+internal-audit-sdk = { index = "company-packages" }
 
 [[tool.uv.index]]
-name = "modern-python-engineering"
-url = "https://dl.cloudsmith.io/basic/<owner>/modern-python-engineering/python/simple/"
+name = "company-packages"
+url = "https://dl.cloudsmith.io/basic/<owner>/<repo>/python/simple/"
 explicit = true # Only packages mapped in [tool.uv.sources] use this index
 ```
 
@@ -227,7 +227,7 @@ dependencies = [
     "fastapi>=0.115,<0.116", # Allow patch releases in 0.115
     "flask",
     "httpx==0.27.2", # Require this exact version
-    "paiguard==0.1.0",
+    "internal-audit-sdk==1.0.0",
     "pywin32>=310; sys_platform == 'win32'", # Windows-only
     "requests>=2.32.3", # Set a minimum version
 ]
@@ -243,11 +243,11 @@ docs = [
 
 [tool.uv.sources]
 flask = { git = "https://github.com/pallets/flask" }
-paiguard = { index = "modern-python-engineering" }
+internal-audit-sdk = { index = "company-packages" }
 
 [[tool.uv.index]]
-name = "modern-python-engineering"
-url = "https://dl.cloudsmith.io/basic/<owner>/modern-python-engineering/python/simple/"
+name = "company-packages"
+url = "https://dl.cloudsmith.io/basic/<owner>/<repo>/python/simple/"
 explicit = true # Only packages mapped in [tool.uv.sources] use this index
 ```
 
@@ -270,7 +270,7 @@ dependencies = [
     "fastapi>=0.115,<0.116", # Allow patch releases in 0.115
     "flask",
     "httpx==0.27.2", # Require this exact version
-    "paiguard==0.1.0",
+    "internal-audit-sdk==1.0.0",
     "pywin32>=310; sys_platform == 'win32'", # Windows-only
     "requests>=2.32.3", # Set a minimum version
 ]
@@ -286,11 +286,11 @@ docs = [
 
 [tool.uv.sources]
 flask = { git = "https://github.com/pallets/flask" }
-paiguard = { index = "modern-python-engineering" }
+internal-audit-sdk = { index = "company-packages" }
 
 [[tool.uv.index]]
-name = "modern-python-engineering"
-url = "https://dl.cloudsmith.io/basic/<owner>/modern-python-engineering/python/simple/"
+name = "company-packages"
+url = "https://dl.cloudsmith.io/basic/<owner>/<repo>/python/simple/"
 explicit = true # Only packages mapped in [tool.uv.sources] use this index
 
 [project.optional-dependencies]
@@ -336,7 +336,7 @@ dependencies = [
     "fastapi>=0.115,<0.116", # Allow patch releases in 0.115
     "flask",
     "httpx==0.27.2", # Require this exact version
-    "paiguard==0.1.0",
+    "internal-audit-sdk==1.0.0",
     "pywin32>=310; sys_platform == 'win32'", # Windows-only
 ]
 
@@ -353,11 +353,11 @@ docs = [
 
 [tool.uv.sources]
 flask = { git = "https://github.com/pallets/flask" }
-paiguard = { index = "modern-python-engineering" }
+internal-audit-sdk = { index = "company-packages" }
 
 [[tool.uv.index]]
-name = "modern-python-engineering"
-url = "https://dl.cloudsmith.io/basic/<owner>/modern-python-engineering/python/simple/"
+name = "company-packages"
+url = "https://dl.cloudsmith.io/basic/<owner>/<repo>/python/simple/"
 explicit = true # Only packages mapped in [tool.uv.sources] use this index
 ```
 

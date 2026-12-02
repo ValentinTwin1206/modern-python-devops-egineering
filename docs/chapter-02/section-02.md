@@ -52,7 +52,7 @@ proj4_irislab_cli/
 - `debian/rules`: Installs the compiled executable into the package staging tree.
 - `debian/irislab-cli.links`: Creates `/usr/bin/irislab-cli` as a link to the packaged executable.
 
-### Command Line Interface (CLI)
+### Application Interfaces
 
 A terminal application typically provides a *Command-line Interface (CLI)* that allows users to interact with the application by entering commands and options in a terminal. A Python package can define an installed command in `pyproject.toml` using the `[project.scripts]` table. Each entry maps the command name to a Python function using the `package.module:function` format; installers create a launcher for that function in the environment's scripts directory. For example, this project can expose a command named `irislab-cli` that calls the `main` function in `irislab_cli.cli`:
 

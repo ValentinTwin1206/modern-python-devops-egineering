@@ -42,7 +42,7 @@ A wheel is built from the project files, source code, and packaging metadata alr
 - `README.md`: Project description displayed on package repositories such as PyPI.
 - `LICENSE`: Defines the legal terms under which the package can be used and distributed.
 
-### Package API (Interface)
+### Application Interfaces
 
 A Python package exposes its functionality through a **public interface** (Python API), which defines the classes and functions that other projects can import and use. A well-defined public interface provides consumers with a stable entry point while keeping internal implementation details encapsulated. 
 In pAIguard, `__init__.py` acts as the package facade by re-exporting selected classes and exceptions from their respective implementation modules. This allows consumers to import them directly from `paiguard` package rather than having to know the internal module structure. The `__all__` attribute explicitly defines which names belong to the supported public interface.
