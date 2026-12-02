@@ -5,10 +5,10 @@ IrisLab API provides HTTP endpoints for iris-color analysis with IrisLab. It acc
 ## Installation
 
 
-Pull `irislab-api` from the public Cloudsmith broadcast:
+Pull `irislab-api` from Docker Hub:
 
 ```bash
-docker pull "docker.cloudsmith.io/pravi-brothers/modern-python-engineering/irislab-api:0.0.1"
+docker pull docker.io/pravilicious89/irislab-api:0.0.1
 ```
 
 Configure the external MongoDB database and OIDC issuer before starting the API:
@@ -28,7 +28,7 @@ docker run --rm -p 8080:8080 \
   -e MONGODB_URI -e MONGODB_DATABASE \
   -e OIDC_ISSUER_URL -e OIDC_JWKS_URL \
   -e OIDC_AUDIENCE -e OIDC_REQUIRED_ROLE \
-  "docker.cloudsmith.io/pravi-brothers/modern-python-engineering/irislab-api:0.0.1"
+  docker.io/pravilicious89/irislab-api:0.0.1
 ```
 
 ## Usage

@@ -35,7 +35,7 @@ The Compose configuration is stored in `projects/bonus1_license_service_oidc/doc
 ```yaml
 services:
   backend:
-    image: irislab-api:0.0.1
+    image: docker.io/pravilicious89/irislab-api:0.0.1
     depends_on:
       mongodb:
         condition: service_healthy
@@ -219,7 +219,7 @@ docker compose up --build
 ```
 
 The `--build` option builds the frontend image before starting the stack. The
-backend uses the prebuilt `irislab-api:0.0.1` image. Keycloak imports the realm
+backend uses the prebuilt `docker.io/pravilicious89/irislab-api:0.0.1` image. Keycloak imports the realm
 export during startup, and the frontend uses the mounted Streamlit OIDC
 configuration.
 

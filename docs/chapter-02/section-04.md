@@ -18,7 +18,7 @@ The [Open Container Initiative (OCI)](https://github.com/opencontainers) defines
 - **OCI Distribution Specification**: Defines how container images are stored and exchanged through registries, including operations such as pushing and pulling manifests and layers.
 - **OCI Runtime Specification**: Defines how a container is configured and executed, including the runtime bundle and settings such as the process, environment, mounts, and isolation.
 
-At a high level, container distribution consists of five building blocks: a **build recipe** (`Dockerfile` or `Containerfile`) that describes how an image is assembled, an **OCI image** that packages the application and its runtime environment, a **container registry** that stores and distributes images, a **container manager** that builds, stores, pulls, and runs images on a host, and an **OCI runtime** that creates and executes containers. Because these building blocks follow OCI standards, different tools can participate in the same workflow while remaining interoperable across development, CI/CD, and production environments.
+At a high level, container distribution is built around the following **building blocks**, outlined in the table below. Based on OCI standards, these components enable different tools to work together seamlessly, ensuring interoperability across development, CI/CD, and production environments.
 
 | Building Block | Role | Common Examples |
 |----------------|------|-----------------|
@@ -79,34 +79,9 @@ curl -f \
 
 ### Build Recipe
 
-An OCI image is assembled from a build recipe, commonly called a `Dockerfile` or `Containerfile`. The container manager reads its instructions to create filesystem layers and image configuration.
+An OCI image is assembled from a build recipe, commonly called a `Dockerfile` or `Containerfile`, whose instructions the container manager uses to create filesystem layers and image configuration. 
 
-The project's `Dockerfile` provides the complete workflow for combining `irislab` with `irislab-api` in one container image. It uses a **multi-stage build**, with a `BUILD STAGE` to prepare the application and a `RUNTIME STAGE` containing only the components needed to run it. This keeps build-only tools out of the final image. Both stages use `mambaorg/micromamba:2.3.3` as the **base image**, which comes with `micromamba`, a modern Conda package manager. In the `BUILD STAGE`, Micromamba installs `irislab-tools` into a Conda environment, and `pip` installs `mediapipe` as described in the [Conda consumer workflow](section-03.md#consumer-workflow):
-
-```dockerfile
-RUN micromamba create \
-    --yes \
-    --prefix /opt/conda/envs/irislab \
-        python=3.12 \
-        irislab-tools=0.0.1 \
-        libglib \
-        pip \
-    && /opt/conda/envs/irislab/bin/python -m pip install \
-        mediapipe==0.10.35 \
-    && micromamba clean --all --yes
-```
-
-The build stage next installs `curl` with Micromamba to download and verify the `face_landmarker.task` model. It uses `uv` to install `irislab-api` from `pyproject.toml` as a regular Python package (`--no-editable`), using the committed lockfile (`--locked`) in a separate environment that can access the Conda packages (see [Chapter 03, Section 02](../chapter-03/section-02.md#synchronizing)).
-
-```dockerfile
-RUN uv sync \
-    --locked \
-    --no-dev \
-    --no-editable \
-    && /opt/irislab-api-venv/bin/python -m pip check
-```
-
-The complete `Dockerfile` is shown below:
+The IrisLab-API's `Dockerfile` integrates the Conda-based `irislab` environment and virtual environment `irislab-api` in a **multi-stage build**. The `BUILD STAGE` downloads, installs and prepares the application components, while the `RUNTIME STAGE` keepts the build-only tools out of the final image and only contains the runtime components. Both stages use `mambaorg/micromamba:2.3.3` as the base image, which provides Micromamba, a modern Conda package manager. In the build stage, Micromamba installs `irislab-tools` from the public `valentintwin1206/irislab` channel on prefix.dev, `pip` installs MediaPipe, and `uv` installs `paiguard[models]` from PyPI. The API's virtual environment uses Conda's Python and can access packages installed in the Conda environment. The complete `Dockerfile` is shown below:
 
 ```dockerfile
 # 
@@ -127,7 +102,8 @@ RUN micromamba config prepend channels conda-forge \
     && micromamba config set channel_priority strict
 
 # Install IrisLab and MediaPipe:
-#   - creates a Conda environment with the exact libirislab build
+#   - installs IrisLab from the configured prefix.dev channel
+#   - creates a Conda environment for IrisLab and MediaPipe
 #   - includes libglib for MediaPipe's PyPI OpenCV wheel
 #   - installs MediaPipe and resolves its Python dependencies with pip
 RUN micromamba create \
@@ -141,35 +117,62 @@ RUN micromamba create \
         mediapipe==0.10.35 \
     && micromamba clean --all --yes
 
-# Install curl via conda:
-#   - adds curl to the build stage's base Conda environment
-#   - downloads and verifies the Face Landmarker model for the runtime image
+# Install curl via conda to download the runtime models.
 RUN micromamba install \
     --yes \
     --name base \
     --channel conda-forge curl \
     && micromamba clean --all --yes
 
-#
-# Download the MediaPipe Face Landmarker model used by iris.py.
-#
-# The model is stored outside the Python source tree and inference runs
-# locally inside the container.
-#
+# Download and verify the MediaPipe Face Landmarker model.
+ARG MEDIAPIPE_FACE_LANDMARKER_URL=https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
 RUN mkdir -p /opt/irislab \
-    && /opt/conda/bin/curl -fsSL \
-        https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task \
+    && /opt/conda/bin/curl -fsSL "${MEDIAPIPE_FACE_LANDMARKER_URL}" \
         -o /opt/irislab/face_landmarker.task \
-    && echo '64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff  /opt/irislab/face_landmarker.task' | sha256sum -c -
+    && echo '64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff  /opt/irislab/face_landmarker.task' \
+        | sha256sum -c -
 
-# Use /app as the project directory so later relative paths, such as src, resolve
-# from this location.
+# Download and verify pAIguard's pinned model files.
+RUN mkdir -p /opt/irislab/paiguard/falconsai-nsfw \
+  && /opt/conda/bin/curl -fsSL \
+    https://huggingface.co/Falconsai/nsfw_image_detection/resolve/96cb0d0342c7afb80cab76ecc58b265fa44da256/config.json \
+    -o /opt/irislab/paiguard/falconsai-nsfw/config.json \
+  && echo 'cd8c0a19566f199b5c64da402f1d6a9daf80d094fe6536befb060a2cc59449c2  /opt/irislab/paiguard/falconsai-nsfw/config.json' | sha256sum -c - \
+  && /opt/conda/bin/curl -fsSL \
+    https://huggingface.co/Falconsai/nsfw_image_detection/resolve/96cb0d0342c7afb80cab76ecc58b265fa44da256/preprocessor_config.json \
+    -o /opt/irislab/paiguard/falconsai-nsfw/preprocessor_config.json \
+  && echo 'a34861a24e781942424ad790b82bc99348404a2e64ea882de88c40905851698d  /opt/irislab/paiguard/falconsai-nsfw/preprocessor_config.json' | sha256sum -c - \
+  && /opt/conda/bin/curl -fsSL \
+    https://huggingface.co/Falconsai/nsfw_image_detection/resolve/96cb0d0342c7afb80cab76ecc58b265fa44da256/model.safetensors \
+    -o /opt/irislab/paiguard/falconsai-nsfw/model.safetensors \
+  && echo '97b2ce64ec146884b37f98ee7944ca4891aa72f6827dc0cb10684a1cbecd5830  /opt/irislab/paiguard/falconsai-nsfw/model.safetensors' | sha256sum -c -
+
+RUN mkdir -p /opt/irislab/paiguard/siglip2-base \
+  && /opt/conda/bin/curl -fsSL \
+    https://huggingface.co/google/siglip2-base-patch16-256/resolve/3f9f96cb90da5dbc758b01813f2f6f1aee24c1ab/config.json \
+    -o /opt/irislab/paiguard/siglip2-base/config.json \
+  && echo '7b5aedcb8893e31376e129c1ffd7a5392f1a806dbc793ce53eda220c2ec59edf  /opt/irislab/paiguard/siglip2-base/config.json' | sha256sum -c - \
+  && /opt/conda/bin/curl -fsSL \
+    https://huggingface.co/google/siglip2-base-patch16-256/resolve/3f9f96cb90da5dbc758b01813f2f6f1aee24c1ab/preprocessor_config.json \
+    -o /opt/irislab/paiguard/siglip2-base/preprocessor_config.json \
+  && echo 'd14ba2ee3fd816f3de8abaddc31953565128eaf37c73ad4bed32101a98465aff  /opt/irislab/paiguard/siglip2-base/preprocessor_config.json' | sha256sum -c - \
+  && /opt/conda/bin/curl -fsSL \
+    https://huggingface.co/google/siglip2-base-patch16-256/resolve/3f9f96cb90da5dbc758b01813f2f6f1aee24c1ab/model.safetensors \
+    -o /opt/irislab/paiguard/siglip2-base/model.safetensors \
+  && echo '6125cacc01fa93bdc98a0c5101cefcd69b2ed1f8ab4f38d86f4ad5984f5dc863  /opt/irislab/paiguard/siglip2-base/model.safetensors' | sha256sum -c -
+
+RUN mkdir -p /opt/irislab/paiguard/siglip2-heads \
+  && /opt/conda/bin/curl -fsSL \
+    https://huggingface.co/khasinski/siglip2-moderation-heads/resolve/b88fe03369e3dc6aa9887cd3b4cd3e9b7cf76ee5/violence_head.onnx \
+    -o /opt/irislab/paiguard/siglip2-heads/violence_head.onnx \
+  && echo '268b8702e8e373ab0fea4de55250f506650ff87be532d1809ba70513bd5fa5b4  /opt/irislab/paiguard/siglip2-heads/violence_head.onnx' | sha256sum -c - \
+  && /opt/conda/bin/curl -fsSL \
+    https://huggingface.co/khasinski/siglip2-moderation-heads/resolve/b88fe03369e3dc6aa9887cd3b4cd3e9b7cf76ee5/violence_head.onnx.data \
+    -o /opt/irislab/paiguard/siglip2-heads/violence_head.onnx.data \
+  && echo '433df42d2b884d598a65f41d1cb16e2c44b60000f0f46da6b7c380f3851ce2ef  /opt/irislab/paiguard/siglip2-heads/violence_head.onnx.data' | sha256sum -c -
+
 WORKDIR /app
 
-# Configure uv:
-#   - keeps uv-managed packages separate from Conda
-#   - uses Conda's Python instead of downloading another interpreter
-#   - copies packages into the environment
 ENV UV_PROJECT_ENVIRONMENT=/opt/irislab-api-venv \
     UV_PYTHON_DOWNLOADS=never \
     UV_LINK_MODE=copy
@@ -177,16 +180,12 @@ ENV UV_PROJECT_ENVIRONMENT=/opt/irislab-api-venv \
 COPY pyproject.toml uv.lock ./
 COPY src ./src
 
-# Create the uv environment with Conda's Python:
-#   - uses Conda's interpreter instead of downloading another Python
-#   - exposes Conda-installed packages, including IrisLab and MediaPipe
-RUN uv venv --python /opt/conda/envs/irislab/bin/python \
+# Use Conda's Python and expose IrisLab and MediaPipe to the API environment.
+RUN uv venv \
+    --python /opt/conda/envs/irislab/bin/python \
     --system-site-packages "${UV_PROJECT_ENVIRONMENT}"
 
-# Install 'irislab-api':
-#   - installs the production dependencies recorded in uv.lock
-#   - leaves the lockfile unchanged and skips development dependencies
-#   - checks that installed package requirements are compatible
+# Install the API and locked production dependencies, including pAIguard from PyPI.
 RUN uv sync \
     --locked \
     --no-dev \
@@ -198,25 +197,20 @@ RUN uv sync \
 # # # # # #
 FROM mambaorg/micromamba:2.3.3 AS runtime
 
-# Root is needed to copy the environment and model into system-owned paths.
 USER root
 
-# Use the prepared Conda environment and configure the application runtime.
 ENV PATH="/opt/irislab-api-venv/bin:/opt/conda/envs/irislab/bin:${PATH}" \
     LD_LIBRARY_PATH=/opt/conda/envs/irislab/lib \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    IRISLAB_MODEL_PATH=/opt/irislab/face_landmarker.task
+    IRISLAB_MODEL_PATH=/opt/irislab/face_landmarker.task \
+    PAIGUARD_MODEL_DIR=/opt/irislab/paiguard
 
-# Copy the runtime components from the build stage:
-#   - the Conda environment
-#   - the uv environment containing the installed API
-#   - the Face Landmarker model
 COPY --from=build /opt/conda/envs/irislab /opt/conda/envs/irislab
 COPY --from=build /opt/irislab-api-venv /opt/irislab-api-venv
 COPY --from=build /opt/irislab/face_landmarker.task /opt/irislab/face_landmarker.task
+COPY --from=build /opt/irislab/paiguard /opt/irislab/paiguard
 
-# Run the API as the unprivileged user provided by the base image.
 USER $MAMBA_USER
 WORKDIR /app
 EXPOSE 8080
@@ -224,15 +218,12 @@ ENTRYPOINT []
 CMD ["uvicorn", "irislab_api.main:app", "--host", "0.0.0.0", "--port", "8080"]
 ```
 
-- `FROM` starts each stage from the specified base image. The `AS` names allow later instructions to refer to a stage.
-- `ARG` accepts the public Conda channel URL at build time.
-- `RUN` executes commands during the build, including dependency installation and model download and verification.
-- `ENV` sets environment variables. In the runtime stage, these select the Python and native-library paths and the model location.
-- `WORKDIR` sets the working directory for subsequent instructions.
-- `COPY` adds project files to the build stage or copies files from another image or stage. Both environments keep their original paths because the API environment depends on the Conda interpreter and packages.
-- `USER` selects the user for subsequent instructions. The runtime switches from root to the base image's unprivileged user before starting the API.
-- `EXPOSE` documents the container port; publishing it to the host requires a run option such as `-p 8080:8080`.
-- `ENTRYPOINT` clears the base image's entrypoint, and `CMD` supplies the default Uvicorn command.
+- `RUN micromamba config prepend channels ...`: Adds the public IrisLab channel on prefix.dev and conda-forge, then enables strict channel priority.
+- `RUN micromamba create ...`: Creates the Conda environment with Python 3.12, `irislab-tools=0.0.1`, and the dependencies needed by IrisLab and MediaPipe. The command then uses `pip` to install MediaPipe.
+- `RUN uv venv --python ... --system-site-packages ...`: Creates the API virtual environment using Conda's Python and makes the Conda-installed IrisLab and MediaPipe packages available to it.
+- `RUN uv sync --locked --no-dev --no-editable ...`: Installs the API and its locked production dependencies, including `paiguard[models]==0.0.2` from PyPI, without modifying the lockfile or installing development dependencies.
+- `RUN ... curl ... sha256sum -c -`: Downloads the Face Landmarker model and pAIguard's pinned moderation models, verifies their SHA-256 checksums, and makes them available to the runtime image.
+- `CMD ["uvicorn", ...]`: Starts the IrisLab API with Uvicorn, listening on `0.0.0.0:8080` inside the container.
 
 ### Package Layout
 
@@ -283,22 +274,23 @@ docker version
 
 ### Create the Package
 
-Before building the `0.0.2` API image, update the API version declarations and lockfile as shown below. Use `0.0.2` for the image tag and archive name in the commands that follow. Dependency versions are separate: pAIguard remains at `0.0.2`, and the IrisLab Conda packages remain at `0.0.1`.
+Build the API image with tag `0.0.1`, then publish that same image as both `0.0.1` and `latest`. The API package version and dependency versions are independent: pAIguard is pinned to `0.0.2`, and the IrisLab Conda packages are pinned to `0.0.1`.
 
 | File | Version change |
 |------|----------------|
-| [`pyproject.toml`](../../projects/proj3_irislab_api/pyproject.toml) | Set `[project].version` to `0.0.2`. |
-| [`src/irislab_api/main.py`](../../projects/proj3_irislab_api/src/irislab_api/main.py) | Set the FastAPI application version to `0.0.2`. |
-| [`uv.lock`](../../projects/proj3_irislab_api/uv.lock) | Regenerate with `uv lock` so the locked `irislab-api` project version matches `pyproject.toml`. |
+| [`pyproject.toml`](../../projects/proj3_irislab_api/pyproject.toml) | API package version is `0.0.1`. |
+| [`src/irislab_api/main.py`](../../projects/proj3_irislab_api/src/irislab_api/main.py) | FastAPI application version is `0.0.1`. |
+| [`uv.lock`](../../projects/proj3_irislab_api/uv.lock) | Lock dependencies; pAIguard `0.0.2` resolves through PyPI. |
 
 The same `Dockerfile` can produce different output formats depending on the build command. The first workflow creates a normal local image managed by Docker, while the second creates a portable OCI image archive as a file on disk.
 
 === "Classical container image"
 
-    This command builds the image from the API `Dockerfile`, stores the resulting image layers and metadata in Docker's local image store, and assigns the tag `irislab-api:0.0.2`.
+    This command builds the image from the API `Dockerfile`, stores the resulting image layers and metadata in Docker's local image store, and assigns the tag `irislab-api:0.0.1`.
 
     ```bash
-    docker build -t irislab-api:0.0.2 .
+    docker build -t irislab-api:0.0.1 .
+    docker tag irislab-api:0.0.1 irislab-api:latest
     ```
     
     List local container images to confirm that the build produced the tagged image:
@@ -313,7 +305,7 @@ The same `Dockerfile` can produce different output formats depending on the buil
 
     ```bash
     docker buildx build \
-      --output type=oci,dest=irislab-api-0.0.2.tar \
+      --output type=oci,dest=irislab-api-0.0.1.tar \
       .
     ```
 
@@ -326,7 +318,7 @@ The inspection command depends on the output format created in the previous step
     Inspect the metadata that Docker stores for the local image tag:
 
     ```bash
-    docker inspect irislab-api:0.0.2
+    docker inspect irislab-api:0.0.1
     ```
 
     The output includes the image ID, content digests, environment variables, entry point, exposed ports, platform, and layer metadata that Docker uses to create containers from the image.
@@ -334,7 +326,7 @@ The inspection command depends on the output format created in the previous step
     Show the image layer history and the Dockerfile instruction associated with each layer:
 
     ```bash
-    docker history irislab-api:0.0.2
+    docker history irislab-api:0.0.1
     ```
 
 === "OCI image archive"
@@ -342,13 +334,13 @@ The inspection command depends on the output format created in the previous step
     Inspect the archive created by `docker buildx build --output type=oci` by listing the files inside the TAR archive:
 
     ```bash
-    tar -tf irislab-api-0.0.2.tar
+    tar -tf irislab-api-0.0.1.tar
     ```
 
     The exported OCI archive has a structure similar to this:
 
     ```text
-    irislab-api-0.0.2.tar
+    irislab-api-0.0.1.tar
     ├── blobs/
     │   └── sha256/
     │       ├── <digest> (manifest JSON)
@@ -368,47 +360,46 @@ The inspection command depends on the output format created in the previous step
 !!! warning "Do not reproduce this upload"
     Uploading the image is shown to demonstrate a complete packaging workflow; students should not reproduce the upload. Typically, a CI pipeline with comprehensive quality gates, version bumps, and release checks is responsible for uploading a package or image to its target registry. You can build and inspect the artifacts locally.
 
-Before publishing, set the repository slug and enter your API key in your shell. The key is hidden while you type:
+The `irislab-api` OCI image is published to the public Docker Hub repository [`pravilicious89/irislab-api`](https://hub.docker.com/r/pravilicious89/irislab-api) with the tags `0.0.1` and `latest`. Inside the development container, verify that the local image and both tags are present before uploading:
 
 ```bash
-export CLOUDSMITH_REPOSITORY="<owner>/<repository>"
-read -rsp "Cloudsmith API key: " CLOUDSMITH_API_KEY
+docker image ls pravilicious89/irislab-api
+```
+
+Authenticate to Docker Hub with an access token. The token is hidden while you type:
+
+```bash
+read -rsp "Docker Hub access token: " DOCKERHUB_TOKEN
 printf '\n'
-export CLOUDSMITH_API_KEY
+printf '%s' "$DOCKERHUB_TOKEN" | docker login docker.io \
+    --username "<your_username>" \
+    --password-stdin
 ```
 
 Published images are addressed by a repository and tag, such as `python:3.12-slim`, while registries resolve that tag to an immutable digest such as `sha256:<digest>`. Tags are readable and convenient, but they can be reassigned; pulling by digest, for example `docker pull python@sha256:<digest>`, guarantees the same image content across environments.
 
-Use the Cloudsmith owner and repository path for `CLOUDSMITH_REPOSITORY`, such as `example-org/python-containers`. Do not include the registry host or image name in this value.
-
-Authenticate with Cloudsmith's Docker registry using your Cloudsmith username and the API key entered above:
+Tag the local image with the Docker Hub repository path:
 
 ```bash
-printf '%s' "$CLOUDSMITH_API_KEY" | docker login docker.cloudsmith.io \
-    --username "<cloudsmith-username>" \
-    --password-stdin
-```
-
-Tag the local image with the Cloudsmith registry path:
-
-```bash
-docker tag irislab-api:0.0.2 "docker.cloudsmith.io/${CLOUDSMITH_REPOSITORY}/irislab-api:0.0.2"
+docker tag irislab-api:0.0.1 docker.io/pravilicious89/irislab-api:0.0.1
+docker tag irislab-api:0.0.1 docker.io/pravilicious89/irislab-api:latest
 ```
 
 Then upload the tagged image:
 
 ```bash
-docker push "docker.cloudsmith.io/${CLOUDSMITH_REPOSITORY}/irislab-api:0.0.2"
+docker push docker.io/pravilicious89/irislab-api:0.0.1
+docker push docker.io/pravilicious89/irislab-api:latest
 ```
 
 ## Consumer Workflow
 
 ### Install the Package
 
-Once published, the image can be downloaded from Cloudsmith:
+Once published, the image can be downloaded from Docker Hub:
 
 ```bash
-docker pull "docker.cloudsmith.io/${CLOUDSMITH_REPOSITORY}/irislab-api:0.0.1"
+docker pull docker.io/pravilicious89/irislab-api:0.0.1
 ```
 
 ### Use the Package
@@ -416,7 +407,7 @@ docker pull "docker.cloudsmith.io/${CLOUDSMITH_REPOSITORY}/irislab-api:0.0.1"
 Run the packaged service with the `run` command:
 
 ```bash
-docker run -p 8080:8080 "docker.cloudsmith.io/${CLOUDSMITH_REPOSITORY}/irislab-api:0.0.1"
+docker run -p 8080:8080 docker.io/pravilicious89/irislab-api:0.0.1
 ```
 
 Confirm that the service responds:
