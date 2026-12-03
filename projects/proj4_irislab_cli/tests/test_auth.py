@@ -5,6 +5,7 @@ import pytest
 
 from irislab_cli.auth import (
     OIDCError,
+    _callback_bind_host_from_environment,
     _callback_port_from_environment,
     _is_secure_endpoint,
     _pkce_pair,
@@ -49,3 +50,11 @@ def test_callback_port_uses_environment_and_validates_range(monkeypatch) -> None
     monkeypatch.setenv("IRIS_CLI_CALLBACK_PORT", "70000")
     with pytest.raises(OIDCError, match="between 1 and 65535"):
         _callback_port_from_environment()
+
+
+def test_callback_bind_host_defaults_to_loopback_and_accepts_container_override(monkeypatch) -> None:
+    monkeypatch.delenv("IRIS_CLI_CALLBACK_BIND_HOST", raising=False)
+    assert _callback_bind_host_from_environment() == "127.0.0.1"
+
+    monkeypatch.setenv("IRIS_CLI_CALLBACK_BIND_HOST", "0.0.0.0")
+    assert _callback_bind_host_from_environment() == "0.0.0.0"
