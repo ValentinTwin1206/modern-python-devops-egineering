@@ -35,6 +35,11 @@ def _callback_port_from_environment() -> int:
     return port
 
 
+def _callback_bind_host_from_environment() -> str:
+    # Determine the host to bind the callback server to from environment variables.
+    return os.getenv("IRIS_CLI_CALLBACK_BIND_HOST", CALLBACK_HOST)
+
+
 def _validate_callback(params: dict[str, list[str]], expected_state: str) -> str:
     """Validate state and return the authorization code from callback params."""
     
@@ -191,7 +196,9 @@ def login() -> str:
     # Wait for the callback to be received or an error to occur,
     # then exchange the authorization code for an access token.
     try:
-        server = HTTPServer((CALLBACK_HOST, callback_port), CallbackHandler)
+        server = HTTPServer(
+            (_callback_bind_host_from_environment(), callback_port), CallbackHandler
+        )
     except OSError as error:
         message = f"Cannot listen on the OIDC callback {redirect_uri}: {error}"
         raise OIDCError(message) from error

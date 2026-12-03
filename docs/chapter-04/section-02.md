@@ -36,6 +36,7 @@ The Compose setup includes the monitoring services shown below:
 services:
 
   loki:
+    profiles: [prod]
     image: grafana/loki:3.4.2
     command: -config.file=/etc/loki/config.yaml
     volumes:
@@ -45,6 +46,7 @@ services:
       - irislab_network
 
   alloy:
+    profiles: [prod]
     image: grafana/alloy:v1.8.3
     command:
       - run
@@ -61,10 +63,16 @@ services:
       - irislab_network
 
   influxdb:
+    profiles: [prod]
     image: influxdb:2.7
     container_name: influxdb
-    env_file:
-      - .env
+    environment:
+      DOCKER_INFLUXDB_INIT_MODE: ${DOCKER_INFLUXDB_INIT_MODE}
+      DOCKER_INFLUXDB_INIT_USERNAME: ${DOCKER_INFLUXDB_INIT_USERNAME}
+      DOCKER_INFLUXDB_INIT_PASSWORD: ${DOCKER_INFLUXDB_INIT_PASSWORD}
+      DOCKER_INFLUXDB_INIT_ORG: ${DOCKER_INFLUXDB_INIT_ORG}
+      DOCKER_INFLUXDB_INIT_BUCKET: ${DOCKER_INFLUXDB_INIT_BUCKET}
+      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: ${DOCKER_INFLUXDB_INIT_ADMIN_TOKEN}
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8086/ping"]
       interval: 5s
@@ -79,10 +87,12 @@ services:
       - influxdb_data:/var/lib/influxdb2
 
   grafana:
+    profiles: [prod]
     image: grafana/grafana:10.4.0
     container_name: grafana
-    env_file:
-      - .env
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GF_SECURITY_ADMIN_USER}
+      GF_SECURITY_ADMIN_PASSWORD: ${GF_SECURITY_ADMIN_PASSWORD}
     depends_on:
       influxdb:
         condition: service_healthy
@@ -160,7 +170,7 @@ write_api.write( bucket=os.environ["INFLUXDB_BUCKET"], org=os.environ["INFLUXDB_
 
 **Exploring metrics in influx**
 
-Open [http://localhost:8086](http://localhost:8086) in your browser and sign in with the InfluxDB credentials from the `.env` file. Open **Data Explorer** and select the `api_metrics` buckets.
+Open [http://localhost:8086](http://localhost:8086) in your browser and sign in with the InfluxDB credentials from the selected environment file. Open **Data Explorer** and select the `api_metrics` buckets.
 
 **Data Explorer** lets you explore the data stored in InfluxDB without building a dashboard first. You can choose a time range, focus on particular metrics, and display the results as a graph or table. Within the **Data Explorer** you can choose between the visual query builder or switch to **Script Editor** to enter a query directly.
 
@@ -184,7 +194,7 @@ Open [http://localhost:8086](http://localhost:8086) in your browser and sign in 
 
 Grafana is used as an visualization layer for the tracked metrics information and must be configured with the InfluxDB data source.
 
-Open [http://localhost:3001](http://localhost:3001) in your browser and sign with the Grafana credentials from the `.env` file. 
+Open [http://localhost:3001](http://localhost:3001) in your browser and sign in with the Grafana credentials from `.env`.
 
 **Connect Grafana with the Influx Database**
 
@@ -317,7 +327,7 @@ directory:
 
 ```shell
 cd projects/bonus1_license_service_oidc
-docker compose up --build -d
+docker compose --env-file .env --profile prod up --build -d
 docker compose ps
 ```
 
@@ -340,12 +350,12 @@ docker compose logs -f loki
 Stop the complete stack while preserving the named volumes with:
 
 ```shell
-docker compose down
+docker compose --env-file .env --profile prod down
 ```
 
 To remove the persisted InfluxDB and Grafana data as well, use:
 
 ```shell
-docker compose down -v
+docker compose --env-file .env --profile prod down -v
 ```
 
