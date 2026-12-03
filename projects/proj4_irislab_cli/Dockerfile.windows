@@ -1,5 +1,5 @@
 # escape=`
-# WINDOWS NUITKA AND MSI BUILD IMAGE
+# WINDOWS MSI BUILD IMAGE
 # Must be built with the Windows container engine on a Windows host.
 FROM mcr.microsoft.com/windows/servercore:ltsc2022
 
@@ -11,21 +11,19 @@ RUN Set-ExecutionPolicy Bypass -Scope Process -Force; `
 
 RUN choco install -y python --version=3.12.6 --no-progress; `
     choco install -y wixtoolset --no-progress; `
-    choco install -y git --no-progress; `
-    choco install -y visualstudio2022buildtools --no-progress `
-        --package-parameters '--add Microsoft.VisualStudio.Workload.VCTools --quiet --norestart'
+    choco install -y git --no-progress
 
-RUN Invoke-RestMethod https://astral.sh/uv/install.ps1 | Invoke-Expression
+RUN New-Item -ItemType Directory -Path 'C:\Tools' -Force | Out-Null; `
+    Invoke-WebRequest -Uri 'https://github.com/astral-sh/uv/releases/latest/download/uv-x86_64-pc-windows-msvc.zip' -OutFile 'C:\Tools\uv.zip'; `
+    Expand-Archive -Path 'C:\Tools\uv.zip' -DestinationPath 'C:\Tools\uv' -Force; `
+    $uvExe = Get-ChildItem 'C:\Tools\uv' -Filter 'uv.exe' -Recurse | Select-Object -First 1; `
+    Move-Item $uvExe.FullName 'C:\Tools\uv.exe' -Force; `
+    Remove-Item 'C:\Tools\uv.zip', 'C:\Tools\uv' -Recurse -Force
 
 RUN $wixBin = (Get-ChildItem 'C:\Program Files (x86)\WiX Toolset*' -Directory | Select-Object -First 1).FullName + '\bin'; `
-    $uvBin = Join-Path $env:USERPROFILE '.local\bin'; `
     $oldPath = [Environment]::GetEnvironmentVariable('Path', 'Machine'); `
-    $newPath = '{0};C:\Python312;C:\Python312\Scripts;{1};{2}' -f $oldPath, $wixBin, $uvBin; `
+    $newPath = '{0};C:\Python312;C:\Python312\Scripts;C:\Tools;{1}' -f $oldPath, $wixBin; `
     [Environment]::SetEnvironmentVariable('Path', $newPath, 'Machine')
-
-RUN $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine'); `
-    uv tool install nuitka; `
-    python -m pip install --no-cache-dir cloudsmith-cli
 
 WORKDIR C:\workspace
 ENTRYPOINT ["powershell.exe", "-NoLogo", "-NoProfile"]

@@ -1,12 +1,10 @@
 # Debian Packages
 
-Debian packages distribute applications as `.deb` archives that APT can discover, verify, install, upgrade, and remove. This section packages a compiled IrisLab CLI executable so users can install and run the command without managing Python themselves.
+Debian packages distribute applications as `.deb` archives that APT can discover, verify, install, upgrade, and remove. IrisLab CLI uses Ubuntu's system Python and declares its runtime dependencies for APT to install. The project is uploaded to a Launchpad PPA as a signed Debian source package; Launchpad builds the installable `.deb` packages.
 
 ## Applied Project
 
-The applied project is `IrisLab CLI`, an interactive command-line client for the IrisLab API that logs in through Keycloak in the browser. It is built on [Click](https://click.palletsprojects.com/) and [Requests](https://requests.readthedocs.io/), with [Nuitka](https://nuitka.net/) for native compilation and Debian packaging for APT installation. This makes it a good fit for Dev Containers because the project depends on a reproducible operating-system-level toolchain, not just isolated Python packages.
-
-This design separates two concerns: Nuitka creates the runnable application artifact, while Debian packaging supplies installation metadata, filesystem placement, dependency tracking, upgrades, and removal through APT.
+The applied project is `IrisLab CLI`, an interactive client built with [Click](https://click.palletsprojects.com/) and [Requests](https://requests.readthedocs.io/) that authenticates through a Keycloak OpenID Connect (OIDC) issuer and calls the IrisLab API. The Dev Container provides a repeatable Ubuntu environment for editing, testing, and packaging the CLI.
 
 ## Building Blocks
 
@@ -19,11 +17,11 @@ Debian packages are AR-based `.deb` artifacts used by Debian, Ubuntu, and relate
 | Package Format | Stores the generated metadata and installable filesystem payload. | `.deb` |
 | Maintainer Files | Define package identity, dependencies, build rules, installed paths, and release history. | `debian/control`, `debian/rules`, `debian/changelog` |
 | Package Manager | Resolves dependencies, installs files, and records package state. | `apt`, `dpkg` |
-| Remote Repository | Publishes `.deb` artifacts and signed indexes consumed by APT. | Debian repository, Cloudsmith |
+| Remote Repository | Builds and publishes Ubuntu packages from uploaded Debian source packages. | Launchpad PPA |
 
 ### Project Layout
 
-The project keeps executable-build scripts and Debian maintainer files next to the Python source:
+The project keeps Debian maintainer files and distribution build scripts next to the Python source:
 
 ```text
 proj4_irislab_cli/
@@ -35,22 +33,30 @@ proj4_irislab_cli/
 │   │   └── format
 │   ├── changelog
 │   ├── control
-│   ├── rules
-│   └── irislab-cli.links
+│   ├── copyright
+│   ├── irislab-cli.wrapper
+│   └── rules
+├── msi/
+│   ├── scripts/
+│   └── wix/
 ├── scripts/
-│   ├── build-deb.sh
-│   └── build-executable.sh
+│   └── build-source.sh            # Debian workflow
 ├── src/irislab_cli/
+├── tests/
 ├── pyproject.toml
 └── uv.lock
 ```
 
-- `.devcontainer/`: Provides Python, `uv`, Nuitka, the native compiler, binary-inspection tools, and Debian packaging tools.
-- `scripts/build-executable.sh`: Compiles the Linux `irislab-cli` executable with Nuitka.
-- `scripts/build-deb.sh`: Copies the project and compiled executable to an isolated directory before invoking `dpkg-buildpackage`.
-- `debian/control`: Defines source and binary package metadata and runtime dependencies.
-- `debian/rules`: Installs the compiled executable into the package staging tree.
-- `debian/irislab-cli.links`: Creates `/usr/bin/irislab-cli` as a link to the packaged executable.
+- `src/irislab_cli/`: Contains the CLI, API client, and OIDC login code.
+- `pyproject.toml`: Defines the Python entry point and dependency ranges.
+- `debian/`:
+    - `changelog`: Records the package version, target Ubuntu series, and release history. Its target series determines where a source upload is built.
+    - `control`: Declares the package identity, build requirements, and runtime dependencies.
+    - `copyright`: Documents the package license.
+    - `irislab-cli.wrapper`: Provides the installed launcher, which uses `/usr/bin/python3` and the libraries managed by APT.
+    - `rules`: Stages the Python modules and launcher in the package filesystem.
+    - `source/format`: Selects `3.0 (quilt)`, which separates the upstream sources from Debian packaging.
+- `scripts/build-source.sh`: Stages the sources in a temporary build tree and writes the source archives and upload metadata to `.build_deb/`. It can sign during the build or leave signing to the release maintainer.
 
 ### Application Interfaces
 
@@ -75,35 +81,41 @@ The `debian/control` file defines the package identity, build requirements, runt
 Source: irislab-cli
 Section: utils
 Priority: optional
-Maintainer: Modern Python Engineering <maintainers@example.invalid>
+Maintainer: Valentin Pravtchev <vpravtchev@gmail.com>
 Build-Depends: debhelper-compat (= 13)
 Standards-Version: 4.7.0
 Rules-Requires-Root: no
 Homepage: https://github.com/ValentinTwin1206/modern-python-devops-egineering
 
 Package: irislab-cli
-Architecture: any
+Architecture: all
 Depends:
  ${misc:Depends},
- ${shlibs:Depends}
+ python3 (>= 3.12),
+ python3-click (>= 8.1.6),
+ python3-requests (>= 2.31.0)
 Description: interactive command-line client for the IrisLab API
  irislab-cli is a Click-based interactive client for the IrisLab API. It logs
  in through Keycloak in the browser and uploads eye images for analysis.
- The Debian package contains a standalone Nuitka executable and does not need
- a Python interpreter or network access to install.
+ The CLI uses Ubuntu's Python interpreter and packaged Python libraries.
 ```
 
-- `Architecture: any` means the build produces an architecture-specific package.
-- `${shlibs:Depends}` contains dependencies Debhelper calculates from the compiled executable.
-- `${misc:Depends}` contains dependencies required by other Debhelper features.
-- `Python` is not a package dependency because Nuitka's one-file output contains the application and its Python runtime components.
+- `Source`: Names the Debian source package.
+- `Section`; Categorizes the package; `utils` places this CLI in the utilities section.
+- `Priority`: Indicates the package's importance to the system; `optional` is appropriate for this standalone application.
+- `Build-Depends`: Selects the Debhelper build tools and compatibility level; here, `debhelper-compat (= 13)` selects compatibility level 13.
+- `Package`: Names the installable binary package, which is the name users pass to `apt install`.
+- `Architecture`: `all` means the package contains architecture-independent Python code and a shell launcher.
+- `Depends` lists packages APT must install alongside the CLI. The minimum versions for `python3`, `python3-click`, and `python3-requests` work with Ubuntu 24.04 (`noble`) and 26.04 (`resolute`). APT also resolves their transitive dependencies; the exact installed versions can differ by release.
+- `${misc:Depends}` is replaced at build time with any extra dependencies introduced by Debhelper.
+
 
 ### Package Layout
 
 A `.deb` file is an AR archive containing a format marker, generated control information, and a filesystem payload:
 
 ```text
-irislab-cli_0.0.1-1_amd64.deb
+irislab-cli_0.0.1-0ubuntu1~resolute1_all.deb
 ├── debian-binary
 ├── control.tar.*
 │   ├── control
@@ -111,37 +123,21 @@ irislab-cli_0.0.1-1_amd64.deb
 └── data.tar.*
     └── usr/
         ├── bin/
-        │   └── irislab-cli -> /usr/lib/irislab-cli/irislab-cli
-        └── lib/
-            └── irislab-cli/
-                └── irislab-cli
+        │   └── irislab-cli
+        ├── lib/
+        │   └── irislab-cli/src/irislab_cli/
+        │       ├── __init__.py
+        │       ├── cli.py
+        │       ├── api.py
+        │       └── auth.py
+        └── share/doc/irislab-cli/
+            ├── changelog.Debian.gz
+            └── copyright
 ```
 
-The executable is built for the target operating system and architecture. It must therefore be compiled in an environment compatible with the Debian systems where the package will run.
-
-### Python Binaries
-
-Python binary tools turn an application and its dependencies into an executable that users can run without manually installing the Python project or creating a virtual environment.**Nuitka** compiles Python modules into C code and uses a native compiler to produce an executable. It follows application imports and bundles the required Python runtime components and dependencies. IrisLab CLI uses Nuitka's `--onefile` mode to produce a single executable:
-
-```bash
-nuitka \
-    --onefile \
-    --output-dir=.build \
-    --output-filename=irislab-cli \
-    --include-package=irislab_cli \
-    src/irislab_cli/cli.py
-```
-
-The project provides a build script that wraps this command:
-
-```bash
-./scripts/build-executable.sh
-```
-
-The resulting executable can run independently of the project's Python environment. It is then used as the payload for the Debian package.
-
-!!! info "Platform-specific Builds"
-    Nuitka builds are platform- and architecture-specific. Compile the application in an environment compatible with the target systems where it will run.
+- `debian-binary`: Records the Debian archive format version.
+- `control.tar.*`: Contains the generated `control` metadata and `md5sums` for the installed payload files.
+- `data.tar.*`: Contains the files `dpkg` installs, including the launcher under `/usr/bin/` and the Python modules under `/usr/lib/irislab-cli/`. APT installs Python and the libraries as separate Ubuntu packages.
 
 ## Tradeoffs
 
@@ -156,7 +152,7 @@ The resulting executable can run independently of the project's Python environme
 
 - ⚠️ Stable releases may provide stale versions
 - ⚠️ Limited to Debian-based systems
-- ⚠️ Requires architecture-specific builds
+- ⚠️ Builds must target Ubuntu releases with Python 3.12 or newer
 - ⚠️ Packaging policies increase maintenance
 
 ## Packaging Workflow
@@ -182,8 +178,8 @@ The Dev Container image already provides the build tools, so no manual installat
 
 - `debhelper`: Provides tools for building Debian packages.
 - `dpkg-dev`: Provides low-level Debian package development tools.
-- `devscripts`: Provides scripts for Debian package maintenance and release tasks.
-- `nuitka`: Compiles the Python application into a standalone executable.
+- `devscripts`: Supplies release tools such as `debsign`, which signs the upload files using GPG.
+- `dput`: Uploads the signed source package and its companion files to the PPA.
 
 Inside the container, synchronize the project environment with `uv`:
 
@@ -193,134 +189,110 @@ uv sync --group dev
 
 ### Create the Package
 
-Before building version `0.0.2`, update the version declarations in these files. Debian takes the package version from `debian/changelog`; `debian/control` contains package metadata but does not set the version.
+For this exercise, build version `0.0.2` from the project directory inside the Dev Container. Update the version declarations below before building. Debian takes the package version and Ubuntu series from `debian/changelog`; `debian/control` contains package metadata but does not set the version.
 
 | File | Version change |
 |------|----------------|
 | [`pyproject.toml`](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/projects/proj4_irislab_cli/pyproject.toml) | Set `[project].version` to `0.0.2`. |
 | [`__init__.py`](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/projects/proj4_irislab_cli/src/irislab_cli/__init__.py) | Set `__version__` to `0.0.2`. |
-| [`debian/changelog`](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/projects/proj4_irislab_cli/debian/changelog) | Set the Debian package version to `0.0.2-1`. |
+| [`debian/changelog`](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/projects/proj4_irislab_cli/debian/changelog) | Set the Ubuntu package version to `0.0.2-0ubuntu1~resolute1` and target `resolute`. |
 | [`debian/control`](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/projects/proj4_irislab_cli/debian/control) | No version change; this file contains package metadata. |
 
-Inside the Dev Container, compile the executable:
+Run `uv lock` after updating `pyproject.toml` so the Python lockfile reflects the new project version.
 
-```bash
-./scripts/build-executable.sh
-```
+=== "Source Distributions"
 
-Confirm that the compiled command starts:
+    A Debian source package contains the sources and Debian build instructions needed to produce the installable package. Create it locally without a signing key:
 
-```bash
-./.build/irislab-cli --help
-```
+    ```bash
+    ./scripts/build-source.sh --unsigned
+    ```
 
-Build the Debian package from that executable:
+    The script writes these artifacts to `.build_deb/`:
 
-```bash
-./scripts/build-deb.sh
-```
+    - `.orig.tar.xz`: Upstream application sources. Keep this archive unchanged when releasing another Debian revision of the same upstream version.
+    - `.debian.tar.xz`: Debian packaging files, including the manifest, build rules, and changelog.
+    - `.dsc`: Source package descriptor with metadata and checksums for both archives. `dpkg-source` uses it to unpack the complete source package.
+    - `_source.buildinfo`: Records information about the source build environment and artifacts.
+    - `_source.changes`: The upload manifest. `dput` reads it to determine which files to send to Launchpad.
 
-The resulting package is written to `.build/irislab-cli_0.0.2-1_amd64.deb` for an AMD64 build.
+=== "Binary Distributions"
+
+    A Debian binary package is an installable `.deb` containing a filesystem payload and metadata such as its version, architecture, and dependencies. It can contain interpreted Python code. Launchpad does not accept direct `.deb` uploads, but you can build one locally from the source package created in the **Source Distributions** tab:
+
+    ```bash
+    work_dir=$(mktemp -d .build_deb/local.XXXXXX)
+    dpkg-source -x .build_deb/irislab-cli_0.0.2-0ubuntu1~resolute1.dsc "$work_dir/source" &&
+        (cd "$work_dir/source" && dpkg-buildpackage --build=binary --no-sign) &&
+        cp "$work_dir/irislab-cli_0.0.2-0ubuntu1~resolute1_all.deb" .build_deb/
+    ```
 
 ### Inspect the Package
 
-List the three top-level members of the Debian archive:
+Inspect the `.deb` built in the **Binary Distributions** tab. `ar` lists the archive members, `dpkg-deb --info` shows the generated metadata and dependencies, and `dpkg-deb --contents` lists the installed paths:
 
 ```bash
-ar t .build/irislab-cli_0.0.2-1_amd64.deb
+deb=.build_deb/irislab-cli_0.0.2-0ubuntu1~resolute1_all.deb
+ar t "$deb"
+dpkg-deb --info "$deb"
+dpkg-deb --contents "$deb"
 ```
 
-Inspect package metadata and generated dependencies:
+To inspect the local source package, read its descriptor and list the Debian packaging files:
 
 ```bash
-dpkg -I .build/irislab-cli_0.0.2-1_amd64.deb
-```
-
-List the filesystem payload:
-
-```bash
-dpkg -c .build/irislab-cli_0.0.2-1_amd64.deb
+cat .build_deb/irislab-cli_0.0.2-0ubuntu1~resolute1.dsc
+tar -tJf .build_deb/irislab-cli_0.0.2-0ubuntu1~resolute1.debian.tar.xz
 ```
 
 ### Publish the Package (Do not Reproduce)
 
 !!! warning "Do not reproduce this upload"
-    Uploading the package is shown to demonstrate a complete packaging workflow; students should not reproduce the upload. Typically, a CI pipeline with comprehensive quality gates, version bumps, and release checks is responsible for uploading a package to its target registry. You can build and inspect the artifacts locally. The project's Dev Container provides the packaging tools and mounts the local project directory, so IDE changes are available inside the container immediately.
+    Uploading the package is shown to demonstrate a complete packaging workflow; students should not reproduce the upload. Typically, a CI pipeline with comprehensive quality gates, version bumps, and release checks is responsible for uploading a package to its target registry. You can build and inspect the artifacts locally.
 
-Before uploading, set the repository slug and enter your API key in the Dev Container shell. The key is hidden while you type:
+Uploading a source distribution to a Launchpad PPA requires maintainer permission, access to the [private OpenPGP key registered with Launchpad](https://documentation.ubuntu.com/launchpad/user/how-to/import-openpgp-key/), and its passphrase. The distribution field in the current `debian/changelog` entry identifies the target Ubuntu release:
 
-```bash
-export CLOUDSMITH_REPOSITORY="<owner>/<repository>"
-read -rsp "Cloudsmith API key: " CLOUDSMITH_API_KEY
-printf '\n'
-export CLOUDSMITH_API_KEY
-```
+- Ubuntu 26.04 (`resolute`): Add a separate `resolute` changelog entry with version `0.0.2-0ubuntu1~resolute1` and build its source package separately.
+- Ubuntu 24.04 (`noble`): Add a separate `noble` changelog entry with version `0.0.2-0ubuntu1~noble1` and build its source package separately.
 
-Install the Cloudsmith CLI inside the container before uploading:
+Install the signing and upload tools on the host with `sudo apt install devscripts dput`. From the project directory, list your secret keys and set the terminal for GPG:
 
 ```bash
-uv tool install cloudsmith-cli
+gpg --list-secret-keys --keyid-format long
+export GPG_TTY="$(tty)"
 ```
 
-Cloudsmith stores the uploaded `.deb`, extracts its control metadata, and generates signed repository indexes for APT. Upload the package for Ubuntu 24.04:
+Next, sign the source distribution with the key registered with Launchpad by running `debsign`, then upload it to your PPA with `dput`. After upload, Launchpad builds a *Debian Binary Package (`.deb`)* from the source distribution and publishes it to the signed APT index.
 
-```bash
-cloudsmith push deb "${CLOUDSMITH_REPOSITORY}/ubuntu/noble" \
-    .build/irislab-cli_0.0.2-1_amd64.deb
-```
+=== "Resolute"
 
-Verify that it was indexed:
+   ```bash
+   changes=.build_deb/irislab-cli_0.0.2-0ubuntu1~resolute1_source.changes
+   debsign -k"<key-fingerprint>" "$changes" &&
+       dput ppa:valentintwin1206/ppa "$changes"
+   ```
 
-```bash
-cloudsmith list packages "${CLOUDSMITH_REPOSITORY}" -q "irislab-cli"
-```
+   > Replace `<key-fingerprint>` with your registered Launchpad key
+
+=== "Noble"
+
+   ```bash
+   changes=.build_deb/irislab-cli_0.0.2-0ubuntu1~noble1_source.changes
+   debsign -k"<key-fingerprint>" "$changes" &&
+       dput ppa:valentintwin1206/ppa "$changes"
+   ```
+
+    > Replace `<key-fingerprint>` with your registered Launchpad key
 
 ## Consumer Workflow
 
-### Configure the Package Manager
-
-Before installing *IrisLab CLI*, configure APT to use the dedicated Cloudsmith repository. APT requires the repository's signing key to verify the authenticity and integrity of downloaded package metadata and packages. Import the public signing key and store it in the system's keyring directory:
-
-```bash
-curl -fsSL "https://dl.cloudsmith.io/public/<cloudsmith-repo>/gpg.key" \
-    | sudo gpg --dearmor -o /usr/share/keyrings/cloudsmith-repository.gpg
-```
-
-Next, register the Cloudsmith repository with APT by creating a `.sources` file under `/etc/apt/sources.list.d/`. Ubuntu uses the DEB822 format for these files, which defines repository settings through individual fields rather than the traditional one-line syntax.:
-
-```bash
-printf 'Types: deb\nURIs: https://dl.cloudsmith.io/public/<cloudsmith-repo>/deb/ubuntu\nSuites: noble\nComponents: main\nSigned-By: /usr/share/keyrings/cloudsmith-repository.gpg\n' \
-    | sudo tee /etc/apt/sources.list.d/cloudsmith.sources
-```
-
-APT uses this configuration to discover packages from the dedicated remote repository. When `apt update` runs, it retrieves the signed package indexes for the configured Ubuntu release, component, and system architecture. These indexes contain package metadata, including versions, dependencies, and artifact locations. When a package is requested, APT uses this information to resolve dependencies and download the corresponding `.deb` artifact from the repository's package pool. The complete `/etc/apt/sources.list.d/cloudsmith.sources` file looks like this:
-
-```text
-Types: deb
-URIs: https://dl.cloudsmith.io/public/<cloudsmith-repo>/deb/ubuntu
-Suites: noble
-Components: main
-Signed-By: /usr/share/keyrings/cloudsmith-repository.gpg
-```
-
-- `URIs`: Specifies the base URL of the remote repository. In this example, `https://dl.cloudsmith.io/public/<cloudsmith-repo>/deb/ubuntu` points to the Cloudsmith Debian repository endpoint for Ubuntu.
-
-- `Suites`: Defines the target Ubuntu release. `noble` refers to Ubuntu 24.04 LTS. Other examples include `jammy` (22.04 LTS) and `focal` (20.04 LTS).
-
-- `Components`: Selects the repository sections from which APT retrieves packages. `main` contains officially supported, open-source packages maintained by Ubuntu. Other Ubuntu components include `restricted`, `universe`, and `multiverse`. Proprietary repositories commonly use `main` as their package component.
-
-
-Finally, refresh APT's package lists so it can find packages from the new repository:
-
-```bash
-sudo apt update
-```
-
 ### Install the Package
 
-Install IrisLab CLI:
+Once the package is published for your Ubuntu release, add the Launchpad PPA, refresh the signed APT indexes, and install *IrisLab CLI*:
 
 ```bash
+sudo add-apt-repository ppa:valentintwin1206/ppa
+sudo apt update
 sudo apt install irislab-cli
 ```
 
@@ -332,7 +304,7 @@ Run IrisLab CLI:
 irislab-cli --help
 ```
 
-Running `irislab-cli` without arguments opens the Keycloak login in the browser and then starts the interactive `iris>` session. The required environment variables are listed in the project README.
+With Keycloak and the IrisLab API running, set the environment variables listed in the [project README](https://github.com/ValentinTwin1206/modern-python-devops-egineering/tree/main/projects/proj4_irislab_cli#configuration). Running `irislab-cli` without arguments opens the Keycloak login in the browser, then starts the interactive `iris>` session.
 
 To inspect which files belong to the installed package, use `dpkg`:
 
@@ -343,5 +315,5 @@ dpkg -L irislab-cli
 ## Useful Links
 
 - [Debian Policy Manual](https://www.debian.org/doc/debian-policy/)
-- [Nuitka User Manual](https://nuitka.net/user-documentation/user-manual.html)
-- [Cloudsmith Debian Repository Documentation](https://help.cloudsmith.io/docs/debian-repository/)
+- [Launchpad PPA upload guide](https://documentation.ubuntu.com/launchpad/user/how-to/packaging/ppa-package-upload/)
+- [Debian Python Policy](https://www.debian.org/doc/packaging-manuals/python-policy/)

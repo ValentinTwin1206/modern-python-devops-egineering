@@ -20,6 +20,8 @@ __pycache__/
 build/
 build-dev/
 dist/
+/projects/proj4_irislab_cli/.build_deb/
+/projects/proj4_irislab_cli/.build_msi/
 site/
 *.egg-info/
 .eggs/

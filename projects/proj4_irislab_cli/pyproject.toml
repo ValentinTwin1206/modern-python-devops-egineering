@@ -6,8 +6,8 @@ license = "Apache-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
-    "click>=8.1.7,<9",
-    "requests>=2.32,<3",
+    "click>=8.1.6,<9",
+    "requests>=2.31.0,<3",
 ]
 
 [project.scripts]
@@ -17,9 +17,8 @@ irislab-cli = "irislab_cli.cli:main"
 dev = ["pytest>=8,<10", "ruff>=0.11,<1"]
 
 [tool.uv]
-# The Debian package and the MSI ship a Nuitka-compiled binary. uv still
-# installs the project into the development environment so the local console
-# script works.
+# uv installs the project into the development environment so the local
+# console script works. Debian and MSI artifacts package the Python sources.
 package = true
 
 [build-system]

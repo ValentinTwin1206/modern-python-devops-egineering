@@ -1,0 +1,10 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: irislab-cli
+Upstream-Contact: Valentin Pravtchev <vpravtchev@gmail.com>
+Source: https://github.com/ValentinTwin1206/modern-python-devops-egineering
+
+Files: *
+Copyright: 2026 Valentin Pravtchev
+License: Apache-2.0
+ On Debian systems, the full text of the Apache License, Version 2.0,
+ is available in /usr/share/common-licenses/Apache-2.0.

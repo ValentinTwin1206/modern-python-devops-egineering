@@ -4,7 +4,7 @@ This page explains how a Dev Container turns a Python project environment into a
 
 ## Applied Project
 
-The applied project is `IrisLab CLI`, an interactive command-line client for the IrisLab API that logs in through Keycloak in the browser. It is built on [Click](https://click.palletsprojects.com/) and [Requests](https://requests.readthedocs.io/), with [Nuitka](https://nuitka.net/) for native compilation and Debian packaging for APT installation. This makes it a good fit for Dev Containers because the project depends on a reproducible operating-system-level toolchain, not just isolated Python packages.
+The applied project is `IrisLab CLI`, an interactive command-line client for the IrisLab API that logs in through Keycloak in the browser. It is built on [Click](https://click.palletsprojects.com/) and [Requests](https://requests.readthedocs.io/) and packaged for APT installation. This makes it a good fit for Dev Containers because Debian packaging and signing require system tools alongside the Python development environment.
 
 ## Dev Containers Environment Model
 
@@ -155,9 +155,8 @@ The `Dockerfile` defines the content of the container image, such as preinstalle
 ```dockerfile
 # DEVELOPMENT IMAGE:
 #   - uses the Ubuntu 24.04 Dev Containers base image
-#   - installs uv, Nuitka, and the native build prerequisites Nuitka needs
-#   - installs the Debian packaging tools used by scripts/build-deb.sh
-#   - includes ELF inspection tools used to inspect compiled binary artifacts
+#   - installs uv and Python virtual-environment tooling
+#   - installs the Debian packaging tools used by scripts/build-source.sh
 #   - runs editor terminals and lifecycle commands as bob
 # # # # # # # # # # #
 FROM mcr.microsoft.com/devcontainers/base:ubuntu-24.04
@@ -166,28 +165,27 @@ FROM mcr.microsoft.com/devcontainers/base:ubuntu-24.04
 ENV DEBIAN_FRONTEND=noninteractive
 
 # Put user-level tools installed by uv on PATH.
-ENV PATH="/home/bob/.local/bin:${PATH}" \
-    CLOUDSMITH_REPOSITORY=""
+ENV PATH="/home/bob/.local/bin:${PATH}"
 
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /usr/local/bin/
 
-# Install Python, the native tools Nuitka needs, and Debian packaging tools.
+# Install Python and the Debian packaging, signing, and upload tools.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         build-essential \
-        binutils \
         ca-certificates \
+        coreutils \
         coreutils \
         curl \
         debhelper \
         devscripts \
         dpkg-dev \
-        file \
         git \
-        libc-bin \
-        patchelf \
+        gpg \
+        gpg-agent \
+        dput \
+        python3-pip \
         python3 \
-        python3-dev \
         python3-venv \
         sudo \
     && rm -rf /var/lib/apt/lists/*
@@ -197,13 +195,6 @@ USER root
 RUN usermod --login bob --home /home/bob --move-home vscode \
     && groupmod --new-name bob vscode \
     && echo 'bob:c3po' | chpasswd
-
-# Install user-level tools as the same account the container uses.
-USER bob
-
-# Install Nuitka as a user-level uv tool. It is intentionally not a project
-# dependency: it is only needed to compile the executable.
-RUN uv tool install nuitka
 
 # Keep the final image user aligned with devcontainer.json.
 USER bob

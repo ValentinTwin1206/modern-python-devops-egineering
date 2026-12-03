@@ -4,33 +4,21 @@ IrisLab CLI is a Click-based interactive client for the authenticated IrisLab AP
 
 ## Installation
 
-### Configure Cloudsmith Repository
+### Ubuntu
 
-Add the signing key and APT source for the `pravi-brothers/modern-python-engineering` Cloudsmith repository:
-
-```bash
-curl -fsSL "https://dl.cloudsmith.io/public/pravi-brothers/modern-python-engineering/gpg.key" \
-  | sudo gpg --dearmor -o /usr/share/keyrings/cloudsmith-repository.gpg
-
-printf 'Types: deb\nURIs: https://dl.cloudsmith.io/public/pravi-brothers/modern-python-engineering/deb/ubuntu\nSuites: noble\nComponents: main\nSigned-By: /usr/share/keyrings/cloudsmith-repository.gpg\n' \
-  | sudo tee /etc/apt/sources.list.d/cloudsmith.sources
-```
-
-Afterwards, update the APT soruces by running the following command:
+Add the Launchpad PPA and install IrisLab CLI:
 
 ```bash
+sudo add-apt-repository ppa:valentintwin1206/ppa
 sudo apt update
-```
-
-### Install IrisLab CLI
-
-To install the `irislab-cli` package, run following command:
-
-```bash
 sudo apt install irislab-cli
 ```
 
-The package contains a standalone executable; Python is not required. On Windows, install `irislab-cli-0.0.1.msi` instead.
+The package runs with Ubuntu's system Python (3.12 or newer). APT installs `python3-click` and `python3-requests` from the Ubuntu repositories.
+
+### Windows
+
+Install Python 3.12 or newer, then download and run the latest `irislab-cli-<version>.msi` from the project's releases. On first launch, the MSI-installed wrapper creates a per-user virtual environment and installs the bundled dependencies; it does not download packages from PyPI.
 
 ## Configuration
 
@@ -93,45 +81,6 @@ iris> exit
 ```
 
 `help` lists the commands. `exit`, `quit`, or Ctrl+D ends the session and discards the access token.
-
-## Development
-
-Open the project in its dev container (`.devcontainer/`), which provides uv, Nuitka, and the Debian packaging tools. Then:
-
-```bash
-uv sync
-uv run irislab-cli
-uv run pytest
-uv run ruff check .
-```
-
-### Build the Debian Package
-
-```bash
-scripts/build-executable.sh
-scripts/build-deb.sh
-```
-
-The first script compiles `.build/irislab-cli` with Nuitka. The second wraps it into `.build/irislab-cli_0.0.1-1_<arch>.deb`.
-
-### Build the Windows Installer
-
-Build the image with the Windows container engine on a Windows host and start it with the project mounted at `C:\workspace`:
-
-```powershell
-docker build -f Dockerfile.windows -t irislab-cli-msi-builder .
-docker run --rm -it -v "${PWD}:C:\workspace" irislab-cli-msi-builder
-```
-
-Inside the container:
-
-```powershell
-uv sync
-.\scripts\build-executable.ps1
-.\msi\scripts\build-msi.ps1
-```
-
-The result is `.build\irislab-cli-0.0.1.msi`.
 
 ## License
 

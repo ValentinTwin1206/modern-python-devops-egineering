@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+export PYTHONPATH=/usr/lib/irislab-cli/src
+exec /usr/bin/python3 -Ps -m irislab_cli.cli "$@"

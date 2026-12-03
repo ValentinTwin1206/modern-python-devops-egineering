@@ -34,6 +34,7 @@ A wheel is built from the project files, source code, and packaging metadata alr
 ├── tests/
 ├── README.md
 ├── LICENSE
+├── uv.lock
 └── pyproject.toml
 ```
 

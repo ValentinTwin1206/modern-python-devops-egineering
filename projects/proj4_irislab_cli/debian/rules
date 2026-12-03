@@ -1,19 +1,15 @@
 #!/usr/bin/make -f
 
-PACKAGE := irislab-cli
-
 %:
 	dh $@
 
 override_dh_auto_configure:
-override_dh_auto_build:
 override_dh_auto_test:
 
+override_dh_auto_build:
+
 override_dh_auto_install:
-	set -eu; \
-	if [ ! -x .build/irislab-cli ]; then \
-		echo "No executable found at .build/irislab-cli" >&2; \
-		exit 1; \
-	fi; \
-	install -D -m 0755 .build/irislab-cli \
-		debian/$(PACKAGE)/usr/lib/$(PACKAGE)/irislab-cli
+	install -d debian/irislab-cli/usr/lib/irislab-cli/src/irislab_cli \
+		debian/irislab-cli/usr/bin
+	install -m 0644 src/irislab_cli/*.py debian/irislab-cli/usr/lib/irislab-cli/src/irislab_cli/
+	install -m 0755 debian/irislab-cli.wrapper debian/irislab-cli/usr/bin/irislab-cli
