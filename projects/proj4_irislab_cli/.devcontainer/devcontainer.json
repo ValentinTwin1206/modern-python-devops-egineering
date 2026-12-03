@@ -1,14 +1,8 @@
 {
     "name": "Python Dev Container",
-    "build": {
-        "dockerfile": "Dockerfile",
-        "context": ".."
-    },
+    "dockerComposeFile": "compose.yml",
+    "service": "irislab-cli",
     "workspaceFolder": "/workspaces/modern-python-engineering/projects/proj4_irislab_cli",
-    "runArgs": [
-        "--name",
-        "mpe-proj4_irislab_cli"
-    ],
     "customizations": {
         "vscode": {
             "extensions": [
