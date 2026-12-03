@@ -1,11 +1,14 @@
-[build-system]
-requires = ["uv_build>=0.11.8,<0.12"]
-build-backend = "uv_build"
+# TODO: Add a `[build-system]` table to declare the build configuration.
+# TODO: Set `requires = ["uv_build>=0.11.8,<0.12"]` to declare the build
+#       dependency.
+# TODO: Set `build-backend = "uv_build"` to select the build backend.
+# TODO: Run `uv build` and inspect the wheel's `METADATA` to confirm its
+#       version and runtime dependencies.
 
 [project]
 name = "paiguard"
-version = "0.0.2"
-description = "Lightweight local AI image content moderation for Python applications."
+version = "0.0.1"
+description = "Lightweight image content moderation for Python applications."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
@@ -14,45 +17,15 @@ authors = [
     { name = "Julius Pravtchev" },
     { name = "Valentin Pravtchev" }
 ]
-keywords = [
-    "AI",
-    "computer vision",
-    "image moderation",
-    "NSFW detection",
-    "violence detection",
-    "content moderation",
-]
-classifiers = [
-    "Development Status :: 3 - Alpha",
-    "Intended Audience :: Developers",
-    "License :: OSI Approved :: Apache Software License",
-    "Operating System :: OS Independent",
-    "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.11",
-    "Programming Language :: Python :: 3.12",
-    "Programming Language :: Python :: 3.13",
-    "Programming Language :: Python :: 3.14",
-    "Topic :: Multimedia :: Graphics",
-    "Topic :: Security",
-    "Topic :: Software Development :: Libraries :: Python Modules",
-]
+
 # TODO: Add required runtime packages in a `dependencies` array under [project],
 #       using package names and version constraints:
-#   - pydantic>=2.0,
-#   - pillow>=10.0
-
-
-[project.urls]
-Documentation = "https://valentintwin1206.github.io/modern-python-devops-egineering/"
-Repository = "https://github.com/ValentinTwin1206/modern-python-devops-egineering"
-Issues = "https://github.com/ValentinTwin1206/modern-python-devops-egineering/issues"
-
-# TODO: Add optional runtime packages for models in a `project.optional-dependencies` 
-#       array under [project.optional-dependencies],
-#   - numpy>=1.26,
-#   - onnxruntime>=1.17,
-#   - torch>=2.2,
-#   - transformers>=4.49.
+#       pydantic>=2.0,
+#       pillow>=10.0,
+#       numpy>=1.26,
+#       onnxruntime>=1.17,
+#       torch>=2.2,
+#       transformers>=4.49.
 
 [dependency-groups]
 dev = [
@@ -73,6 +46,3 @@ explicit = true
 [tool.ruff]
 target-version = "py311"
 line-length = 88
-
-[tool.uv.build-backend]
-module-root = "src"

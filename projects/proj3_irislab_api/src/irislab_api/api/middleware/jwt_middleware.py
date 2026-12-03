@@ -63,7 +63,7 @@ def _validate_bearer_token(authorization: str) -> dict:
     issuer         = os.getenv("OIDC_ISSUER_URL")
     jwks_url       = os.getenv("OIDC_JWKS_URL")
     audience       = os.getenv("OIDC_AUDIENCE")
-    required_role  = os.getenv("OIDC_REQUIRED_ROLE")
+    required_role  = os.getenv("OIDC_REQUIRED_ROLE", None)
 
     if not issuer or not jwks_url:
         raise TokenError(503, "OIDC authentication is not configured")

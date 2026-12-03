@@ -11,8 +11,7 @@ Start the monitoring stack with Docker Compose and open Grafana:
 
 <http://localhost:3001>
 
-Log in with the Grafana administrator credentials configured in the `.env`
-file:
+Log in with the Grafana administrator credentials configured in `.env`:
 
 - **Username:** `admin`
 - **Password:** `admin1234`

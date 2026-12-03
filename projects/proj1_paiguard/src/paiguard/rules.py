@@ -1,10 +1,11 @@
-"""Base classes shared by pAIguard's moderation rules."""
+"""Moderation rules that can be passed to pAIguard's ``PaiGuard`` class."""
 
 from abc import ABC, abstractmethod
 
 from PIL import Image
 
-from ..results import RuleResult
+from .models import FalconsaiNsfwModel, SiglipViolenceModel
+from .results import RuleResult
 
 
 class PaiRule(ABC):
@@ -24,12 +25,7 @@ class PaiDetectionRule(PaiRule):
     A score at or above `review_threshold` marks it for review.
     """
 
-
-    @property
-    @abstractmethod
-    def category(self) -> str:
-        """Return the stable category name used in results and violations."""
-        raise NotImplementedError
+    category = ""
 
     def __init__(
         self,
@@ -73,3 +69,27 @@ class PaiDetectionRule(PaiRule):
                 "model": type(self.model).__name__,
             },
         )
+
+
+class PaiNsfwDetection(PaiDetectionRule):
+    """Rule to detect NSFW / explicit content."""
+
+    category = "nsfw"
+
+    def __init__(self, threshold: float = 0.80, review_threshold=None, model=None):
+        super().__init__(threshold, review_threshold, model)
+
+    def create_default_model(self):
+        return FalconsaiNsfwModel()
+
+
+class PaiViolenceDetection(PaiDetectionRule):
+    """Rule to detect violent content."""
+
+    category = "violence"
+
+    def __init__(self, threshold: float = 0.85, review_threshold=None, model=None):
+        super().__init__(threshold, review_threshold, model)
+
+    def create_default_model(self):
+        return SiglipViolenceModel()

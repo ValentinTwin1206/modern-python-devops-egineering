@@ -30,7 +30,7 @@ To install the `irislab-cli` package, run following command:
 sudo apt install irislab-cli
 ```
 
-The package contains a standalone executable; Python is not required. On Windows, install `irislab-cli-0.0.1.msi` instead.
+The package contains a standalone executable; Python is not required.
 
 ## Configuration
 
@@ -44,6 +44,7 @@ Set these environment variables before starting the CLI:
 | `IRIS_CLI_CLIENT_ID` | `iris-analysis-cli` | Required; must match the Keycloak client. |
 | `IRIS_API_URL` | `http://localhost:8080` | API base URL. |
 | `IRIS_CLI_CALLBACK_PORT` | `8765` | Callback port; must match Keycloak's redirect URI. |
+| `IRIS_CLI_CALLBACK_BIND_HOST` | `127.0.0.1` | Optional listener address. Use `0.0.0.0` only inside a container with the callback port published on host loopback. |
 | `IRIS_API_TIMEOUT` | `60` | Request timeout in seconds. |
 
 ## Usage
@@ -112,26 +113,30 @@ scripts/build-executable.sh
 scripts/build-deb.sh
 ```
 
-The first script compiles `.build/irislab-cli` with Nuitka. The second wraps it into `.build/irislab-cli_0.0.1-1_<arch>.deb`.
+The first script compiles `.build/irislab-cli` with `Nuitka`. The second wraps it into `.build/irislab-cli_0.0.1-1_<arch>.deb`.
 
-### Build the Windows Installer
+### Upload to Cloudsmith
 
-Build the image with the Windows container engine on a Windows host and start it with the project mounted at `C:\workspace`:
+For each upload, increment the Debian revision and rebuild the package. Run from the project root; `--check-dirname-level 0` is needed because the folder name differs from the Debian package name:
 
-```powershell
-docker build -f Dockerfile.windows -t irislab-cli-msi-builder .
-docker run --rm -it -v "${PWD}:C:\workspace" irislab-cli-msi-builder
+```bash
+dch --check-dirname-level 0 -i "Rebuild standalone CLI"
+scripts/build-executable.sh
+scripts/build-deb.sh
+uv tool install cloudsmith-cli
 ```
 
-Inside the container:
+Enter the Cloudsmith API key, then upload the package to the Ubuntu Noble distribution. Do not commit the key:
 
-```powershell
-uv sync
-.\scripts\build-executable.ps1
-.\msi\scripts\build-msi.ps1
+```bash
+read -rsp 'Cloudsmith API key: ' CLOUDSMITH_API_KEY
+printf '\n'
+export CLOUDSMITH_API_KEY
+version="$(dpkg-parsechangelog -SVersion)"
+arch="$(dpkg --print-architecture)"
+cloudsmith push deb pravi-brothers/modern-python-engineering/ubuntu/noble \
+  ".build/irislab-cli_${version}_${arch}.deb"
 ```
-
-The result is `.build\irislab-cli-0.0.1.msi`.
 
 ## License
 

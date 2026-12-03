@@ -163,27 +163,37 @@ The dedicated `projects/proj2_irislab/environment.yml` file defines the `irislab
 name: irislab
 
 channels:
-  - https://prefix.dev/valentintwin1206/irislab
   - conda-forge
   - nodefaults
 
 dependencies:
   - python=3.12
+
+  # CLI
   - click
   - rich
+
+  # Image / numerical processing
   - pillow
   - numpy
-  - glib
+
+  # MediaPipe native runtime
   - libgl
   - libegl
   - libgles
+
+  # Native C++ extension
   - pybind11
   - cmake
   - ninja
+
+  # Development / testing
   - pytest
+
+  # Packages not available from conda-forge
   - pip
   - pip:
-      - mediapipe==0.10.35
+      - mediapipe
 ```
 
 - `name`: Sets the Conda environment name to `irislab`.
@@ -262,13 +272,15 @@ Choose the workflow that matches the state of the local `mpe/proj2_irislab` imag
 === "Image does not exist"
 
     From the repository's `projects/` directory, use `build.sh` to build the image and open 
-    the dedicated IrisLab development container. The container uses Miniconda
-    to build packages and includes Pixi to publish built packages to prefix.dev:
+    the dedicated IrisLab development container. The command enables GPU access and forwards
+    the Cloudsmith configuration into the container session:
 
     ```bash
     ./build.sh build \
         --path proj2_irislab/Dockerfile.devEnv \
-        --gpus all
+        --gpus all \
+        --cloudsmith-workspace "<cloudsmith-repo>" \
+        --cloudsmith-api-key "$CLOUDSMITH_API_KEY"
     ```
 
 === "Image already exists"

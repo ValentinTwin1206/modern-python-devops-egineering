@@ -5,10 +5,7 @@ package:
   version: {{ version }}
 
 source:
-  - path: ../cpp
-    folder: cpp
-  - path: ../src
-    folder: src
+  path: ..
 
 build:
   number: 0
@@ -30,8 +27,9 @@ outputs:
   - name: libirislab
     version: {{ version }}
 
-    script: build-libirislab.sh  # [unix]
-    script: build-libirislab.bat  # [win]
+    # TODO: Set the platform-specific build script here: use
+    #       `build-libirislab.sh` for Unix (`# [unix]`) and
+    #       `build-libirislab.bat` for Windows (`# [win]`).
 
     build:
       run_exports:
@@ -70,9 +68,7 @@ outputs:
 
     build:
       entry_points:
-        # TODO: Add and entry point for 'irislab-tools' to make it executable from
-        #       the command line as 'irislab'. Point to the 'main()' function in 
-        #       the 'cli.py' module such as 'irislab = irislab.cli:main'.
+        - irislab = irislab.cli:main
 
     requirements:
       build:
@@ -83,29 +79,19 @@ outputs:
       host:
         - python 3.12.*
         - pybind11 >=2.12
-        # TODO: Create dependency to the 'libirislab' package, in order to get this
-        #       automatically installed along with 'irislab-tools'. You can use the 
-        #       `pin_subpackage('libirislab', exact=True)` syntax.
-
-      run:
-        - python >=3.12,<3.13
-        # TODO: Add runtime dependencies for the Python package including
-        #   - 'click',
-        #   - 'pillow',
-        #   - 'rich',
-        #   - 'numpy'.
-        - glib  # [linux]
-        - libgl  # [linux]
-        - libegl  # [linux]
-        - libgles  # [linux]
         - {{ pin_subpackage('libirislab', exact=True) }}
+
+      # TODO: Add the runtime dependencies this package needs under
+      #       `requirements.run`. The previous list was: `python >=3.12,<3.13`,
+      #       `click`, `pillow`, `rich`, `numpy`, `glib`, `libgl`, `libegl`,
+      #       `libgles`, and `{{ pin_subpackage('libirislab', exact=True) }}`.
 
     test:
       requires:
         - pip
 
       commands:
-        - python -m pip install mediapipe==0.10.35
+        - python -m pip install mediapipe
         - python -c "import irislab, irislab._native"
         - irislab --help
 

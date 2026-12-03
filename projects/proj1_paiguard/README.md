@@ -2,8 +2,6 @@
 
 **pAIguard** is a lightweight, framework-independent Python library for inspecting images with local moderation models before an application accepts them.
 
-pAIguard adapts the `src`-layout structure typical for "packaged-typed" projects: its importable `paiguard` package lives under `src/`, separate from tests and project configuration.
-
 It currently provides:
 
 -   **NSFW detection** for explicit content
@@ -21,32 +19,39 @@ pAIguard separates its moderation rules from framework integration and from uplo
 
 ### Install pAIguard
 
-#### Install From `pyproject.toml`
+#### Install From pyproject.toml
 
-PyPI is `uv`'s default package index, so no custom index is needed for pAIguard. If installing the optional model dependencies with the CPU-only PyTorch build, map `torch` to the PyTorch CPU index in your project's `pyproject.toml`:
+Configure the Cloudsmith package index and PyTorch CPU index in your project's `pyproject.toml`:
 
 ```toml
 [tool.uv.sources]
 torch = { index = "pytorch-cpu" }
+paiguard = { index = "modern-python-engineering" }
 
 [[tool.uv.index]]
 name = "pytorch-cpu"
 url = "https://download.pytorch.org/whl/cpu"
 explicit = true
+
+[[tool.uv.index]]
+name = "modern-python-engineering"
+url = "https://dl.cloudsmith.io/public/pravi-brothers/modern-python-engineering/python/simple/"
+explicit = true
 ```
 
-Add pAIguard and its optional model dependencies to your project using `uv`:
+Add pAIguard to your project dependencies using `uv`.
 
 ```bash
-uv add "paiguard[models]==0.0.2"
+uv add "paiguard==0.0.1"
 ```
 
 #### Install From Scratch
 
-Install pAIguard with its optional model dependencies from PyPI:
+Install `paiguard` and its dependencies from Cloudsmith, the PyTorch CPU index, and PyPI:
 
 ```bash
-uv add "paiguard[models]==0.0.2"
+uv add paiguard \
+  --index-url https://dl.cloudsmith.io/public/pravi-brothers/modern-python-engineering/python/simple/
 ```
 
 Its model weights are downloaded separately. Follow [Install Models](#install-models) to download them.
@@ -106,11 +111,8 @@ from fastapi.responses import JSONResponse
 from PIL import Image
 from starlette.datastructures import UploadFile as StarletteUploadFile
 
-from paiguard import (
-    PaiGuard,
-    PaiNsfwDetection,
-    PaiViolenceDetection,
-)
+from paiguard import ModelNotFoundError, PaiGuard
+from paiguard.rules import PaiNsfwDetection, PaiViolenceDetection
 
 app = FastAPI()
 app.state.moderation_guard = PaiGuard(
@@ -135,15 +137,15 @@ async def moderate_upload(request: Request, call_next):
                     result = request.app.state.moderation_guard.inspect(
                         image.convert("RGB")
                     )
-        except FileNotFoundError:
-            return JSONResponse(
-                status_code=503,
-                content={"detail": "pAIguard models are unavailable"},
-            )
         except OSError:
             return JSONResponse(
                 status_code=415,
                 content={"detail": "Upload must be a readable image"},
+            )
+        except ModelNotFoundError:
+            return JSONResponse(
+                status_code=503,
+                content={"detail": "pAIguard models are unavailable"},
             )
         finally:
             await form.close()
@@ -176,14 +178,15 @@ async def moderate(image: UploadFile):
 | `violations` | Categories of the rules that asked for a block or a review.              |
 | `results`    | One `RuleResult` per rule with `rule`, `category`, `score`, `detected`, `needs_review`, and `details`. |
 
-The decision is `"block"` when any score reaches its `threshold`, `"review"` when any score reaches its `review_threshold`, and `"allow"` otherwise. It raises `FileNotFoundError` with the missing model path when a model file is missing or empty.
+The decision is `"block"` when any score reaches its `threshold`, `"review"` when any score reaches its `review_threshold`, and `"allow"` otherwise. It raises `ModelNotFoundError` when a model file is missing.
 
 ### Moderation Rules
 
 Configure the thresholds of each rule:
 
 ``` python
-from paiguard import PaiGuard, PaiNsfwDetection
+from paiguard import PaiGuard
+from paiguard.rules import PaiNsfwDetection
 
 guard = PaiGuard(
     rules=[

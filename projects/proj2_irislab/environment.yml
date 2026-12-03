@@ -1,7 +1,6 @@
 name: irislab
 
 channels:
-  # TODO: Create an entry for the Conda channel"https://prefix.dev/valentintwin1206/irislab"
   - conda-forge
   - nodefaults
 
@@ -21,4 +20,5 @@ dependencies:
   - pytest
   - pip
   # TODO: Create a nested pip section and include all pip packages that are not 
-  #       available through conda such as "mediapipe==0.10.35"
+  #       available through conda such as "mediapipe"
+  

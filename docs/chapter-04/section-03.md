@@ -32,18 +32,16 @@ flowchart LR
 
 **docker-compose.yaml**
 
-The compose setup is extended with the new service `devcontainer` which provides the needed tools for our end-to-end testing chain. It reaches the published Keycloak port through the Compose gateway (`extra_hosts`) and receives the test credentials from `.env`.
+The `devcontainer` service is assigned to the `dev` profile; the API, frontend, databases, and monitoring services use the `prod` profile. Both profiles use the same project `.env` file and are not enabled together automatically. Selecting `dev` directly starts only the Dev Container. Its `runServices` list below controls which supporting services VS Code starts when it bootstraps the Dev Container. The container reaches the published Keycloak port through the Compose gateway (`extra_hosts`) and receives test credentials from `.env`.
 
 ```yaml
 services:
   devcontainer:
+    profiles: [dev]
     build:
-      context: .
-      dockerfile: .devcontainer/Dockerfile
+      context: .devcontainer
+      dockerfile: Dockerfile
     command: sleep infinity
-    depends_on:
-      - backend
-      - frontend
     volumes:
       - .:/workspace:cached
     working_dir: /workspace
@@ -55,6 +53,10 @@ services:
       KEYCLOAK_TEST_PASSWORD: ${KEYCLOAK_TEST_PASSWORD}
       IRIS_PERF_CLIENT_SECRET: ${IRIS_PERF_CLIENT_SECRET:-}
       IRIS_PERF_UPLOADS: ${IRIS_PERF_UPLOADS:-50}
+      IRIS_OIDC_ISSUER: http://keycloak.localhost:8081/realms/iris-analysis
+      IRIS_CLI_CLIENT_ID: iris-analysis-cli
+      IRIS_API_URL: http://backend:8080
+      IRIS_API_TIMEOUT: ${IRIS_API_TIMEOUT:-60}
     networks:
       irislab_network:
 
@@ -64,10 +66,10 @@ services:
 
 **Dockerfile**
 
-The Dev Container image is based on Microsoft's JavaScript and Node.js development image and is stored in the required `.devcontainer/Dockerfile` path. It installs the command-line tools required by the project, including Bun, Playwright, and Artillery, and stores Playwright's browser binaries in a shared directory.
+The Dev Container image uses Microsoft's JavaScript and Node.js image on Debian Trixie. It installs `irislab-cli` from the signed Cloudsmith Ubuntu Noble APT repository. It also installs Bun, Playwright, and Artillery.
 
 ```dockerfile
-FROM mcr.microsoft.com/devcontainers/javascript-node:24-bookworm
+FROM mcr.microsoft.com/devcontainers/javascript-node:24-trixie
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
@@ -81,8 +83,16 @@ ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 
 USER root
 RUN apt-get update && apt-get upgrade -y \
-	&& apt-get install -y bats bats-support bats-assert bats-file dnsutils \
+  && apt-get install -y bats bats-support bats-assert bats-file dnsutils ca-certificates curl gnupg \
 	&& rm -rf /var/lib/apt/lists/*
+
+RUN curl -fsSL https://dl.cloudsmith.io/public/pravi-brothers/modern-python-engineering/gpg.key \
+  | gpg --dearmor -o /usr/share/keyrings/cloudsmith-repository.gpg \
+  && printf 'Types: deb\nURIs: https://dl.cloudsmith.io/public/pravi-brothers/modern-python-engineering/deb/ubuntu\nSuites: noble\nComponents: main\nSigned-By: /usr/share/keyrings/cloudsmith-repository.gpg\n' \
+  > /etc/apt/sources.list.d/cloudsmith.sources \
+  && apt-get update \
+  && apt-get install -y --no-install-recommends irislab-cli \
+  && rm -rf /var/lib/apt/lists/*
 
 RUN curl -kfsSL https://bun.com/install \
 	| sed 's/curl --fail/curl --insecure --fail/' \
@@ -109,7 +119,7 @@ CMD ["sleep", "infinity"]
 
 **devcontainer.json**
 
-The `devcontainer.json` file connects the development container to the existing Docker Compose application. It selects the `devcontainer` service and starts the other services alongside it, installs the relevant VS Code extensions, and forwards the application ports to the host.
+The `devcontainer.json` file connects the development container to the existing Docker Compose application. `service` selects the container VS Code attaches to; `runServices` explicitly lists the supporting services to start during bootstrap. This starts the test stack even though its services belong to the `prod` profile. Port `8765` is forwarded for the CLI's browser-login callback.
 
 ```json
 {
@@ -143,7 +153,8 @@ The `devcontainer.json` file connects the development container to the existing 
     8501,
     8081,
     8086,
-    3001
+    3001,
+    8765
   ],
   "portsAttributes": {
     "8080": {
@@ -172,8 +183,17 @@ The `devcontainer.json` file connects the development container to the existing 
 }
 ```
 
-!!! info "Bootstrapping"
-    Please check the below section about bootstrapping Iris Analysis through a devcontainer.
+To start services directly from a terminal, choose a profile:
+
+```bash
+docker compose --env-file .env --profile dev up --build -d # only the Dev Container
+docker compose --env-file .env --profile prod up -d # application stack, without Dev Container
+```
+
+!!! info "Bootstrap selection"
+  In a Dev Container setup, edit `runServices` to choose which services Compose starts with the container. `runServices` lists service names, not profile names. Use Compose `--profile` when starting the stack directly from a terminal. The configured list starts supporting services from the `prod` profile alongside the Dev Container.
+
+The installed `irislab-cli` authenticates with Keycloak and calls the backend without the Streamlit frontend. Run `irislab-cli` in the Dev Container terminal; see the [CLI README](../../projects/proj4_irislab_cli/README.md) for usage.
 
 ## End-To-End Testing 
 
@@ -183,10 +203,13 @@ The `devcontainer.json` file connects the development container to the existing 
 
 All browser-testing tools are provided inside the Dev Container: its Dockerfile installs Bun and bunx *(L34-L38)*, then Playwright, Artillery, browser binaries, and required system dependencies *(L41-L46)*. 
 
-The project's [browser test](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/tests/e2e/app.spec.js) verifies the OIDC login flow: it opens Streamlit, follows the redirect to Keycloak, signs in, checks the account menu, and signs out again.
+The project's [browser test](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/tests/e2e/app.spec.js) verifies the OIDC login flow: it opens Streamlit, follows the redirect to Keycloak, signs in, checks the dashboard upload and the account section, and signs out again.
 
 ```javascript
 import { test, expect } from '@playwright/test';
+import { fileURLToPath } from 'url';
+
+const SAMPLE_IMAGE = fileURLToPath(new URL('../samples/blue-eyes.png', import.meta.url));
 
 test('signs in through Keycloak', async ({ page }) => {
   const username = process.env.KEYCLOAK_TEST_USERNAME;
@@ -196,10 +219,10 @@ test('signs in through Keycloak', async ({ page }) => {
     throw new Error('Set KEYCLOAK_TEST_USERNAME and KEYCLOAK_TEST_PASSWORD in .env');
   }
 
-  // Not signed in yet: no account menu.
+  // Not signed in yet: no sign-out button.
   await page.goto('/');
-  await expect(page.getByText('IrisLab Analysis Platform')).toBeVisible();
-  await expect(page.getByRole('button', { name: /Account/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Continue with Keycloak' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Sign out/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Continue with Keycloak' }).click();
 
   // Sign in on the Keycloak login page.
@@ -210,19 +233,22 @@ test('signs in through Keycloak', async ({ page }) => {
   await page.locator('#password').fill(password);
   await page.locator('#kc-login').click();
 
-  // Back in Streamlit: dashboard and account menu are shown.
-  await expect(page.getByText('Discover the details of the iris.')).toBeVisible();
-  const accountButton = page.getByRole('button', { name: /Account/ });
-  await accountButton.click();
-  await expect(page.getByText(username, { exact: true })).toBeVisible();
+  // Back in Streamlit: the dashboard hero contains the upload.
+  const hero = page.locator('.st-key-iris-hero');
+  const startButton = hero.getByRole('button', { name: /Start analysis/ });
+  await expect(startButton).toBeDisabled();
+  await hero.locator('input[type="file"]').setInputFiles(SAMPLE_IMAGE);
+  await expect(startButton).toBeEnabled();
 
-  // Sign out returns to the login screen.
-  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
-  await expect(page.getByRole('button', { name: /Account/ })).toHaveCount(0);
+  // The account section in the sidebar shows the user; sign out returns to the login screen.
+  const sidebarFooter = page.getByTestId('stSidebar').locator('.st-key-sidebar-footer');
+  await expect(sidebarFooter.getByText(username, { exact: true })).toBeVisible();
+  await sidebarFooter.getByRole('button', { name: /Sign out/ }).click();
+  await expect(page.getByRole('button', { name: /Sign out/ })).toHaveCount(0);
 });
 ```
 
-The `page` fixture provides an isolated browser page. `page.goto('/')` uses the frontend base URL from the [Playwright configuration](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/playwright.config.js). Compose supplies the test credentials through environment variables; missing credentials fail the test immediately. The snippet is shortened; the full test also checks that the account menu sits inside the page header.
+The `page` fixture provides an isolated browser page. `page.goto('/')` uses the frontend base URL from the [Playwright configuration](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/playwright.config.js). Compose supplies the test credentials through environment variables; missing credentials fail the test immediately. The snippet is shortened; the full test also checks that the selected image is not previewed and that the account section is pinned to the bottom of the sidebar.
 
 !!! info "Playwright"
 	See the [README](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/README.md) for more details about Playwright and the project configuration.
@@ -315,6 +341,12 @@ Run the pAIguard moderation test, which uploads violent pictures and expects the
 
 ```bash
 bun run moderation-test
+```
+
+Run the rate-limit test, which sends enough requests to receive HTTP `429`:
+
+```bash
+bun run rate-limit-test
 ```
 
 !!! info "Further reading"

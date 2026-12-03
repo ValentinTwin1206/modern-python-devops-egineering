@@ -1,16 +1,12 @@
 """Image moderation and request logging middleware backed by pAIguard."""
 
+from io import BytesIO
 import logging
 import os
-from io import BytesIO
 
-from fastapi import Request as FastAPIRequest
-from fastapi import responses
-from paiguard import (
-    PaiGuard,
-    PaiNsfwDetection,
-    PaiViolenceDetection,
-)
+from fastapi import Request as FastAPIRequest, responses
+from paiguard import ModelNotFoundError, PaiGuard
+from paiguard.rules import PaiNsfwDetection, PaiViolenceDetection
 from PIL import Image, UnidentifiedImageError
 
 logger = logging.getLogger("iris-lab")
@@ -51,7 +47,7 @@ async def security_middleware(request: FastAPIRequest, call_next):
 
         try:
             form = await request.form()
-        except Exception:  # noqa: BLE001 - defer malformed multipart errors to FastAPI.
+        except Exception:
             # Let FastAPI return its normal multipart validation error.
             form = None
 
@@ -76,7 +72,7 @@ async def security_middleware(request: FastAPIRequest, call_next):
                     if picture is not None:
                         try:
                             result = request.app.state.moderation_guard.inspect(picture)
-                        except FileNotFoundError as error:
+                        except ModelNotFoundError as error:
                             logger.error("pAIguard models are unavailable: %s", error)
                             return responses.JSONResponse(
                                 status_code=503,

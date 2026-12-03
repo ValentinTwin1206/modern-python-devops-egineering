@@ -64,14 +64,7 @@ RUN existing_user="$(getent passwd "${HOST_UID}" | cut -d: -f1)" \
     && printf 'alice ALL=(ALL) NOPASSWD:ALL\n' \
         > /etc/sudoers.d/alice \
     && chmod 0440 /etc/sudoers.d/alice \
-    && mkdir -p /opt/conda/conda-bld /home/alice/.conda/pkgs /home/alice/.conda/envs /home/alice/.conda/conda-bld \
-    && chown -R alice:"${group_name}" /opt/conda/conda-bld /home/alice/.conda
-
-# Keep the Miniconda installation root-owned, and place build environments and
-# package caches in Alice's writable home directory.
-ENV CONDA_PKGS_DIRS=/home/alice/.conda/pkgs \
-    CONDA_ENVS_PATH=/home/alice/.conda/envs \
-    CONDA_BLD_PATH=/home/alice/.conda/conda-bld
+    && mkdir -p /opt/conda/conda-bld
 
 #
 # Download the MediaPipe Face Landmarker model used by iris.py.
@@ -106,7 +99,8 @@ COPY README.md ./README.md
 RUN group_name="$(getent group "${HOST_GID}" | cut -d: -f1)" \
     && chown -R alice:"${group_name}" \
         /app \
-        /home/alice
+        /home/alice \
+        "${CONDA_DIR}"
 
 USER alice
 

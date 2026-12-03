@@ -4,59 +4,49 @@ IrisLab analyzes iris color from portrait images using local MediaPipe inference
 
 ## Installation
 
-### Configure the IrisLab Conda Channel
+### Configure Cloudsmith Repository
 
-Add the IrisLab channel hosted on prefix.dev to your Conda configuration. The package channel is public, so installation does not require a token:
+Add the public Cloudsmith broadcast to your Conda config:
 
 ```bash
-conda config --add channels "https://prefix.dev/valentintwin1206/irislab"
+conda config --add channels "https://conda.cloudsmith.io/pravi-brothers/modern-python-engineering/"
 conda config --add channels conda-forge
 conda config --set channel_priority strict
 ```
 
 ### Install IrisLab
 
-#### From a Consumer Environment File
+#### From an `environment.yml` File
 
-Install the published package from a consumer environment. No CMake build is
-needed: `irislab-tools` includes the compiled extension, and Conda installs its
-exact `libirislab` dependency automatically. Create an environment file such as
-`irislab-consumer.yml`:
+Create an `environment.yml` file:
 
 ```yaml
-name: irislab-consumer
-
+name: irislab
 channels:
-  - https://prefix.dev/valentintwin1206/irislab
+  - https://conda.cloudsmith.io/pravi-brothers/modern-python-engineering/
   - conda-forge
   - nodefaults
-
 dependencies:
   - python=3.12
-  - irislab-tools=0.0.1
+  - irislab-tools
   - pip
-  - pip:
-      - mediapipe==0.10.35
 ```
 
-Create and activate the environment:
+Create and activate the environment, then install MediaPipe:
 
 ```bash
-conda env create --file irislab-consumer.yml
-conda activate irislab-consumer
+conda env create --file environment.yml
+conda activate irislab
+python -m pip install mediapipe
 ```
-
-MediaPipe is installed from PyPI. To analyze images, also download the Face Landmarker model as [described below](#download-the-face-landmarker-model).
-
 
 #### From Scratch
 
-Install the IrisLab Conda packages directly from IrisLab Conda channel using `conda` in your terminal:
+Install the Python package and CLI from Cloudsmith:
 
 ```bash
 conda install irislab-tools=0.0.1 \
-  -c https://prefix.dev/valentintwin1206/irislab \
-  -c conda-forge
+  -c https://conda.cloudsmith.io/pravi-brothers/modern-python-engineering/
 ```
 
 > Conda installs `libirislab` automatically as a dependency.

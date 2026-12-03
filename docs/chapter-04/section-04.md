@@ -1,13 +1,15 @@
-# MCP Gateway
-
-The Docker MCP Gateway introduces an MCP integration layer between the AI development clients and Grafana. The Grafana MCP Server provides the tools required to interact with Grafana, while the existing Compose application continues to provide the backend, authentication, monitoring data, and dashboard interface.
+# Docker Inc's MCP Gateway and Model Runner
 
 ## Applied Project
-### Project Setup
 
-This section extends the existing Docker Compose application with the [Docker Desktop MCP Gateway](https://docs.docker.com/ai/mcp-catalog-and-toolkit/mcp-gateway/) and the Grafana MCP Server. The goal is to enable AI-assisted Grafana dashboard management through Visual Studio Code with GitHub Copilot.
+This section extends the previous setup with two additional AI integration features of Docker Inc.
 
-The existing application stack remains unchanged. The MCP integration adds a separate path through which an AI client can interact with Grafana using the Model Context Protocol (MCP).
+1. The [MCP Gateway](https://docs.docker.com/ai/mcp-catalog-and-toolkit/mcp-gateway/) which connects developer AI clients to tools using the Model Context Protocol.
+2. The [Model Runner]() which serves local hosted language model to the IrisLab frontend at runtime. 
+
+Both features are separate AI paths. The MCP integration lets a developer's AI client interact with e.g. Grafana through the Model Context Protocol (MCP); the application frontend calls the local model over an OpenAI-compatible HTTP API. 
+
+The existing Compose application continues to provide the API, authentication, monitoring data, and dashboard interface.
 
 ```mermaid
 flowchart LR
@@ -21,6 +23,9 @@ flowchart LR
         GW["MCP Gateway"]
         GMCP["Grafana MCP Server"]
         GW <--> GMCP
+        DMR["Docker Model Runner"]
+        MODEL["Small instruct model"]
+        DMR --> MODEL
     end
 
     subgraph COMPOSE["Docker Compose"]
@@ -36,6 +41,7 @@ flowchart LR
 
         F <--> K
         F --> A
+        F -->|"OpenAI-compatible inference API"| DMR
         A --> I
         I --> G
         A -->|logs| ALLOY
@@ -47,13 +53,34 @@ flowchart LR
     GMCP <-->|"Grafana HTTP API"| G 
 ```
 
+### Project Setup
+
+**docker-compose.yml**
+
+The Compose model declaration below attaches the model only to the frontend and lets Compose provision it. The Compose [models attribute](https://docs.docker.com/reference/compose-file/models/) tells Compose which endpoint and model-name environment variables to inject into the frontend; the top-level model entry identifies the artifact to pull and serve. The model name can be overridden with `MODEL_RUNNER_MODEL` from the project `.env` file.
+
+```diff
+ services:
+    frontend:
++    models:
++      iris_analysis:
++        endpoint_var: MODEL_RUNNER_BASE_URL
++        model_var: MODEL_RUNNER_MODEL
+
+ ...
+
++models:
++  iris_analysis:
++    model: ${MODEL_RUNNER_MODEL:-ai/smollm2:360M-Q4_K_M}
+```
+
 ## Components
 
 ### MCP Gateway
 
 The [Docker MCP Gateway](https://docs.docker.com/ai/mcp-catalog-and-toolkit/mcp-gateway/) provides the connection between the AI development client and the configured MCP servers.
 
-It manages access to the available MCP tools and forwards tool requests to the appropriate server. This allows the AI client to interact with Grafana without implementing the Grafana API integration itself.
+It manages access to the available MCP tools and forwards tool requests to the appropriate server. This allows the AI client to interact with third party services like Grafana without implementing the Grafana API integration itself.
 
 The gateway is managed through Docker Desktop's MCP Toolkit. Depending on the client configuration, the client can communicate with the gateway through a supported MCP transport, such as standard input/output (STDIO).
 
@@ -77,10 +104,45 @@ The Grafana MCP Server communicates with Grafana through its HTTP API. The exist
 !!! info "MCP Catalog"
     Browse the [Docker MCP Catalog](https://hub.docker.com/mcp) to discover available MCP servers.
 
+### Docker Model Runner
+
+[Docker Model Runner (DMR)](https://docs.docker.com/ai/model-runner/) runs models locally and exposes inference APIs to application containers. In this project, Compose declares a small instruct model and grants access to it only to the `frontend` service. When the production profile is started, Compose pulls the model artifact if it is not already available and makes the runner endpoint and model identifier available in the frontend's `MODEL_RUNNER_BASE_URL` and `MODEL_RUNNER_MODEL` environment variables.
+
+DMR provides an [OpenAI-compatible chat-completions API](https://docs.docker.com/ai/model-runner/api-reference/). The frontend uses the injected base URL and appends `/chat/completions`; the response text is read from `choices[0].message.content`. Docker Desktop containers use the `model-runner.docker.internal` hostname. On Docker Engine, containers can use the host gateway address; see the API reference for platform-specific networking details. The Model Runner API does not require authentication, so it must remain a server-side integration and should not be exposed directly to browser code.
+
 ## Development Workflow
 
 ### Configuration
-#### MCP Landscape
+
+#### Docker Model Runner Setup
+
+The model is managed by Docker Compose through the top-level `models` declaration, not as a regular application container. Use Docker Compose 2.38.0 or later and enable/install Docker Model Runner for the Docker installation in use. Follow Docker's [Model Runner setup guide](https://docs.docker.com/ai/model-runner/get-started/) for Docker Desktop or Docker Engine. On Linux, CPU inference is supported; an NVIDIA GPU can be used when the host driver and Model Runner GPU support are configured.
+
+1. Verify the Model Runner CLI is available:
+
+    ```bash
+    docker model version
+    ```
+
+2. Set `MODEL_RUNNER_MODEL` in the Compose project's `.env`. The Compose default is `ai/smollm2:360M-Q4_K_M`; the supplied `.env.example` may instead use the configured JFrog mirror artifact. Choose a model artifact accessible from your Docker installation.
+3. Optionally pull the model before starting the complete application. For the default artifact:
+
+    ```bash
+    docker model pull ai/smollm2:360M-Q4_K_M
+    ```
+
+    When using a different `MODEL_RUNNER_MODEL` value, pass that artifact identifier to `docker model pull` instead. Compose will also pull a missing model when the frontend's production profile is started.
+4. Start the production stack. Compose injects the model's API endpoint and identifier into the frontend as `MODEL_RUNNER_BASE_URL` and `MODEL_RUNNER_MODEL`:
+
+    ```bash
+    docker compose --env-file .env --profile prod up -d
+    ```
+
+5. Confirm the model is available with `docker model ls`, then upload an image in the frontend. The frontend calls the IrisLab API first and then sends only the resulting eye-color label to Model Runner. If the model cannot respond, the original analysis still appears.
+
+The frontend's model timeout is configured by `MODEL_RUNNER_TIMEOUT` (15 seconds by default). Keep the runner available to the Compose frontend only: the API is unauthenticated, and browser code must not call it directly.
+
+#### MCP Gateway Setup
 
 Docker Inc. offers an extended configuration [guide](https://docs.docker.com/ai/mcp-catalog-and-toolkit/get-started/) for setting up Docker Desktop an it's MCP Toolkit.
 

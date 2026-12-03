@@ -5,17 +5,20 @@ from io import BytesIO
 
 import pytest
 from bson import ObjectId
+from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
 from irislab import ColorAnalysisResult, EyeColorDetectionError
 from irislab.eye_color import EyeColor
-from paiguard import PaiGuard, PaiNsfwDetection, PaiViolenceDetection
+from paiguard import PaiGuard
+from paiguard.rules import PaiNsfwDetection, PaiViolenceDetection
 from PIL import Image
 
-from irislab_api import main
+from irislab_api.main import create_app
 from irislab_api.api.middleware import jwt_middleware
+from irislab_api.api.middleware.middleware import _configure_ratelimit_middleware
+from irislab_api import main
 from irislab_api.database import mongo
 from irislab_api.database.keycloak import KeycloakError
-from irislab_api.main import create_app
 from irislab_api.services import analysis
 from irislab_api.services.users import get_user_service
 
@@ -155,6 +158,28 @@ def test_health_and_reference_colors(client, monkeypatch, tmp_path):
     assert colors[0] == {"name": "Blue-01", "eye_color": "Blue", "rgb": [92, 126, 145]}
     monkeypatch.setenv("IRISLAB_MODEL_PATH", str(tmp_path / "missing"))
     assert client.get("/health/ready").status_code == 503
+
+
+def test_rate_limit_returns_429_after_100_requests(client):
+    responses = [client.get("/health/live") for _ in range(101)]
+
+    assert all(response.status_code == 200 for response in responses[:100])
+    assert responses[100].status_code == 429
+
+
+def test_rate_limit_can_be_configured_with_environment(monkeypatch):
+    monkeypatch.setenv("IRISLAB_API_RATE_LIMIT", "2/minute")
+    app = FastAPI()
+    _configure_ratelimit_middleware(app)
+
+    @app.get("/")
+    def endpoint(request: Request):
+        return {"status": "ok"}
+
+    with TestClient(app) as test_client:
+        assert test_client.get("/").status_code == 200
+        assert test_client.get("/").status_code == 200
+        assert test_client.get("/").status_code == 429
 
 
 def test_analysis_serializes_result_and_cleans_up_upload(client, monkeypatch):

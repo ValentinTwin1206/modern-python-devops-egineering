@@ -1,25 +1,8 @@
 """pAIguard: local image content moderation."""
 
-# TODO: Re-export the supported public classes from their implementation
-# modules so consumers can import them directly from `paiguard`, for example:
-# from .guard import PaiGuard
-# from .models import PaiModel
-# from .results import InspectionResult, RuleResult
-# from .rules import (
-#     PaiDetectionRule,
-#     PaiNsfwDetection,
-#     PaiRule,
-#     PaiViolenceDetection,
-# )
+from .guard import PaiGuard
+from .models import ModelNotFoundError
+from .results import InspectionResult, RuleResult
 
-# TODO: Define `__all__` with the exact names re-exported above, so the public
-# API is explicit and discoverable, it must include:
-#  - "InspectionResult",
-#  - "PaiDetectionRule",
-#  - "PaiGuard",
-#  - "PaiNsfwDetection",
-#  - "PaiModel",
-#  - "PaiRule",
-#  - "PaiViolenceDetection",
-#  - "RuleResult",
-# ]
+# Define the public API of the package
+__all__ = ["InspectionResult", "ModelNotFoundError", "PaiGuard", "RuleResult"]

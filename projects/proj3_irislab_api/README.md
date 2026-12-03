@@ -1,14 +1,23 @@
 # IrisLab API
 
-IrisLab API provides HTTP endpoints for iris-color analysis with IrisLab. It accepts PNG and JPEG images up to 10 MiB and 20 megapixels. Every upload is moderated with [pAIguard](../proj1_paiguard/README.md) before [IrisLab](../proj2_irislab/) analyzes it.
+IrisLab API provides HTTP endpoints for iris-color analysis with IrisLab. It accepts PNG and JPEG images up to 10 MiB and 20 megapixels. Every upload is moderated with [pAIguard](../proj1_paiguard/README.md) before IrisLab analyzes it.
 
 ## Installation
 
+### Configure Cloudsmith Repository
 
-Pull `irislab-api` from Docker Hub:
+Replace `<CLOUDSMITH_REPOSITORY>` with your Cloudsmith repository slug:
 
 ```bash
-docker pull docker.io/pravilicious89/irislab-api:0.0.1
+export CLOUDSMITH_REPOSITORY="<CLOUDSMITH_REPOSITORY>"
+```
+
+### Install IrisLab API
+
+Pull `irislab-api` from the public Cloudsmith broadcast:
+
+```bash
+docker pull "docker.cloudsmith.io/pravi-brothers/modern-python-engineering/irislab-api:0.0.1"
 ```
 
 Configure the external MongoDB database and OIDC issuer before starting the API:
@@ -28,7 +37,7 @@ docker run --rm -p 8080:8080 \
   -e MONGODB_URI -e MONGODB_DATABASE \
   -e OIDC_ISSUER_URL -e OIDC_JWKS_URL \
   -e OIDC_AUDIENCE -e OIDC_REQUIRED_ROLE \
-  docker.io/pravilicious89/irislab-api:0.0.1
+  "docker.cloudsmith.io/pravi-brothers/modern-python-engineering/irislab-api:0.0.1"
 ```
 
 ## Usage

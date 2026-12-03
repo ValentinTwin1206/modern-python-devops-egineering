@@ -1,3 +1,10 @@
+irislab-cli (0.0.1-4) UNRELEASED; urgency=medium
+
+  * Support Docker-forwarded OIDC callbacks
+  * Rebuild executable with Docker callback bind support
+
+ -- CDDEWOBCL200SJN <fixcfhu@CDDEWOBCL200SJN.vw.a01.vwgroup.com>  Tue, 24 Nov 2026 10:21:18 +0100
+
 irislab-cli (0.0.1-1) unstable; urgency=medium
 
   * Initial Debian package for the standalone irislab-cli executable.

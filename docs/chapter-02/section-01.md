@@ -4,7 +4,7 @@ Python wheels are the standard built package format for Python projects. They le
 
 ## Applied Project
 
-The applied project is a packaged Python library called `pAIguard` *[pie guard]*. It runs local image classifiers to screen uploaded images for NSFW ("*not safe for work*") content and violence; the *IrisLab-API* uses these checks to moderate uploads before iris analysis. pAIguard adapts the `src`-layout structure typical for "packaged-typed" projects, keeping its importable package separate from tests and project configuration. As pAIguard's own code is pure Python and does not require separately managed system libraries or a cross-language build toolchain, it is a good fit for `venv`. Its Python dependencies and development tools can be isolated in a project-local environment. PyTorch is installed from its CPU index, and model weights are downloaded separately. The package is distributed through PyPI.
+The applied project is a Python library called `pAIguard` *[pie guard]*. It runs local image classifiers to screen uploaded images for NSFW ("*not safe for work*") content and violence; the *IrisLab-API* uses these checks to moderate uploads before iris analysis. As pAIguard's own code is pure Python and does not require separately managed system libraries or a cross-language build toolchain, it is a good fit for `venv`. Its Python dependencies and development tools can be isolated in a project-local environment. PyTorch is installed from its CPU index, and model weights are downloaded separately.
 
 ## Building Blocks
 
@@ -42,137 +42,6 @@ A wheel is built from the project files, source code, and packaging metadata alr
 - `README.md`: Project description displayed on package repositories such as PyPI.
 - `LICENSE`: Defines the legal terms under which the package can be used and distributed.
 
-### Application Interfaces
-
-A Python package exposes its functionality through a **public interface** (Python API), which defines the classes and functions that other projects can import and use. A well-defined public interface provides consumers with a stable entry point while keeping internal implementation details encapsulated. 
-In pAIguard, `__init__.py` acts as the package facade by re-exporting selected classes and exceptions from their respective implementation modules. This allows consumers to import them directly from `paiguard` package rather than having to know the internal module structure. The `__all__` attribute explicitly defines which names belong to the supported public interface.
-
-```python
-from .guard import PaiGuard
-from .models import PaiModel
-from .results import InspectionResult, RuleResult
-from .rules import (
-    PaiDetectionRule,
-    PaiNsfwDetection,
-    PaiRule,
-    PaiViolenceDetection,
-)
-
-__all__ = [
-    "InspectionResult",
-    "PaiDetectionRule",
-    "PaiGuard",
-    "PaiNsfwDetection",
-    "PaiModel",
-    "PaiRule",
-    "PaiViolenceDetection",
-    "RuleResult",
-]
-```
-
-The central component of this interface is the `PaiGuard` class, which provides the main entry point for image moderation. Consumers instantiate it with a collection of detection rules and use its `inspect()` method to evaluate a decoded Pillow image. The shared `PaiDetectionRule` class provides common functionality for scoring and threshold evaluation; each specialized rule implements the abstract `category` property and provides its default model. Model adapters implement the `load()` and `score()` methods declared by the abstract `PaiModel` interface. Models are organized separately from rules:
-
-```text
-src/paiguard/
-├── models/
-│   ├── __init__.py
-│   ├── base.py
-│   ├── nsfw_models.py
-│   └── violence_models.py
-└── rules/
-    ├── __init__.py
-    ├── base.py
-    ├── nsfw_rules.py
-    └── violence_rules.py
-```
-
-The following tabs explore the implementation behind this public API. The module `guard.py` contains the main inspection logic, while the individual `rules_*.py` modules define the detection rules that can be passed to an instance of `PaiGuard`.
-
-=== "guard.py"
-
-    ```python
-    import logging
-
-    from PIL import Image
-
-    from .results import InspectionResult, RuleResult
-    from .rules.base import PaiRule
-
-    logger = logging.getLogger("paiguard")
-
-
-    class PaiGuard:
-        def __init__(self, rules: list[PaiRule] | None = None):
-            self.rules = rules or []
-
-        @staticmethod
-        def _decide(results: list[RuleResult]) -> str:
-            for result in results:
-                if result.detected:
-                    return "block"
-            for result in results:
-                if result.needs_review:
-                    return "review"
-            return "allow"
-
-        def inspect(self, image: Image.Image) -> InspectionResult:
-            if not isinstance(image, Image.Image):
-                raise TypeError("PaiGuard.inspect() expects a PIL.Image.Image")
-            if image.mode != "RGB":
-                image = image.convert("RGB")
-
-            results = [rule.inspect(image) for rule in self.rules]
-            decision = self._decide(results)
-            if decision != "allow":
-                scores = {
-                    result.category: round(result.score, 3) for result in results
-                }
-                logger.warning("Image decision is '%s' with scores %s", decision, scores)
-            return InspectionResult(decision=decision, results=results)
-    ```
-
-=== "nsfw_rules.py"
-
-    ```python
-    from .base import PaiDetectionRule
-    from ..models import FalconsaiNsfwModel
-
-
-    class PaiNsfwDetection(PaiDetectionRule):
-        """Detect NSFW / explicit content."""
-
-        @property
-        def category(self) -> str:
-            return "nsfw"
-
-        def __init__(self, threshold: float = 0.80, review_threshold=None, model=None):
-            super().__init__(threshold, review_threshold, model)
-
-        def create_default_model(self):
-            return FalconsaiNsfwModel()
-    ```
-
-=== "violence_rules.py"
-
-    ```python
-    from .base import PaiDetectionRule
-    from ..models import SiglipViolenceModel
-
-
-    class PaiViolenceDetection(PaiDetectionRule):
-        """Detect violent content."""
-
-        @property
-        def category(self) -> str:
-            return "violence"
-
-        def __init__(self, threshold: float = 0.85, review_threshold=None, model=None):
-            super().__init__(threshold, review_threshold, model)
-
-        def create_default_model(self):
-            return SiglipViolenceModel()
-    ```
-
 ### Package Manifest
 
 !!! note
@@ -187,8 +56,8 @@ build-backend = "uv_build"
 
 [project]
 name = "paiguard"
-version = "0.0.3"
-description = "Lightweight local AI image content moderation for Python applications."
+version = "0.0.1"
+description = "Lightweight image content moderation for Python applications."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
@@ -197,41 +66,10 @@ authors = [
     { name = "Julius Pravtchev" },
     { name = "Valentin Pravtchev" }
 ]
-keywords = [
-    "AI",
-    "computer vision",
-    "image moderation",
-    "NSFW detection",
-    "violence detection",
-    "content moderation",
-]
-classifiers = [
-    "Development Status :: 3 - Alpha",
-    "Intended Audience :: Developers",
-    "License :: OSI Approved :: Apache Software License",
-    "Operating System :: OS Independent",
-    "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.11",
-    "Programming Language :: Python :: 3.12",
-    "Programming Language :: Python :: 3.13",
-    "Programming Language :: Python :: 3.14",
-    "Topic :: Multimedia :: Graphics",
-    "Topic :: Security",
-    "Topic :: Software Development :: Libraries :: Python Modules",
-]
-
-[project.urls]
-Documentation = "https://valentintwin1206.github.io/modern-python-devops-egineering/"
-Repository = "https://github.com/ValentinTwin1206/modern-python-devops-egineering"
-Issues = "https://github.com/ValentinTwin1206/modern-python-devops-egineering/issues"
 
 dependencies = [
     "pydantic>=2.0",
     "pillow>=10.0",
-]
-
-[project.optional-dependencies]
-models = [
     "numpy>=1.26",
     "onnxruntime>=1.17",
     "torch>=2.2",
@@ -257,19 +95,14 @@ explicit = true
 [tool.ruff]
 target-version = "py311"
 line-length = 88
-
-[tool.uv.build-backend]
-module-root = "src"
 ```
 
 - `name`: Defines the distribution name used in package indexes and wheel filenames.
 - `version`: Identifies the published release.
 - `requires-python`: Declares compatible Python versions.
-- `dependencies`: Lists packages required when the wheel is installed. pAIguard's heavier inference libraries are available through the optional `models` extra.
+- `dependencies`: Lists packages required when the wheel is installed, including pAIguard's built-in inference runtime.
 - `[build-system]`: Selects the build backend and the packages needed to run it.
-- `[project.urls]`, `keywords`, and `classifiers`: Add useful links and searchable metadata to the package page on PyPI.
-- `[tool.uv.sources]` and `[[tool.uv.index]]`: Install the CPU-only build of `torch` from the PyTorch index in this environment. `explicit = true` keeps every other package on the default index. This setting applies to the project itself and is not stored in the wheel.
-- `[tool.uv.build-backend]`: Tells `uv_build` that importable modules live under `src/`.
+- `[tool.uv.sources]` and `[[tool.uv.index]]`: Install the CPU-only build of `torch` from the PyTorch index. `explicit = true` keeps every other package on the default index. This setting applies to the project itself and is not stored in the wheel.
 
 ### Package Layout
 
@@ -314,7 +147,9 @@ The filename tags tell the package manager which Python interpreter, ABI, and pl
 
 ### Create the Environment
 
-The `Dockerfile.devEnv` image uses Ubuntu 24.04 with Python 3.12, `python3-venv`, `sudo`, `unzip`, and `uv`, then copies the project into `/app`. Choose the workflow that matches the local `mpe/proj1_paiguard` image:
+The `Dockerfile.devEnv` image uses Ubuntu 24.04 with Python 3.12, `python3-venv`,
+`sudo`, `unzip`, and `uv`, then copies the project into `/app`.
+Choose the workflow that matches the local `mpe/proj1_paiguard` image:
 
 === "Build and package locally"
 
@@ -348,11 +183,11 @@ uv sync --all-groups
 
 ### Create the Package
 
-The published PyPI release is `0.0.2`. For this student exercise, update the project version to `0.0.3` before building; published version files cannot be overwritten.
+Before building the `0.0.2` release, update the version source below. `uv build` reads this value and derives both distribution filenames from it.
 
 | File | Version change |
 |------|----------------|
-| [`pyproject.toml`](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/projects/proj1_paiguard/pyproject.toml) | Set `[project].version` to `0.0.3` for this exercise. |
+| [`pyproject.toml`](../../projects/proj1_paiguard/pyproject.toml) | Set `[project].version` to `0.0.2`. |
 
 Modern Python builds split responsibilities between a **build frontend** and a **build backend**. The frontend is the command-line tool you run, while the backend is the project-specific implementation that produces the wheel (`.whl`) and source distribution (`.tar.gz`). PEP 517 defines the interface between both sides, and PEP 518 defines the `[build-system]` table in `pyproject.toml` where the backend and its requirements are declared.
 
@@ -367,7 +202,7 @@ build-backend = "uv_build"
 In this project, the build frontend is `uv build`. It creates the isolated build environment, installs the backend requirements, and invokes `uv_build` to create the final artifacts. The command accepts a source directory, so the `pyproject.toml` file is discovered from that project path. Popular build frontends include `uv build`, `python -m build`, `pip wheel`, `pip install`, `hatch build`, `poetry build`, etc.
 
 ```bash
-uv build --no-sources
+uv build <path-to-project-root>
 ```
 
 List the generated distribution files in the `dist/` directory.
@@ -383,57 +218,62 @@ A wheel (`.whl`) is a **ZIP archive** with Python modules and a `*.dist-info/` m
 List the files inside the wheel archive without extracting it.
 
 ```bash
-zipinfo -1 dist/paiguard-0.0.3-py3-none-any.whl
+zipinfo -1 dist/paiguard-0.0.2-py3-none-any.whl
 ```
 
 Read the wheel metadata that describes the wheel format version, generator, root layout, and compatibility tags.
 
 ```bash
-unzip -p dist/paiguard-0.0.3-py3-none-any.whl paiguard-0.0.3.dist-info/WHEEL
+unzip -p dist/paiguard-0.0.2-py3-none-any.whl paiguard-0.0.2.dist-info/WHEEL
 ```
 
 Read the package metadata that installers and package indexes use for the project name, version, description, and dependency declarations.
 
 ```bash
-unzip -p dist/paiguard-0.0.3-py3-none-any.whl paiguard-0.0.3.dist-info/METADATA
+unzip -p dist/paiguard-0.0.2-py3-none-any.whl paiguard-0.0.2.dist-info/METADATA
 ```
 
 List the files inside the source distribution TAR archive.
 
 ```bash
-tar -tzf dist/paiguard-0.0.3.tar.gz
+tar -tzf dist/paiguard-0.0.2.tar.gz
 ```
 
-### Publish the Package (Do not Reproduce)
+### Publish the Package (Optional)
 
-!!! warning "Do not reproduce this upload"
-    Uploading the wheel is shown to demonstrate a complete packaging workflow; students should not reproduce the upload. Typically, a CI pipeline with comprehensive quality gates, version bumps, and release checks is responsible for uploading a package to its target registry. You can build and inspect the artifacts locally. The project's `Dockerfile.devEnv` provides the tools needed for that workflow.
+!!! info "Upload To Cloudsmith"
+    Uploading to Cloudsmith is optional and requires a valid Cloudsmith account. You can build and inspect the artifacts locally without a Cloudsmith account or API key. The project's `Dockerfile.devEnv` defines a development image with the tools needed to build and inspect the package locally.
 
-PyPI publishing requires an account with permission to release this project and a PyPI API token. Enter the token in the development container; it is hidden while you type:
+Before publishing, set the repository slug and enter your API key in the development container. The key is hidden while you type:
 
 ```bash
-read -rsp "PyPI API token: " UV_PUBLISH_TOKEN
+export CLOUDSMITH_REPOSITORY="<owner>/<repository>"
+read -rsp "Cloudsmith API key: " CLOUDSMITH_API_KEY
 printf '\n'
-export UV_PUBLISH_TOKEN
+export CLOUDSMITH_API_KEY
 ```
 
-Upload the inspected wheel and source distribution to PyPI with `uv`:
+Once you have inspected the wheel package, upload it to the proprietary Python repository hosted on Cloudsmith.
+
+Publish the package to the Cloudsmith PyPI repository with `uv`.
 
 ```bash
-uv publish dist/paiguard-0.0.3-py3-none-any.whl dist/paiguard-0.0.3.tar.gz
+UV_PUBLISH_TOKEN="$CLOUDSMITH_API_KEY" uv publish \
+    --publish-url "https://python.cloudsmith.io/${CLOUDSMITH_REPOSITORY}/" \
+    dist/paiguard-0.0.2-py3-none-any.whl dist/paiguard-0.0.2.tar.gz
 ```
 
-Verify that PyPI serves the uploaded release:
+Check that the uploaded release is visible through the Cloudsmith `/simple/` API used by installers.
 
 ```bash
-curl -fsSL https://pypi.org/pypi/paiguard/0.0.3/json
+curl -fsSL "https://dl.cloudsmith.io/public/${CLOUDSMITH_REPOSITORY}/python/simple/paiguard/" | grep "paiguard-0.0.2"
 ```
 
 ## Consumer Workflow
 
 ### Install the Package
 
-After the exercise release has been published, users can create a small project, install `paiguard` from PyPI, and run a short server in the created environment.
+After publication, users can create a small project, install `paiguard` from the Cloudsmith PyPI repository, and run a short server in the created environment.
 
 Create a new working directory for a small consumer project.
 
@@ -443,9 +283,10 @@ mkdir paiguard-consumer && cd paiguard-consumer
 
 === "`pyproject.toml`"
 
-    Add `paiguard` to the project's `[project].dependencies`. PyPI is uv's default
-    package index, so no custom index mapping is needed for pAIguard. Map `torch`
-    explicitly to the PyTorch CPU index so model installation uses the CPU build.
+    Add `paiguard` to the project's `[project].dependencies`. Update the
+    `[tool.uv.sources]` table and the `[[tool.uv.index]]` entries to point to the
+    appropriate package indexes. Replace `<owner>/<repository>` with your Cloudsmith
+    repository path and configure Cloudsmith credentials before running `uv sync`.
 
     ```toml
     [project]
@@ -453,14 +294,20 @@ mkdir paiguard-consumer && cd paiguard-consumer
     version = "0.1.0"
     requires-python = ">=3.12"
     dependencies = [
-        "paiguard[models]==0.0.3",
+        "paiguard==0.0.1",
         "fastapi",
         "uvicorn",
         "python-multipart",
     ]
 
     [tool.uv.sources]
+    paiguard = { index = "modern-python-engineering" }
     torch = { index = "pytorch-cpu" }
+
+    [[tool.uv.index]]
+    name = "modern-python-engineering"
+    url = "https://dl.cloudsmith.io/basic/<owner>/<repository>/python/simple/"
+    explicit = true
 
     [[tool.uv.index]]
     name = "pytorch-cpu"
@@ -481,11 +328,8 @@ mkdir paiguard-consumer && cd paiguard-consumer
     from PIL import Image
     from starlette.datastructures import UploadFile as StarletteUploadFile
 
-    from paiguard import (
-        PaiGuard,
-        PaiNsfwDetection,
-        PaiViolenceDetection,
-    )
+    from paiguard import ModelNotFoundError, PaiGuard
+    from paiguard.rules import PaiNsfwDetection, PaiViolenceDetection
 
     app = FastAPI()
     app.state.moderation_guard = PaiGuard(
@@ -515,7 +359,7 @@ mkdir paiguard-consumer && cd paiguard-consumer
                     status_code=415,
                     content={"detail": "Upload must be a readable image"},
                 )
-            except FileNotFoundError:
+            except ModelNotFoundError:
                 return JSONResponse(
                     status_code=503,
                     content={"detail": "pAIguard models are unavailable"},

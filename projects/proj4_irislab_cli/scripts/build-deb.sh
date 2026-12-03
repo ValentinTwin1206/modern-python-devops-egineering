@@ -2,6 +2,9 @@
 
 set -euo pipefail
 
+apt-get update && apt-get install -y debhelper devscripts
+
+
 PROJECT_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 ARTIFACT_DIR="${ARTIFACT_DIR:-${PROJECT_ROOT}/.build}"
 WORK_ROOT="$(mktemp -d)"

@@ -28,14 +28,20 @@ flowchart LR
 
 ### Project Setup
 
-Docker Compose starts the frontend, backend, MongoDB, Keycloak, and the Keycloak PostgreSQL database on a shared network. 
+Docker Compose defines separate `dev` and `prod` profiles. The `prod` profile contains the API, frontend, databases, and monitoring services. Choose one profile when starting the stack:
+
+```bash
+docker compose --env-file .env --profile dev up -d # only starts the devcontainer
+docker compose --env-file .env --profile prod up -d
+```
 
 The Compose configuration is stored in `projects/bonus1_license_service_oidc/docker-compose.yml`. 
 
 ```yaml
 services:
   backend:
-    image: docker.io/pravilicious89/irislab-api:0.0.1
+    profiles: [prod]
+    image: irislab-api:0.0.1
     depends_on:
       mongodb:
         condition: service_healthy
@@ -47,6 +53,7 @@ services:
       OIDC_ISSUER_URL: ${OIDC_ISSUER_URL}
       OIDC_JWKS_URL: ${OIDC_JWKS_URL}
       OIDC_REQUIRED_ROLE: ${OIDC_REQUIRED_ROLE:-}
+      IRISLAB_API_RATE_LIMIT: ${IRISLAB_API_RATE_LIMIT:-100/minute}
       KEYCLOAK_INTERNAL_URL: ${KEYCLOAK_INTERNAL_URL:-http://keycloak:8080}
       KEYCLOAK_REALM: ${KEYCLOAK_REALM:-iris-analysis}
       KEYCLOAK_ADMIN_CLIENT_ID: ${KEYCLOAK_ADMIN_CLIENT_ID:-iris-admin-service}
@@ -56,6 +63,7 @@ services:
         ipv4_address: ${IRIS_API_IP}
 
   mongodb:
+    profiles: [prod]
     image: mongo:8.0
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGODB_ROOT_USERNAME}
@@ -76,6 +84,7 @@ services:
         ipv4_address: ${MONGODB_IP}
 
   frontend:
+    profiles: [prod]
     build: ./frontend
     depends_on:
       backend:
@@ -95,6 +104,7 @@ services:
       IRIS_API_URL: http://backend:8080
 
   keycloak-db:
+    profiles: [prod]
     image: postgres:16
     environment:
       POSTGRES_DB: ${KEYCLOAK_DB_NAME:-keycloak}
@@ -112,6 +122,7 @@ services:
         ipv4_address: ${KEYCLOAK_DB_IP:-172.30.0.5}
 
   keycloak:
+    profiles: [prod]
     image: quay.io/keycloak/keycloak:26.3
     command: start-dev --import-realm
     depends_on:
@@ -164,13 +175,12 @@ The most important Compose configuration keys are:
 | `healthcheck` | Tells Compose when a service, such as PostgreSQL, is ready. |
 | `ports` | Maps host ports to container ports. |
 | `environment` | Passes configuration values into a container. `${VAR:?message}` stops Compose when a required value is missing. |
+| `profiles` | Starts a service only when its named profile is selected. |
 | `volumes` | Mounts the Keycloak realm and Streamlit secrets, and keeps MongoDB and PostgreSQL data in named volumes. |
 | `networks` | Connects services to a shared Docker network. |
 | `ipam` and `subnet` | Configure the address range of that network. |
 
-The project-level `.env` file supplies values for Compose variable substitution.
-Only variables listed under a service's `environment` section are passed into
-that container.
+The project `.env` file supplies values for Compose variable substitution. Only variables listed under a service's `environment` section are passed into that container.
 
 
 
@@ -211,33 +221,20 @@ recreated and receive different private addresses.
 ## Development Workflow
 ### Create the Environment
 
-Start the complete application from the project directory:
+To start the application stack without a Dev Container, select `prod` profile:
 
-```shell
-cd projects/bonus1_license_service_oidc
-docker compose up --build
-```
-
-The `--build` option builds the frontend image before starting the stack. The
-backend uses the prebuilt `docker.io/pravilicious89/irislab-api:0.0.1` image. Keycloak imports the realm
-export during startup, and the frontend uses the mounted Streamlit OIDC
-configuration.
-
-Run the services in the background with `-d`:
-
-```shell
-docker compose up --build -d
-docker compose ps
+```bash
+docker compose --env-file .env --profile prod up -d
 ```
 
 Stop and remove the containers and network with:
 
 ```shell
-docker compose down
+docker compose --env-file .env --profile prod down
 ```
 
 !!! warning
-    `docker compose down -v` also deletes the named volumes, including all
+    `docker compose --env-file .env --profile prod down -v` also deletes the named volumes, including all
     Keycloak users in PostgreSQL. Omit `-v` to keep the data.
 
 The application is then available at `http://localhost:8501`. Keycloak is
