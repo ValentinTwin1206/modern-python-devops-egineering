@@ -18,24 +18,25 @@
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/ValentinTwin1206/modern-python-devops-egineering" />
 
     <Feature Id="MainFeature" Title="IrisLab CLI" Level="1">
-      <ComponentRef Id="IrisLabCliExecutable" />
+      <ComponentRef Id="IrisLabCliLauncher" />
+      <ComponentGroupRef Id="IrisLabPayload" />
     </Feature>
 
     <Directory Id="TARGETDIR" Name="SourceDir">
       <Directory Id="ProgramFiles64Folder">
         <Directory Id="INSTALLFOLDER" Name="IrisLabCLI">
-          <Component Id="IrisLabCliExecutable" Guid="B02FCC1B-95D6-4D66-8FD8-9CA04FB264E4">
-            <File Id="IrisLabCliExe"
-                  Source="$(var.IrisLabCliExecutable)"
-                  Name="irislab-cli.exe"
+          <Component Id="IrisLabCliLauncher" Guid="B02FCC1B-95D6-4D66-8FD8-9CA04FB264E4">
+            <File Id="IrisLabCliCommand"
+                  Source="$(var.PayloadDir)\irislab-cli.cmd"
+                  Name="irislab-cli.cmd"
                   KeyPath="yes" />
             <Environment Id="UpdatePath"
                          Name="PATH"
                          Value="[INSTALLFOLDER]"
                          Permanent="no"
                          Part="last"
-                         Action="set"
-                         System="yes" />
+                          Action="set"
+                          System="yes" />
           </Component>
         </Directory>
       </Directory>
