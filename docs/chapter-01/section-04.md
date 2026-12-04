@@ -10,7 +10,7 @@ The applied project is `IrisLab CLI`, an interactive command-line client for the
 
 Dev Containers emerged in VS Code workflows in 2019 to make full development machines reproducible, not just Python package sets. The open [Development Containers Specification](https://containers.dev/implementors/spec/) generalizes this model beyond VS Code, with popular examples including JetBrains IDEs and GitHub Codespaces. Its most important building blocks are a `devcontainer.json` configuration file, a container image, optional Features and Templates, and lifecycle commands that prepare the workspace. 
 
-A `venv` establishes the smallest environment boundary by isolating a project-local Python interpreter and its Python packages. Conda extends that boundary to non-Python runtime packages as well. A Dev Container carries the progression further by declaring the operating system image, system packages, language runtimes, editor extensions, lifecycle hooks, workspace mount, user account, and project setup commands. The boundary expands from one project environment to the entire development machine.
+Development environments combine two complementary layers. An ***OS Environment*** isolates processes, system libraries, and tools (containers, VMs, or microVMs). An ***Application Environment*** isolates a project's runtime and dependencies (Python's `venv` or `virtualenv`, or Conda for Python and non-Python packages). The layers can be combined, such as a `.venv` inside a Dev Container. A Dev Container configures the broader development setup—image, system packages, runtimes, editor extensions, lifecycle hooks, workspace, user, and setup commands—while the project manages its dependencies separately inside it.
 
 | Capability | `venv` | Conda | Dev Containers |
 | ---------- | ------ | ----- | -------------- |
@@ -24,7 +24,7 @@ A `venv` establishes the smallest environment boundary by isolating a project-lo
 
 ### When to Use Dev Containers?
 
-Dev Containers are a strong fit for machine-learning, data-science, and scientific-computing projects, native-extension and systems projects, and applications using databases, browser automation, or multiple runtimes. These projects often need system libraries, compilers, command-line tools, and fixed runtime versions in addition to Python packages. Defining them in the container image and Dev Container configuration makes onboarding reproducible and keeps local development aligned with CI.
+Dev Containers are a strong fit for machine-learning, data-science, and scientific-computing projects, native-extension and systems projects, and applications using databases, browser automation, or multiple runtimes. They are also a strong choice when a project depends on other systems, such as Keycloak or an API. *(Docker) Compose* can start those services alongside the development container, making it straightforward to scaffold, debug, and test the integrated system. These projects often need system libraries, compilers, command-line tools, and fixed runtime versions in addition to Python packages. Defining them in the container image and Dev Container configuration makes onboarding reproducible and keeps local development aligned with CI.
 
 ### Tradeoffs
 
@@ -43,9 +43,7 @@ Dev Containers are a strong fit for machine-learning, data-science, and scientif
 
 ### Install Dev Containers
 
-The following examples use the `devcontainer` CLI to demonstrate a tool-independent workflow. Each IDE provides its own Dev Container integration, including [Visual Studio Code](https://code.visualstudio.com/docs/devcontainers/containers) and [JetBrains IDEs](https://www.jetbrains.com/help/idea/connect-to-devcontainer.html).
-
-The system requirements are a supported host operating system, a container runtime such as Docker or Podman, and network access to download images and dependencies. The `devcontainer` CLI runs on Linux, macOS, and Windows.
+The `devcontainer` CLI offers an IDE-independent way to create and manage Dev Containers on Linux, macOS, or Windows; you need a supported container runtime, such as Docker or Podman, and network access to download images and dependencies. IDEs also provide built-in integrations, including [Visual Studio Code](https://code.visualstudio.com/docs/devcontainers/containers) and [JetBrains IDEs](https://www.jetbrains.com/help/idea/connect-to-devcontainer.html). The tabs below explain how to install the CLI on each platform.
 
 === "Linux (Debian-based)"
 
@@ -100,53 +98,47 @@ The Dev Container environment is defined by a `.devcontainer/devcontainer.json` 
 
 ```json
 {
-	"name": "Python Dev Container",
-	"build": {
-		"dockerfile": "Dockerfile",
-		"context": ".."
-	},
-	"workspaceFolder": "/workspaces/project",
-	"runArgs": [
-		"--name",
-		"mpe-proj4_irislab_cli"
-	],
-	"customizations": {
-		"vscode": {
-			"extensions": [
-				"ms-python.python",
-				"ms-python.vscode-pylance",
-				"charliermarsh.ruff"
-			],
-			"settings": {
-				"python.defaultInterpreterPath": "${containerWorkspaceFolder}/.venv/bin/python",
-				"python.terminal.activateEnvironment": true
-			}
-		},
-		"jetbrains": {
-			"plugins": [
-				"Python"
-			]
-		}
-	},
-	"postCreateCommand": "uv venv --clear && uv sync --group dev",
-	"remoteUser": "bob"
+    "name": "Python Dev Container",
+    "dockerComposeFile": "compose.yml",
+    "service": "irislab-cli",
+    "runServices": [
+        "irislab-cli",
+        "keycloak"
+    ],
+    "workspaceFolder": "/workspaces/modern-python-engineering/projects/proj4_irislab_cli",
+    "customizations": {
+        "vscode": {
+            "extensions": [
+                "ms-python.python",
+                "ms-python.vscode-pylance",
+                "charliermarsh.ruff"
+            ],
+            "settings": {
+                "python.defaultInterpreterPath": "${containerWorkspaceFolder}/.venv/bin/python",
+                "python.terminal.activateEnvironment": true
+            }
+        },
+        "jetbrains": {
+            "plugins": [
+                "Python"
+            ]
+        }
+    },
+    "postCreateCommand": "uv venv --clear && uv sync --group dev",
+    "remoteUser": "bob"
 }
 ```
 
 - `name`: Gives the development environment a display name in compatible tools.
-- `build`: Defines how to create the container image.
-	- `dockerfile`: Selects the `Dockerfile`. Microsoft publishes [Dev Container base images](https://mcr.microsoft.com/en-us/catalog?search=devcontainers) for environments such as Python, JavaScript, and Rust. They provide a ready non-root user, common development tools, and editor integration.
-	- `context`: Sets the files available during the image build, usually the project root.
+- `dockerComposeFile`: Points to the Compose file that defines the development container and its supporting services. Here, Compose starts Keycloak alongside IrisLab CLI for authentication testing.
+- `service`: Selects `irislab-cli` as the service VS Code attaches to.
+- `runServices`: Starts both the CLI development container and Keycloak.
 - `workspaceFolder`: Sets the path where the project is opened inside the container.
-- `customizations`: Declares IDE-specific configuration for integrations that support it. The `devcontainer` CLI does not install these extensions or plugins itself.
-	- `vscode`:
-		- `extensions`: Requests VS Code extensions such as Python, Pylance, and Ruff from the VS Code Dev Container integration.
-		- `settings`: Applies VS Code settings, including the container's Python interpreter.
-	- `jetbrains`:
-		- `plugins`: Requests JetBrains plugins such as Python from the JetBrains Dev Container integration.
-- `runArgs`: Passes Docker run arguments to the container. The `--name` argument gives the container the stable name `mpe-proj4_irislab_cli`.
-- `postCreateCommand`: Clears any stale mounted environment, creates a project-local `.venv` with the Ubuntu system Python, and installs the project and development dependencies with the project interpreter after the workspace is mounted.
+- `customizations`: Declares IDE-specific configuration for integrations that support it. 
+- `postCreateCommand`: Clears any stale mounted environment, creates a project-local `.venv`, and installs the project and development dependencies with `uv` after the workspace is mounted.
 - `remoteUser`: Selects the user for terminals, tools, and lifecycle commands. This example uses `bob`, which is renamed from the base image's host-mapped `vscode` account. Renaming the existing account preserves its UID/GID, so lifecycle commands can modify files in the bind-mounted workspace.
+
+The Keycloak service imports a local development realm and needs no separate database service for the CLI login test.
 
 ##### Container image
 
@@ -175,7 +167,6 @@ RUN apt-get update \
         build-essential \
         ca-certificates \
         coreutils \
-        coreutils \
         curl \
         debhelper \
         devscripts \
@@ -194,6 +185,7 @@ RUN apt-get update \
 USER root
 RUN usermod --login bob --home /home/bob --move-home vscode \
     && groupmod --new-name bob vscode \
+    && usermod --append --groups sudo bob \
     && echo 'bob:c3po' | chpasswd
 
 # Keep the final image user aligned with devcontainer.json.
@@ -234,47 +226,37 @@ needs system-level setup or more complex lifecycle commands.
 project-root/
 ├── .devcontainer/
 │   ├── devcontainer.json
+│   ├── compose.yml           # optional, for supporting services
 │   ├── Dockerfile            # optional
-│   └── postCreateCommand.sh  # optional
+│   └── keycloak/
+│       └── realm.json        # optional development realm
 ├── src/
 ├── tests/
 ├── pyproject.toml
 └── uv.lock
 ```
 
+- `devcontainer.json`: Defines how the development container is created, including the workspace location, editor settings, and commands that prepare the project.
+- `compose.yml` (optional): Configures supporting services, such as a database or identity provider, to run alongside the development container.
+- `Dockerfile` (optional): Customizes the container image by installing system packages or adding other operating-system-level setup.
+
 ## Development Workflow
 
 ### Create the Environment
 
-Build the image with the stable tag `mpe/proj4_irislab_cli`:
+From the repository root, start the Dev Container and its configured Compose services:
 
 ```bash
-devcontainer build \
-    --workspace-folder projects/proj4_irislab_cli \
-	--image-name mpe/proj4_irislab_cli
+devcontainer up --workspace-folder projects/proj4_irislab_cli
 ```
 
-Create the container from the Dev Container configuration:
-
-```bash
-devcontainer up	--workspace-folder projects/proj4_irislab_cli
-```
-
-> `runArgs` inside `devcontainer.json` gives it the stable name `mpe-proj4_irislab_cli`
-
-Open a `bash` shell inside the running container:
+The Dev Container starts both `irislab-cli` and Keycloak. Open a shell in the CLI container:
 
 ```bash
 devcontainer exec --workspace-folder projects/proj4_irislab_cli bash
 ```
 
-Activate the automatically created `.venv` project environment:
-
-```bash
-source .venv/bin/activate
-```
-
-> See [*Create the Environment*](section-02.md#create-the-environment) in *Section 01* for creation of `.venv` by `uv`
+The post-create command prepares `.venv`. In VS Code, the `ms-python.python` extension selects this interpreter and automatically activates it in new integrated terminals. When using the Dev Container CLI or another terminal, `uv run` runs commands in the project environment without requiring manual activation.
 
 ### Add Additional Dependencies
 
@@ -306,54 +288,32 @@ Use the appropriate tab for Python dependencies or system tools.
 
 ### Run the Project
 
-With the container shell and `.venv` active, run the applied project:
+The VS Code Python extension selects the configured `.venv` and automatically activates it in new integrated terminals. Run the CLI from the project sources with `PYTHONPATH` pointing at `src`:
 
 ```bash
-irislab-cli --help
+PYTHONPATH=src python -m irislab_cli.cli --help
+PYTHONPATH=src python -m irislab_cli.cli
 ```
+
+The interactive command authenticates with the `kecloak` service started by *(Docker) Compose. The `compose.yml` file also publishes port `8765` for the browser callback. This development stack verifies login and session startup; API-backed commands need the IrisLab API to be running separately.
 
 ### Inspect the Environment
 
-Run these commands inside the container to inspect its workspace, `bob` user,
-system interpreter, project environment, and Dev Container definition.
-
-Print the current workspace directory to confirm where the project is mounted:
+Run these commands to check the workspace mount, container user and IDs, and system Python interpreter:
 
 ```bash
 pwd
-```
-
-Show the current user inside the container and confirm that the session runs as
-`bob`:
-
-```bash
 whoami
-```
-
-Show the numeric user and group IDs used for bind-mounted workspace files:
-
-```bash
 id
-```
-
-Locate the system Python interpreter available in the container:
-
-```bash
 which python3
-```
-
-Confirm the system interpreter version:
-
-```bash
 python3 --version
 ```
 
 Confirm that the project environment uses the system interpreter:
 
 ```bash
-source .venv/bin/activate
-python --version
-python -c 'import sys; print(sys.executable); print(sys.implementation.name)'
+uv run python --version
+uv run python -c 'import sys; print(sys.executable); print(sys.implementation.name)'
 uv run python -c 'import sys; print(sys.executable)'
 ```
 
