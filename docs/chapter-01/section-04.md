@@ -130,15 +130,13 @@ The Dev Container environment is defined by a `.devcontainer/devcontainer.json` 
 ```
 
 - `name`: Gives the development environment a display name in compatible tools.
-- `dockerComposeFile`: Points to the Compose file that defines the development container and its supporting services. Here, Compose starts Keycloak alongside IrisLab CLI for authentication testing.
+- `dockerComposeFile`: Points to the *(Docker) Compose* file (`compose.yml`) that defines the development container and its supporting services. Here, it starts `keycloak` alongside `irislab-cli` for authentication testing. The Keycloak service imports a local development realm and needs no separate database service for the CLI login test.
 - `service`: Selects `irislab-cli` as the service VS Code attaches to.
-- `runServices`: Starts both the CLI development container and Keycloak.
+- `runServices`: Starts both the CLI development container,`irislab-cli`, and `keycloak`.
 - `workspaceFolder`: Sets the path where the project is opened inside the container.
 - `customizations`: Declares IDE-specific configuration for integrations that support it. 
 - `postCreateCommand`: Clears any stale mounted environment, creates a project-local `.venv`, and installs the project and development dependencies with `uv` after the workspace is mounted.
 - `remoteUser`: Selects the user for terminals, tools, and lifecycle commands. This example uses `bob`, which is renamed from the base image's host-mapped `vscode` account. Renaming the existing account preserves its UID/GID, so lifecycle commands can modify files in the bind-mounted workspace.
-
-The Keycloak service imports a local development realm and needs no separate database service for the CLI login test.
 
 ##### Container image
 
