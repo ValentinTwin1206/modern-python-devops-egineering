@@ -36,40 +36,6 @@ Set these environment variables before starting the CLI:
 
 ## Usage
 
-### Run in the Dev Container
-
-Open the project in VS Code and run **Dev Containers: Reopen in Container** (Docker must be running). In the container terminal, start the CLI manually; it does not auto-start:
-
-```bash
-irislab-cli --help
-irislab-cli
-```
-
-Configure the OIDC issuer, client ID, and API URL. For Docker, publish callback port `8765`, bind to `0.0.0.0`, and allow `http://127.0.0.1:8765/callback` in Keycloak. Keycloak must be reachable from the container and browser.
-
-To run the built image directly when Keycloak and the API publish ports `8081` and `8080` on the Docker host:
-
-```bash
-docker build -f .devcontainer/Dockerfile -t irislab-cli-devcontainer .
-docker run --rm -it \
-	-p 127.0.0.1:8765:8765 \
-	--add-host=keycloak.localhost:host-gateway \
-	--add-host=host.docker.internal:host-gateway \
-	-e IRIS_OIDC_ISSUER=http://keycloak.localhost:8081/realms/iris-analysis \
-	-e IRIS_CLI_CLIENT_ID=iris-analysis-cli \
-	-e IRIS_API_URL=http://host.docker.internal:8080 \
-	-e IRIS_CLI_CALLBACK_BIND_HOST=0.0.0.0 \
-	--entrypoint bash \
-	irislab-cli-devcontainer
-```
-
-### Show Help and Version
-
-```bash
-irislab-cli --help
-irislab-cli --version
-```
-
 ### Start a Session
 
 ```bash
