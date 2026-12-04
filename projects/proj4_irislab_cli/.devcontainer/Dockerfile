@@ -1,7 +1,7 @@
 # DEVELOPMENT IMAGE:
 #   - uses the Ubuntu 24.04 Dev Containers base image
 #   - installs uv and Python virtual-environment tooling
-#   - installs Debian tools for building binary and source packages
+#   - installs Debian tools for building and inspecting packages
 #   - runs editor terminals and lifecycle commands as bob
 # # # # # # # # # # #
 FROM mcr.microsoft.com/devcontainers/base:ubuntu-24.04
@@ -34,17 +34,12 @@ RUN apt-get update \
         sudo \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy the CLI sources so the devcontainer user can install the command.
-COPY pyproject.toml uv.lock LICENSE /opt/irislab-cli/
-COPY src/ /opt/irislab-cli/src/
-
 # Keep the base image's host-mapped UID/GID while using the project's bob name.
 USER root
 RUN usermod --login bob --home /home/bob --move-home vscode \
     && groupmod --new-name bob vscode \
+    && usermod --append --groups sudo bob \
     && echo 'bob:c3po' | chpasswd
 
 # Keep the final image user aligned with devcontainer.json.
 USER bob
-RUN uv tool install --python /usr/bin/python3 /opt/irislab-cli \
-    && irislab-cli --version

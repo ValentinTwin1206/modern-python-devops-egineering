@@ -32,6 +32,7 @@ def test_pkce_pair_uses_s256() -> None:
 
 def test_oidc_http_endpoints_are_limited_to_localhost() -> None:
     assert _is_secure_endpoint("http://keycloak.localhost:8081/realms/iris-analysis")
+    assert _is_secure_endpoint("http://host.docker.internal:8081/realms/iris-analysis")
     assert _is_secure_endpoint("https://identity.example.test/issuer")
     assert not _is_secure_endpoint("http://identity.example.test/issuer")
 
@@ -52,7 +53,9 @@ def test_callback_port_uses_environment_and_validates_range(monkeypatch) -> None
         _callback_port_from_environment()
 
 
-def test_callback_bind_host_defaults_to_loopback_and_accepts_container_override(monkeypatch) -> None:
+def test_callback_bind_host_defaults_to_loopback_and_accepts_container_override(
+    monkeypatch,
+) -> None:
     monkeypatch.delenv("IRIS_CLI_CALLBACK_BIND_HOST", raising=False)
     assert _callback_bind_host_from_environment() == "127.0.0.1"
 

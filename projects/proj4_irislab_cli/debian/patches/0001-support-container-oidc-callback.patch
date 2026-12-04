@@ -1,0 +1,39 @@
+Description: Allow the CLI OIDC flow to reach Keycloak from a dev container.
+ The host-gateway hostname is used by the local Compose development setup.
+Forwarded: not-needed
+Author: Valentin Pravtchev <vpravtchev@gmail.com>
+--- a/src/irislab_cli/auth.py
++++ b/src/irislab_cli/auth.py
+@@ -35,6 +35,11 @@
+     return port
+ 
+ 
++def _callback_bind_host_from_environment() -> str:
++    # Determine the host to bind the callback server to from environment variables.
++    return os.getenv("IRIS_CLI_CALLBACK_BIND_HOST", CALLBACK_HOST)
++
++
+ def _validate_callback(params: dict[str, list[str]], expected_state: str) -> str:
+     """Validate state and return the authorization code from callback params."""
+     
+@@ -81,7 +86,8 @@
+     # Accept HTTPS everywhere and HTTP only for localhost development.
+     hostname = parsed.hostname
+     is_local = hostname and (
+-        hostname in {"localhost", "127.0.0.1"} or hostname.endswith(".localhost")
++        hostname in {"localhost", "127.0.0.1", "host.docker.internal"}
++        or hostname.endswith(".localhost")
+     )
+     is_https = parsed.scheme == "https"
+     is_local_http = parsed.scheme == "http" and is_local
+@@ -191,7 +197,9 @@
+     # Wait for the callback to be received or an error to occur,
+     # then exchange the authorization code for an access token.
+     try:
+-        server = HTTPServer((CALLBACK_HOST, callback_port), CallbackHandler)
++        server = HTTPServer(
++            (_callback_bind_host_from_environment(), callback_port), CallbackHandler
++        )
+     except OSError as error:
+         message = f"Cannot listen on the OIDC callback {redirect_uri}: {error}"
+         raise OIDCError(message) from error

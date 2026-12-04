@@ -86,7 +86,8 @@ def _is_secure_endpoint(url: str) -> bool:
     # Accept HTTPS everywhere and HTTP only for localhost development.
     hostname = parsed.hostname
     is_local = hostname and (
-        hostname in {"localhost", "127.0.0.1"} or hostname.endswith(".localhost")
+        hostname in {"localhost", "127.0.0.1", "host.docker.internal"}
+        or hostname.endswith(".localhost")
     )
     is_https = parsed.scheme == "https"
     is_local_http = parsed.scheme == "http" and is_local

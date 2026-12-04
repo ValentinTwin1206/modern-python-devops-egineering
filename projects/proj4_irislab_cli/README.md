@@ -28,7 +28,7 @@ Set these environment variables before starting the CLI:
 
 | Variable | Value | Notes |
 | --- | --- | --- |
-| `IRIS_OIDC_ISSUER` | `http://keycloak.localhost:8081/realms/iris-analysis` | Required; `OIDC_ISSUER_URL` is also accepted. |
+| `IRIS_OIDC_ISSUER` | `http://host.docker.internal:8081/realms/iris-analysis` | Required; `OIDC_ISSUER_URL` is also accepted. |
 | `IRIS_CLI_CLIENT_ID` | `iris-analysis-cli` | Required; must match the Keycloak client. |
 | `IRIS_API_URL` | `http://localhost:8080` | API base URL. |
 | `IRIS_CLI_CALLBACK_PORT` | `8765` | Callback port; must match Keycloak's redirect URI. |
@@ -73,7 +73,6 @@ iris> help
 iris> exit
 ```
 
-`help` lists the commands. `exit`, `quit`, or Ctrl+D ends the session and discards the access token.
 
 ## License
 

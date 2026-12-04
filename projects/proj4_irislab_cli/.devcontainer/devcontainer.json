@@ -2,6 +2,10 @@
     "name": "Python Dev Container",
     "dockerComposeFile": "compose.yml",
     "service": "irislab-cli",
+    "runServices": [
+        "irislab-cli",
+        "keycloak"
+    ],
     "workspaceFolder": "/workspaces/modern-python-engineering/projects/proj4_irislab_cli",
     "customizations": {
         "vscode": {

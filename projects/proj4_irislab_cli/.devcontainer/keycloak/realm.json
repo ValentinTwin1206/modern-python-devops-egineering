@@ -1,0 +1,43 @@
+{
+  "realm": "iris-analysis",
+  "enabled": true,
+  "displayName": "IrisLab CLI development",
+  "clients": [
+    {
+      "clientId": "iris-analysis-cli",
+      "name": "IrisLab CLI",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://127.0.0.1:8765/callback"
+      ],
+      "webOrigins": [
+        "http://127.0.0.1:8765"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "cli-user",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "cli-user@example.test",
+      "firstName": "CLI",
+      "lastName": "Developer",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "cli-password",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}
