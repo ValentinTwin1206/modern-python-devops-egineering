@@ -377,13 +377,12 @@ sudo apt install irislab-cli
 
 ### Use the Package
 
-Run IrisLab CLI:
+With Keycloak and the IrisLab API running, set the environment variables listed in the [project README](https://github.com/ValentinTwin1206/modern-python-devops-egineering/tree/main/projects/proj4_irislab_cli#configuration). Running `irislab-cli` without arguments opens the Keycloak login in the browser, then starts the interactive `iris>` session:
 
 ```bash
 irislab-cli --help
 ```
 
-With Keycloak and the IrisLab API running, set the environment variables listed in the [project README](https://github.com/ValentinTwin1206/modern-python-devops-egineering/tree/main/projects/proj4_irislab_cli#configuration). Running `irislab-cli` without arguments opens the Keycloak login in the browser, then starts the interactive `iris>` session.
 
 
 ## Useful Links
