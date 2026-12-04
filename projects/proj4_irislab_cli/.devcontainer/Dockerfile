@@ -34,6 +34,10 @@ RUN apt-get update \
         sudo \
     && rm -rf /var/lib/apt/lists/*
 
+# Copy the CLI sources so the devcontainer user can install the command.
+COPY pyproject.toml uv.lock LICENSE /opt/irislab-cli/
+COPY src/ /opt/irislab-cli/src/
+
 # Keep the base image's host-mapped UID/GID while using the project's bob name.
 USER root
 RUN usermod --login bob --home /home/bob --move-home vscode \
@@ -42,3 +46,5 @@ RUN usermod --login bob --home /home/bob --move-home vscode \
 
 # Keep the final image user aligned with devcontainer.json.
 USER bob
+RUN uv tool install --python /usr/bin/python3 /opt/irislab-cli \
+    && irislab-cli --version

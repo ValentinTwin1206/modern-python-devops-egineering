@@ -36,13 +36,6 @@ Set these environment variables before starting the CLI:
 
 ## Usage
 
-### Show Help and Version
-
-```bash
-irislab-cli --help
-irislab-cli --version
-```
-
 ### Start a Session
 
 ```bash

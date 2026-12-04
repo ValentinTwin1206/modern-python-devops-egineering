@@ -1,0 +1,23 @@
+services:
+  irislab-cli:
+    build:
+      context: ..
+      dockerfile: .devcontainer/Dockerfile
+    working_dir: /workspaces/modern-python-engineering/projects/proj4_irislab_cli
+    volumes:
+      - ..:/workspaces/modern-python-engineering/projects/proj4_irislab_cli
+    stdin_open: true
+    tty: true
+    command: sleep infinity
+    ports:
+      - "127.0.0.1:8765:8765"
+    extra_hosts:
+      - "keycloak.localhost:host-gateway"
+      - "host.docker.internal:host-gateway"
+    environment:
+      IRIS_OIDC_ISSUER: ${IRIS_OIDC_ISSUER:-http://keycloak.localhost:8081/realms/iris-analysis}
+      IRIS_CLI_CLIENT_ID: ${IRIS_CLI_CLIENT_ID:-iris-analysis-cli}
+      IRIS_API_URL: ${IRIS_API_URL:-http://host.docker.internal:8080}
+      IRIS_CLI_CALLBACK_BIND_HOST: 0.0.0.0
+      IRIS_CLI_CALLBACK_PORT: 8765
+      IRIS_API_TIMEOUT: ${IRIS_API_TIMEOUT:-60}
