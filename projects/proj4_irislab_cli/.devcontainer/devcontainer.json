@@ -25,6 +25,7 @@
             ]
         }
     },
-    "postCreateCommand": "uv venv --clear && uv sync --group dev",
+    // TODO: Add a post-create command that creates the virtual environment with
+    //       `uv venv --clear` and installs the dev group with `uv sync --group dev`.
     "remoteUser": "bob"
 }

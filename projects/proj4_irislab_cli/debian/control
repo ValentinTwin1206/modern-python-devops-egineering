@@ -10,11 +10,11 @@ Homepage: https://github.com/ValentinTwin1206/modern-python-devops-egineering
 
 Package: irislab-cli
 Architecture: all
-Depends:
- ${misc:Depends},
- python3 (>= 3.12),
- python3-click (>= 8.1.6),
- python3-requests (>= 2.31.0)
+# TODO: Add the runtime dependencies required by irislab-cli.
+#   - python3 (>= 3.12).
+#   - python3-click (>= 8.1.6),
+#   - python3-requests (>= 2.31.0)
+Depends: ${misc:Depends}
 Description: interactive command-line client for the IrisLab API
  irislab-cli is a Click-based interactive client for the IrisLab API. It logs
  in through Keycloak in the browser and uploads eye images for analysis.

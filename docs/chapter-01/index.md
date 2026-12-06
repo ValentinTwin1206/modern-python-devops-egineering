@@ -2,13 +2,7 @@
 
 ## Introduction
 
-Chapter 01 introduces the main ways to build and manage Python development
-environments. It begins with the system Python environment and the tradeoffs
-of working directly on the host machine, then moves to `venv` for isolated
-project dependencies, Conda for environment and binary package management,
-and Dev Containers for fully reproducible, container-based development
-setups. Together, these sections show how environment choices shape
-developer workflow, dependency management, and project reproducibility.
+Chapter 01 introduces the main ways to build and manage *Python Development Environments*. It begins with the ***Python System (Environment)***  and the tradeoffs of working directly on the host machine, then moves to ***Python Virtual Environments (`venv`)*** for isolated project dependencies, ***Conda Environments*** for isolating Python and non-Python dependencies, including system libraries and binary packages, and ***Dev Containers*** for fully reproducible, container-based development setups. Together, these sections show how environment choices shape developer workflow, dependency management, and project reproducibility.
 
 ## Overview
 

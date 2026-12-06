@@ -5,13 +5,14 @@ description = "Interactive OIDC-authenticated client for the IrisLab API"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.12"
-dependencies = [
-    "click>=8.1.6,<9",
-    "requests>=2.31.0,<3",
-]
 
-[project.scripts]
-irislab-cli = "irislab_cli.cli:main"
+# TODO: Add required runtime packages in a `dependencies` array under [project],
+#       using package names and version constraints:
+#   - click>=8.1.6,<9,
+#   - requests>=2.31.0,<3,
+
+# TODO: Add the `irislab-cli` console script in a `[project.scripts]` table,
+#       mapping it to the `irislab_cli.cli:main` function.
 
 [dependency-groups]
 dev = ["pytest>=8,<10", "ruff>=0.11,<1"]
