@@ -66,7 +66,7 @@ services:
 
 **Dockerfile**
 
-The Dev Container image uses Microsoft's JavaScript and Node.js image on Debian Trixie. It installs `irislab-cli` from the signed Cloudsmith Ubuntu Noble APT repository. It also installs Bun, Playwright, and Artillery.
+The Dev Container image uses Microsoft's Node.js 24 image on Debian Trixie. The snippet below shows its active final stage, including uv 0.13.10 for the Python 3.14 frontend checks, Bun 1.4.5, Playwright, and Artillery. The Cloudsmith CLI installation and copy are currently commented out in the project Dockerfile.
 
 ```dockerfile
 FROM mcr.microsoft.com/devcontainers/javascript-node:24-trixie
@@ -80,36 +80,42 @@ ENV HTTP_PROXY=${HTTP_PROXY}
 ENV HTTPS_PROXY=${HTTPS_PROXY}
 ENV NO_PROXY=${NO_PROXY}
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+ENV NODE_USE_SYSTEM_CA=1
+ENV REQUESTS_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt
 
-USER root
 RUN apt-get update && apt-get upgrade -y \
-  && apt-get install -y bats bats-support bats-assert bats-file dnsutils ca-certificates curl gnupg \
-	&& rm -rf /var/lib/apt/lists/*
+    && apt-get install -y \
+        bats \
+        bats-support \
+        bats-assert \
+        bats-file \
+        dnsutils \
+        curl \
+        gnupg \
+    && rm -rf /var/lib/apt/lists/*
 
-# TODO: use prefix dev !!!!!!!!!!!!!!!!!!!
-RUN curl -fsSL https://dl.cloudsmith.io/public/pravi-brothers/modern-python-engineering/gpg.key \
-  | gpg --dearmor -o /usr/share/keyrings/cloudsmith-repository.gpg \
-  && printf 'Types: deb\nURIs: https://dl.cloudsmith.io/public/pravi-brothers/modern-python-engineering/deb/ubuntu\nSuites: noble\nComponents: main\nSigned-By: /usr/share/keyrings/cloudsmith-repository.gpg\n' \
-  > /etc/apt/sources.list.d/cloudsmith.sources \
-  && apt-get update \
-  && apt-get install -y --no-install-recommends irislab-cli \
-  && rm -rf /var/lib/apt/lists/*
+COPY --from=ghcr.io/astral-sh/uv:0.13.10 /uv /uvx /usr/local/bin/
 
-RUN curl -kfsSL https://bun.com/install \
-	| sed 's/curl --fail/curl --insecure --fail/' \
-	| bash \
-	&& cp /root/.bun/bin/bun /usr/local/bin/bun \
-	&& cp /root/.bun/bin/bunx /usr/local/bin/bunx
+RUN curl -fsSL https://bun.com/install \
+    | bash -s -- bun-v1.4.5 \
+    && cp /root/.bun/bin/bun /usr/local/bin/bun \
+    && cp /root/.bun/bin/bunx /usr/local/bin/bunx
 
 RUN mkdir -p /ms-playwright \
-	&& npm install -g @playwright/test@1.58.0 artillery \
-	&& apt-get update \
-	&& npx playwright install --with-deps \
-	&& chown -R node:node /ms-playwright
+    && npm install -g @playwright/test@1.58.0 artillery \
+    && apt-get update \
+    && npx playwright install --with-deps \
+    && chown -R node:node /ms-playwright
 
 USER node
 WORKDIR /workspace
 ENV PATH=/workspace/node_modules/.bin:$PATH
+
+RUN bats --version \
+  && uv --version \
+  && bun --version \
+  && bunx playwright --version \
+  && artillery --version
 
 EXPOSE 9323
 CMD ["sleep", "infinity"]
@@ -194,7 +200,7 @@ docker compose --env-file .env --profile prod up -d # application stack, without
 !!! info "Bootstrap selection"
   In a Dev Container setup, edit `runServices` to choose which services Compose starts with the container. `runServices` lists service names, not profile names. Use Compose `--profile` when starting the stack directly from a terminal. The configured list starts supporting services from the `prod` profile alongside the Dev Container.
 
-The installed `irislab-cli` authenticates with Keycloak and calls the backend without the Streamlit frontend. Run `irislab-cli` in the Dev Container terminal; see the [CLI README](../../projects/proj4_irislab_cli/README.md) for usage.
+Once installed separately or after re-enabling its Cloudsmith installation, `irislab-cli` authenticates with Keycloak and calls the backend without the Streamlit frontend. See the [CLI README](../../projects/proj4_irislab_cli/README.md) for usage.
 
 ## End-To-End Testing 
 
@@ -202,7 +208,7 @@ The installed `irislab-cli` authenticates with Keycloak and calls the backend wi
 
 [Playwright](https://playwright.dev/) is an end-to-end testing framework for automating browsers and verifying web applications from a user's perspective. It supports Chromium, Firefox, and WebKit through one consistent API.
 
-All browser-testing tools are provided inside the Dev Container: its Dockerfile installs Bun and bunx *(L34-L38)*, then Playwright, Artillery, browser binaries, and required system dependencies *(L41-L46)*. 
+All browser-testing tools are provided inside the Dev Container: its Dockerfile installs Bun and bunx, then Playwright, Artillery, browser binaries, and required system dependencies.
 
 The project's [browser test](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/tests/e2e/app.spec.js) verifies the OIDC login flow: it opens Streamlit, follows the redirect to Keycloak, signs in, checks the dashboard upload and the account section, and signs out again.
 
