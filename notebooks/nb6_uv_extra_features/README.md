@@ -29,4 +29,4 @@ Bob has learned to scaffold projects, resolve dependencies, and make the most of
 2. Open `notebooks/nb6_uv_extra_features` as the folder in VS Code and select **Dev Containers: Reopen in Container**.
 3. Open `uv_extra_features.ipynb`, select the **Python 3 - uv Extra Features** kernel, and run the cells in order.
 
-The container supplies `uv` 0.13.3, Python 3.12, and Jupyter. Initial package downloads require network access. The setup cell removes the lab-generated `lab/` directory, including its isolated tool and cache directories; keep unrelated work elsewhere.
+The container supplies `uv` 0.13.13, Python 3.14, and Jupyter. Initial package downloads require network access. The setup cell removes the lab-generated `lab/` directory, including its isolated tool and cache directories; keep unrelated work elsewhere.

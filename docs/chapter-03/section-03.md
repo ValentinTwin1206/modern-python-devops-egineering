@@ -4,7 +4,7 @@
 
 ## Applied Lab
 
-The lab locks NumPy, SciPy, and Matplotlib and builds a local `uv-cache-demo` wheel containing a generated 16 MiB synthetic matrix. Its fixture is deterministic and not a trained model. Downloaded numerical-library wheels make cache growth visible; the locally built wheel makes CI pruning visible. The container supplies `uv` 0.13.3 (for the centralized-environment preview), Python 3.12, and Jupyter, but does not install the project or populate its `uv` cache at startup. The separate CI workflow pins `uv` 0.11.1. The lab's `UV_LINK_MODE=copy` keeps installed files independent of the cache. The container's cache is separate from your host's.
+The lab locks NumPy, SciPy, and Matplotlib and builds a local `uv-cache-demo` wheel containing a generated 16 MiB synthetic matrix. Its fixture is deterministic and not a trained model. Downloaded numerical-library wheels make cache growth visible; the locally built wheel makes CI pruning visible. The container supplies `uv` 0.13.13 (for the centralized-environment preview), Python 3.14, and Jupyter, but does not install the project or populate its `uv` cache at startup. The separate CI workflow pins `uv` 0.13.13. The lab's `UV_LINK_MODE=copy` keeps installed files independent of the cache. The container's cache is separate from your host's.
 
 ## Building Blocks
 
@@ -86,7 +86,7 @@ For a local package, `tool.uv.cache-keys` in `pyproject.toml` defines which buil
     Create the project environment for the following experiments.
 
     ```bash
-    uv venv --python 3.12
+    uv venv --python 3.14
     ```
 
     Install a small numerical-computing stack directly with `uv pip install`. `--only-binary :all:` selects prebuilt wheels when available.
@@ -123,7 +123,7 @@ For a local package, `tool.uv.cache-keys` in `pyproject.toml` defines which buil
     uv sync \
       --locked \
       --no-editable \
-      --python 3.12
+      --python 3.14
     ```
 
     Run the installed package and write a PNG report.
@@ -146,7 +146,7 @@ For a local package, `tool.uv.cache-keys` in `pyproject.toml` defines which buil
 
     ```bash
     uv pip install \
-      --python "$(uv python find 3.12)" \
+      --python "$(uv python find 3.14)" \
       --target lab/sdist-target \
       --no-deps \
       --no-binary idna \
@@ -173,7 +173,7 @@ For a local package, `tool.uv.cache-keys` in `pyproject.toml` defines which buil
 
 === "Centralized project environment"
 
-    [*Centralized Project Environments*](https://docs.astral.sh/uv/concepts/projects/layout/#centralized-project-environments) store a project's virtual environment in `uv`'s central cache directory instead of alongside its `pyproject.toml`. The opt-in `--centralized-project-envs` preview feature connects `.venv` to the cached environment, usually with a link.
+    [*Centralized Project Environments*](https://docs.astral.sh/uv/concepts/projects/layout/#centralized-project-environments) store a project's virtual environment in `uv`'s central cache directory instead of alongside its `pyproject.toml`. The opt-in `centralized-project-envs` preview feature connects `.venv` to the cached environment, usually with a link.
 
     Create an ignored, disposable project to keep the main `.venv` separate.
 
@@ -190,11 +190,12 @@ For a local package, `tool.uv.cache-keys` in `pyproject.toml` defines which buil
     Populate the cached environment without specifying `UV_PROJECT_ENVIRONMENT` or `--active`: explicit environment paths bypass centralization.
 
     ```bash
-    uv --preview-features centralized-project-envs sync \
+    uv sync \
+      --preview-features centralized-project-envs \
       --directory lab/centralized \
       --locked \
       --no-install-project \
-      --python 3.12
+      --python 3.14
     ```
 
     Inspect the `.venv` link pointing into `uv`'s cache (`uv` may use a path file if linking is unavailable).
@@ -219,9 +220,10 @@ For a local package, `tool.uv.cache-keys` in `pyproject.toml` defines which buil
     mkdir -p lab/prune-probe
     ```
 
-    Use `uv` 0.4.12 through `uvx` to install a prebuilt `packaging` wheel into an ignored target.
+    This historical comparison uses Python 3.12 because uv 0.4.12 predates Python 3.14. Install that interpreter with current uv, then use uv 0.4.12 through `uvx` to install a prebuilt `packaging` wheel into an ignored target.
 
     ```bash
+    uv python install 3.12
     UV_CACHE_DIR="$HOME/.cache/uvx-prune-bootstrap" \
       uvx --from 'uv==0.4.12' uv \
       --cache-dir "$(uv cache dir)" \
@@ -268,12 +270,12 @@ rm -rf .venv
 Restore it without network access; the fixture and build fingerprint are still available.
 
 ```bash
-CACHE_DEMO_KEY=$("$(uv python find 3.12)" scripts/build_key.py) \
+CACHE_DEMO_KEY=$("$(uv python find 3.14)" scripts/build_key.py) \
   uv sync \
   --locked \
   --no-editable \
   --offline \
-  --python 3.12
+  --python 3.14
 ```
 
 Confirm that NumPy and the local wheel import from `.venv`.
@@ -297,13 +299,13 @@ Use four disposable environments to compare installation modes without changing 
       --locked \
       --no-install-project \
       --offline \
-      --python 3.12
+      --python 3.14
     ```
 
     Inspect the installed file and its hard-link count; `stat` alone cannot prove whether copy-on-write cloning occurred.
 
     ```bash
-    stat -c '%F; hard links: %h' lab/clone/lib/python3.12/site-packages/numpy/__init__.py
+    stat -c '%F; hard links: %h' lab/clone/lib/python3.14/site-packages/numpy/__init__.py
     ```
 
     Verify the installed NumPy version.
@@ -323,13 +325,13 @@ Use four disposable environments to compare installation modes without changing 
       --locked \
       --no-install-project \
       --offline \
-      --python 3.12
+      --python 3.14
     ```
 
     Inspect the installed file's type and link count.
 
     ```bash
-    stat -c '%F; hard links: %h' lab/copy/lib/python3.12/site-packages/numpy/__init__.py
+    stat -c '%F; hard links: %h' lab/copy/lib/python3.14/site-packages/numpy/__init__.py
     ```
 
 === "Hardlink"
@@ -343,13 +345,13 @@ Use four disposable environments to compare installation modes without changing 
       --locked \
       --no-install-project \
       --offline \
-      --python 3.12
+      --python 3.14
     ```
 
     Check whether the installed file has multiple hard links (`%h` greater than one).
 
     ```bash
-    stat -c '%F; hard links: %h' lab/hardlink/lib/python3.12/site-packages/numpy/__init__.py
+    stat -c '%F; hard links: %h' lab/hardlink/lib/python3.14/site-packages/numpy/__init__.py
     ```
 
 === "Symlink"
@@ -363,13 +365,13 @@ Use four disposable environments to compare installation modes without changing 
       --locked \
       --no-install-project \
       --offline \
-      --python 3.12
+      --python 3.14
     ```
 
     Inspect a link target to see why cleaning the cache would break this installation.
 
     ```bash
-    readlink lab/symlink/lib/python3.12/site-packages/numpy/__init__.py
+    readlink lab/symlink/lib/python3.14/site-packages/numpy/__init__.py
     ```
 
     Remove this disposable environment before the cleanup stages; retain the copy-mode `.venv`.
@@ -581,12 +583,12 @@ Use four disposable environments to compare installation modes without changing 
     test -f reports/embeddings.png
     ```
 
-The table compares five deliberately populated cache targets after each operation runs with `uv` 0.13.3. A check mark means the target was removed; a dash means it was retained. The obsolete-format entries were created with `uv` 0.4.12. Ordinary pruning can also remove orphaned current-format archives that are no longer referenced by current wheel or source buckets. `uv cache clean` removes other cache entries, such as metadata and index responses; in this probe, the cache root and lock file remain.
+The table compares five deliberately populated cache targets after each operation runs with `uv` 0.13.13. A check mark means the target was removed; a dash means it was retained. The obsolete-format entries were created with uv 0.4.12 and Python 3.12; current-format entries were created with uv 0.13.13 and Python 3.14. Ordinary pruning can also remove orphaned current-format archives that are no longer referenced by current wheel or source buckets. `uv cache clean` removes other cache entries, such as metadata and index responses; in this probe, the cache root and lock file remain.
 
 | Target | `uv cache prune` | `uv cache prune --ci` | `uv cache clean` |
 | --- | :---: | :---: | :---: |
-| Current-format prebuilt/downloaded wheel (`wheels-v7`) | — | ✓ | ✓ |
-| Current-format source-built wheel (`sdists-v10`, `.whl`) | — | — | ✓ |
-| Unpacked source distribution (`sdists-v10`, `src/`) | — | ✓ | ✓ |
+| Current-format prebuilt/downloaded wheel (`wheels-v8`) | — | ✓ | ✓ |
+| Current-format source-built wheel (`sdists-v11`, `.whl`) | — | — | ✓ |
+| Unpacked source distribution (`sdists-v11`, `src/`) | — | ✓ | ✓ |
 | Centralized project environment (`environments-v2`) | ✓ | ✓ | ✓ |
 | Obsolete-format entries from uv 0.4.12 (`wheels-v1`, `built-wheels-v3`, including its built wheel and sdist) | ✓ | ✓ | ✓ |

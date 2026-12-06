@@ -1,4 +1,4 @@
-FROM ubuntu:24.04
+FROM ubuntu:26.04
 
 ARG HOST_UID=1000
 ARG HOST_GID=1000
@@ -16,7 +16,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 # Install uv independently of the project environment.
-COPY --from=ghcr.io/astral-sh/uv:0.13.3 /uv /uvx /usr/local/bin/
+COPY --from=ghcr.io/astral-sh/uv:0.13.13 /uv /uvx /usr/local/bin/
 
 # Create the lab user with configurable host IDs.
 RUN existing_user="$(getent passwd "${HOST_UID}" | cut -d: -f1)" \
@@ -42,6 +42,7 @@ RUN python3 -m pip install --break-system-packages --no-cache-dir jupyterlab ipy
 ENV UV_CACHE_DIR=/home/bob/.cache/uv \
     UV_PYTHON_INSTALL_DIR=/opt/uv-python \
     UV_LINK_MODE=copy \
+    UV_COLOR=never \
     PATH=/home/bob/.local/bin:$PATH \
     HOME=/home/bob \
     USER=bob
@@ -50,6 +51,6 @@ ENV UV_CACHE_DIR=/home/bob/.cache/uv \
 USER bob
 WORKDIR /workspace
 
-RUN uv python install 3.12 --default
+RUN uv python install 3.14 --default
 
 CMD ["/bin/bash"]

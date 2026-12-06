@@ -31,4 +31,4 @@ After learning to scaffold projects and manage their dependencies with `uv`, Bob
 2. Open `notebooks/nb5_uv_cache_lab` as the folder in VS Code and select **Dev Containers: Reopen in Container**.
 3. Open `uv_cache_lab.ipynb`, select the **Python 3 - uv Cache Lab** kernel, and run the cells in order.
 
-The container supplies `uv` 0.13.3, Python 3.12, and Jupyter. Initial downloads require network access. The setup cell resets `lab/`, `.venv`, `reports/`, and the generated `src/uv_cache_demo/data/embeddings.bin`, and clears the container-local uv package cache; keep unrelated work elsewhere. Generated files live in the mounted lab folder, while the main environment uses copy mode so it remains usable after cache cleanup.
+The container supplies `uv` 0.13.13, Python 3.14, and Jupyter. Initial downloads require network access. The setup cell resets `lab/`, `.venv`, `reports/`, and the generated `src/uv_cache_demo/data/embeddings.bin`, and clears the container-local uv package cache; keep unrelated work elsewhere. Generated files live in the mounted lab folder, while the main environment uses copy mode so it remains usable after cache cleanup.

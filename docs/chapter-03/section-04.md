@@ -53,7 +53,7 @@ flowchart LR
 
 ### Analysis Job and Steps
 
-The `analyze-embeddings` job checks out the repository and sets up Python 3.12. The `fixture_size` choice selects a 16, 64, 256, 512, or 1024 MiB synthetic embedding matrix, defaulting to 256 MiB. The job generates the matrix, fingerprints the project's build inputs, and installs `uv` with optional package-cache restoration. After recording the pre-install cache size, it creates a fresh environment from the lockfile and times `uv sync`. Finally, it analyzes the installed embeddings and summarizes the selected size, cache sizes, restoration status, and installation time. The YAML below shows the workflow trigger and job configuration.
+The `analyze-embeddings` job checks out the repository and sets up Python 3.14. The `fixture_size` choice selects a 16, 64, 256, 512, or 1024 MiB synthetic embedding matrix, defaulting to 256 MiB. The job generates the matrix, fingerprints the project's build inputs, and installs `uv` with optional package-cache restoration. After recording the pre-install cache size, it creates a fresh environment from the lockfile and times `uv sync`. Finally, it analyzes the installed embeddings and summarizes the selected size, cache sizes, restoration status, and installation time. The YAML below shows the workflow trigger and job configuration.
 
 ```yaml
 name: uv cache demo
@@ -102,7 +102,7 @@ After a successful job, the [post-action](https://github.com/astral-sh/setup-uv/
   id: uv
   uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
   with:
-    version: "0.11.1"
+    version: "0.13.13"
     enable-cache: true
     restore-cache: ${{ env.CACHE_STRATEGY != 'cold' }}
     save-cache: ${{ env.CACHE_STRATEGY == 'cold' && 'false' || 'auto' }}
@@ -193,7 +193,7 @@ As explained above, *GitHub Actions* can restore a remote package cache on a fre
 cache-keys = [{ env = "CACHE_DEMO_KEY" }]
 ```
 
-Earlier, the workflow generates a synthetic embedding matrix of the selected size (256 MiB by default) and exposes a fingerprint of the build inputs as `CACHE_DEMO_KEY`. With Python 3.12, `uv sync` creates the `.venv` and uses `--locked` to follow the committed `uv.lock` (and fail if it needs updating). The `--no-editable` option installs a regular project wheel containing the matrix rather than linking the source; the fingerprint lets `uv` reuse a cached wheel or rebuild it when inputs change. The step exposes the `uv sync` duration in milliseconds as `milliseconds` through *GitHub Outputs*, excluding fixture generation, cache transfers, pruning, and report execution.
+Earlier, the workflow generates a synthetic embedding matrix of the selected size (256 MiB by default) and exposes a fingerprint of the build inputs as `CACHE_DEMO_KEY`. With Python 3.14, `uv sync` creates the `.venv` and uses `--locked` to follow the committed `uv.lock` (and fail if it needs updating). The `--no-editable` option installs a regular project wheel containing the matrix rather than linking the source; the fingerprint lets `uv` reuse a cached wheel or rebuild it when inputs change. The step exposes the `uv sync` duration in milliseconds as `milliseconds` through *GitHub Outputs*, excluding fixture generation, cache transfers, pruning, and report execution.
 
 ```yaml
 - name: Create a fresh environment from locked dependencies
@@ -205,7 +205,7 @@ Earlier, the workflow generates a synthetic embedding matrix of the selected siz
       --directory notebooks/nb5_uv_cache_lab \
       --locked \
       --no-editable \
-      --python 3.12
+      --python 3.14
     end_ms=$(date +%s%3N)
     echo "milliseconds=$((end_ms - start_ms))" >> "$GITHUB_OUTPUT"
 ```
@@ -264,7 +264,7 @@ The following table shows the runs for each estimated *source-built wheel share*
 
 ### Results
 
-The experiment described above ran on GitHub-hosted `ubuntu-latest` runners using Python 3.12 and `uv` 0.11.1. Results and links to the individual runs were gathered in the [benchmark CSV](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/notebooks/nb5_uv_cache_lab/cache_benchmark_results.csv). It records median durations from three successful runs per workload and strategy; total job time includes cache transfers and other workflow steps, while `uv sync` time measures installation alone.
+The experiment described above ran on GitHub-hosted `ubuntu-latest` runners using Python 3.14 and `uv` 0.13.13. Results and links to the individual runs were gathered in the [benchmark CSV](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/notebooks/nb5_uv_cache_lab/cache_benchmark_results.csv). It records median durations from three successful runs per workload and strategy; total job time includes cache transfers and other workflow steps, while `uv sync` time measures installation alone.
 
 The graph compares all three caching strategies. Its x-axis shows the median restored CI-pruned cache size as a percentage of the median restored complete cache size, an estimate of the source-built wheel's contribution rather than the matrix's exact share. The same reference percentage applies to every strategy for a given workload. The y-axis shows total job duration in seconds, including post-actions but excluding queue time; lower values mean faster jobs. Lines connect the medians, and error bars show the minimum and maximum durations across the three measured runs.
 

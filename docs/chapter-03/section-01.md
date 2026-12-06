@@ -18,7 +18,7 @@ build-backend = "uv_build"
 [project]
 name = "example-web-app"
 version = "0.1.0"
-requires-python = ">=3.12"
+requires-python = ">=3.14"
 dependencies = [
     "bottle>=0.13",
 ]
@@ -61,10 +61,10 @@ uv --version
 
 ## Manage Python with uv
 
-Like [`nvm`](https://github.com/nvm-sh/nvm) for Node.js and [`rustup`](https://rust-lang.github.io/rustup/) for Rust, `uv` can install and select interpreter versions without replacing the system interpreter. Use the `uv python` commands to manage interpreters. Install version 3.12 alongside the system interpreter:
+Like [`nvm`](https://github.com/nvm-sh/nvm) for Node.js and [`rustup`](https://rust-lang.github.io/rustup/) for Rust, `uv` can install and select interpreter versions without replacing the system interpreter. Use the `uv python` commands to manage interpreters. Install version 3.14 alongside the system interpreter:
 
 ```shell
-uv python install 3.12
+uv python install 3.14
 ```
 
 On Linux, `uv` stores managed interpreter files in `~/.local/share/uv/python` by default. Run `uv python dir` to see the configured installation directory. The home-directory path varies by user:
@@ -79,10 +79,10 @@ uv python dir
 
 A [uv workspace](https://docs.astral.sh/uv/concepts/projects/workspaces/) groups related projects under one root. Each component keeps its own `pyproject.toml`, while the workspace shares one `uv.lock` and resolves dependencies together. Here the workspace contains an HTTP backend and a browser-facing frontend; neither component depends on the other yet.
 
-Initialize the workspace root as a bare project using Python 3.12. The root project owns the workspace configuration and the shared lockfile:
+Initialize the workspace root as a bare project using Python 3.14. The root project owns the workspace configuration and the shared lockfile:
 
 ```shell
-uv init --bare --python 3.12 --vcs none uv-workspace
+uv init --bare --python 3.14 --vcs none uv-workspace
 ```
 
 Create directories for the two workspace members:
@@ -95,14 +95,14 @@ After both components are initialized, the root `pyproject.toml` lists them as w
 
 ### Pin Python for the Components
 
-Both workspace members use Python 3.12. A `.python-version` file selects the interpreter for local commands; `requires-python` in each `pyproject.toml` declares the versions supported by that project. Workspace members must have compatible `requires-python` requirements, and using the same pin here makes that relationship explicit.
+Both workspace members use Python 3.14. A `.python-version` file selects the interpreter for local commands; `requires-python` in each `pyproject.toml` declares the versions supported by that project. Workspace members must have compatible `requires-python` requirements, and using the same pin here makes that relationship explicit.
 
 === "Backend"
 
     `--no-project` writes the pin before the member's `pyproject.toml` exists:
 
     ```shell
-    uv --directory uv-workspace/backend python pin --no-project 3.12
+    uv --directory uv-workspace/backend python pin --no-project 3.14
     ```
 
 === "Frontend"
@@ -110,7 +110,7 @@ Both workspace members use Python 3.12. A `.python-version` file selects the int
     Use the same Python version for the frontend member:
 
     ```shell
-    uv --directory uv-workspace/frontend python pin --no-project 3.12
+    uv --directory uv-workspace/frontend python pin --no-project 3.14
     ```
 
 ### Initialize the Workspace Components

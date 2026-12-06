@@ -2,7 +2,7 @@
 name = "uv-cache-demo"
 version = "0.1.0"
 description = "Analyze bundled synthetic embeddings while demonstrating uv's CI cache."
-requires-python = ">=3.12,<3.13"
+requires-python = ">=3.14,<3.15"
 dependencies = [
     "numpy>=2.4,<3",
     "scipy>=1.17,<2",
@@ -13,7 +13,7 @@ dependencies = [
 ]
 
 [build-system]
-requires = ["uv_build==0.11.1"]
+requires = ["uv_build==0.13.13"]
 build-backend = "uv_build"
 
 [tool.uv]

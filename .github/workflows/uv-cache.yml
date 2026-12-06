@@ -37,10 +37,10 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.12
+      - name: Set up Python 3.14
         uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.14"
 
       # Generate before hashing: both the metadata and binary enter both keys.
       # Keep the project's content fingerprint for uv's local wheel cache.
@@ -66,7 +66,7 @@ jobs:
       #   - ci-pruned: restore and auto-save; enable CI pruning before saving.
       #
       # Example input expressions (place under the step's `with:`):
-      #   version: "0.11.1"
+      #   version: "0.13.13"
       #   enable-cache: true
       #   restore-cache: ${{ env.CACHE_STRATEGY != 'cold' }}
       #   save-cache: ${{ env.CACHE_STRATEGY == 'cold' && 'false' || 'auto' }}
@@ -97,7 +97,7 @@ jobs:
             --directory notebooks/nb5_uv_cache_lab \
             --locked \
             --no-editable \
-            --python 3.12
+            --python 3.14
           end_ms=$(date +%s%3N)
           echo "milliseconds=$((end_ms - start_ms))" >> "$GITHUB_OUTPUT"
 

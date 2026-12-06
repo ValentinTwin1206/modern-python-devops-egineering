@@ -233,13 +233,13 @@ The exact directory names vary by operating system, but each `venv` still contai
     ```text
     -rwxr-xr-x 1 user user  253 May  9 05:46 pip
     -rwxr-xr-x 1 user user  253 May  9 05:46 pip3
-    -rwxr-xr-x 1 user user  253 May  9 05:46 pip3.12
+    -rwxr-xr-x 1 user user  253 May  9 05:46 pip3.14
     lrwxrwxrwx 1 user user    7 May  9 05:46 python -> python3
     lrwxrwxrwx 1 user user   16 May  9 05:46 python3 -> /usr/bin/python3
-    lrwxrwxrwx 1 user user    7 May  9 05:46 python3.12 -> python3
+    lrwxrwxrwx 1 user user    7 May  9 05:46 python3.14 -> python3
     ```
 
-    The arrows show the redirect chain. `python` points to `python3`, `python3.12` points to `python3`, and `python3` points to the base interpreter at `/usr/bin/python3`.
+    The arrows show the redirect chain. `python` points to `python3`, `python3.14` points to `python3`, and `python3` points to the base interpreter at `/usr/bin/python3`.
 
 - **Header directory:** Linux and macOS store headers under `.venv/include/python3.x/`, while Windows uses `.venv\Include\`. These headers are used when native extensions compile against the interpreter inside the virtual environment.
 
@@ -254,8 +254,8 @@ The exact directory names vary by operating system, but each `venv` still contai
     ```ini
     home = /usr/bin
     include-system-site-packages = false
-    version = 3.12.3
-    executable = /usr/bin/python3.12
+    version = 3.14.4
+    executable = /usr/bin/python3.14
     command = /usr/bin/python3 -m venv /path/to/projects/proj1_paiguard/.venv
     ```
 
@@ -287,7 +287,7 @@ The exact directory names vary by operating system, but each `venv` still contai
 
 ## Development Workflow
 
-The `Dockerfile.devEnv` image uses Ubuntu 24.04 with Python 3.12, `python3-venv`, `unzip`, 
+The `Dockerfile.devEnv` image uses Ubuntu 26.04 with Python 3.14, `python3-venv`, `unzip`,
 `uv`, and `cloudsmith-cli`, then copies the project into `/app`. Choose the workflow that 
 matches the state of the local `mpe/proj1_paiguard` image:
 

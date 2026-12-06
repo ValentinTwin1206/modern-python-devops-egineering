@@ -29,6 +29,6 @@ Alice and Bob work together at the same company. Alice is a young and smart soft
 2. Open `notebooks/nb1_python_system_lab` as the folder in VS Code and select **Dev Containers: Reopen in Container**.
 3. Open `python_system_lab.ipynb`, select the **Python 3 - System Lab** kernel, and run the cells in order.
 
-Use a fresh container for the full experiment. Ubuntu 24.04 supplies Python 3.12, Jupyter, and both user accounts; package installations require network access. The system and user stages use `--break-system-packages` to override Ubuntu's externally managed Python protection inside this disposable container.
+Use a fresh container for the full experiment. Ubuntu 26.04 supplies Python 3.14, Jupyter, and both user accounts; package installations require network access. The system and user stages use `--break-system-packages` to override Ubuntu's externally managed Python protection inside this disposable container.
 
 To reset, delete the notebook-generated `projects/` directory and rebuild the container; rebuilding alone preserves workspace files.

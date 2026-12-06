@@ -1,4 +1,4 @@
-FROM ubuntu:24.04
+FROM ubuntu:26.04
 
 ARG DEBIAN_FRONTEND=noninteractive
 
@@ -23,7 +23,7 @@ RUN if id ubuntu >/dev/null 2>&1; then userdel --remove ubuntu; fi \
 # Install Jupyter separately from the environments used in the lab.
 RUN python3 -m venv /opt/jupyter \
     && /opt/jupyter/bin/python -m pip install --no-cache-dir jupyterlab ipykernel \
-    && /opt/jupyter/bin/python -m ipykernel install --prefix /usr/local --name venv-lab-python3 \
+    && /opt/jupyter/bin/python -m ipykernel install --prefix /opt/jupyter --name venv-lab-python3 \
        --display-name "Python 3 - venv Lab"
 
 # Prepare the workspace and run as Bob.
