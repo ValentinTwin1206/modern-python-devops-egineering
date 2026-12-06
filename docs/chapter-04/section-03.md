@@ -66,10 +66,10 @@ services:
 
 **Dockerfile**
 
-The Dev Container image uses Microsoft's Node.js 26 image on Debian Trixie. The snippet below shows its active final stage, including uv 0.13.10 for the Python 3.14 frontend checks, Bun 1.4.5, Playwright, and Artillery. The Cloudsmith CLI installation and copy are currently commented out in the project Dockerfile.
+The Dev Container image uses Microsoft's Node.js 24 image on Debian Trixie. The snippet below shows its active final stage, including uv 0.13.10 for the Python 3.14 frontend checks, Bun 1.4.5, Playwright, and Artillery. The Cloudsmith CLI installation and copy are currently commented out in the project Dockerfile.
 
 ```dockerfile
-FROM mcr.microsoft.com/devcontainers/javascript-node:26-trixie
+FROM mcr.microsoft.com/devcontainers/javascript-node:24-trixie
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
