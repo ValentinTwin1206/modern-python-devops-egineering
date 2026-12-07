@@ -502,7 +502,7 @@ The `uv sync --locked` command performs *locked installs* that prepare the proje
 
     With `--no-editable`, the project is installed into the virtual environment as a regular Python package, so Python imports the installed files rather than your source files directly. The installed package can still be imported if you move or remove the source folder, however, editing source files does not change the installed version. 
     
-    For example, a package named `sync_demo` on Python 3.12 is installed under `.venv/lib/python3.12/site-packages/sync_demo/`, alongside `sync_demo-0.1.0.dist-info/`, which stores its name, version, and other package information. A regular sync may reuse that installation. To apply your edits, use the optional `--reinstall-package sync-demo` flag to force rebuilding and reinstalling. Running a source file directly still executes your edited code.
+    For example, a package named `sync_demo` on Python 3.14 is installed under `.venv/lib/python3.14/site-packages/sync_demo/`, alongside `sync_demo-0.1.0.dist-info/`, which stores its name, version, and other package information. A regular sync may reuse that installation. To apply your edits, use the optional `--reinstall-package sync-demo` flag to force rebuilding and reinstalling. Running a source file directly still executes your edited code.
 
     ```bash
     uv sync --locked --no-editable [--reinstall-package sync-demo]
