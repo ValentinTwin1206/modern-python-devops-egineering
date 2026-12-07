@@ -19,11 +19,11 @@ cmake -S "${SRC_DIR}/cpp" \
 # Compile the pybind11 extension using the generated Ninja build files.
 cmake --build build-tools
 
-# TODO: Create the 'site-packages/irislab' directory defined as the 
+# TODO: Create the 'site-packages/irislab' directory defined as the
 #       "${SP_DIR}/irislab"
 
 # TODO: Copy the python files (*.py) in the source directory defined as
-#       "${SRC_DIR}"/src/irislab/*.py" into the 'site-packages/irislab' 
+#       "${SRC_DIR}"/src/irislab/*.py" into the 'site-packages/irislab'
 #       folder of the target Conda environment defined as "${SP_DIR}/irislab".
 
 # Deploy the compiled native extension into the package directory.

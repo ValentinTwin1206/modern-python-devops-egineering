@@ -22,7 +22,7 @@ graph TB
     CONDA_FORGE["conda-forge"]
 
     PYPI --> VENV["venv + pip"]
-    DEBIAN --> VENV_PY["Python 3.12"]
+    DEBIAN --> VENV_PY["Python 3.x"]
     VENV_PY --> VENV
     VENV --> VENV_DEPS["Python packages / Pillow, mediapipe, pybind11"]
     DEBIAN --> HOST_DEPS["Host packages / CMake, C++ toolchain"]
@@ -168,7 +168,7 @@ channels:
   - nodefaults
 
 dependencies:
-  - python=3.12
+  - python=3.14
   - click
   - rich
   - pillow
@@ -183,15 +183,15 @@ dependencies:
   - pytest
   - pip
   - pip:
-      - mediapipe==0.10.35
+      - mediapipe==1.3.0
 ```
 
 - `name`: Sets the Conda environment name to `irislab`.
 - `channels`: Tells Conda where to resolve Conda-managed packages.
     - `conda-forge`: The community channel explicitly selected here for the project's scientific, machine-learning, and native packages.
     - `nodefaults`: Prevents Conda from adding the Anaconda `defaults` channels from its global configuration. This keeps dependency resolution on `conda-forge` and avoids requiring Anaconda channel Terms of Service acceptance.
-- `dependencies`: Lists the packages that Conda should install. Version constraints can pin an exact version or define a range, using operators such as `=`, `==`, `<`, `<=`, `>`, and `>=`. For example, `python=3.12` requests Python 3.12, while leaving a package unpinned lets Conda resolve a compatible version from the selected channels.
-    - `pip`: Installs the `mediapipe` package, which is not installed from the Conda dependencies in this environment definition.
+- `dependencies`: Lists the packages that Conda should install. Version constraints can pin an exact version or define a range, using operators such as `=`, `==`, `<`, `<=`, `>`, and `>=`. For example, `python=3.14` requests Python 3.14, while leaving a package unpinned lets Conda resolve a compatible version from the selected channels.
+    - `pip`: Installs `mediapipe` from PyPI, as it is not installed from Conda dependencies in this environment definition.
 
 #### Key Directories and Files
 
@@ -206,11 +206,11 @@ After creating the environment described in [Environment Definition](#environmen
     │   └── irislab/
     │       ├── bin/
     │       │   ├── python
-    │       │   ├── python3.12
+    │       │   ├── python3.14
     │       │   └── irislab
     │       ├── conda-meta/
-    │       ├── include/python3.12/
-    │       ├── lib/python3.12/site-packages/
+    │       ├── include/python3.14/
+    │       ├── lib/python3.14/site-packages/
     │       └── lib/libirislab.so
     └── pkgs/
     ```
@@ -240,7 +240,7 @@ After creating the environment described in [Environment Definition](#environmen
     │       ├── bin/python
     │       ├── bin/irislab
     │       ├── conda-meta/
-    │       ├── lib/python3.12/site-packages/
+    │       ├── lib/python3.14/site-packages/
     │       └── lib/libirislab.dylib
     └── pkgs/
     ```
@@ -248,22 +248,20 @@ After creating the environment described in [Environment Definition](#environmen
 - **Conda executable:** lives under the installation prefix, such as `~/miniconda3/bin/conda` or `%UserProfile%\miniconda3\condabin\conda.bat`.
 - **`<conda-prefix>/envs/<name>/`:** is the named environment directory.
 - **Environment-local executables:** Linux and macOS use `bin/`; Windows uses the environment root and `Scripts\`.
-- **Python packages:** Linux and macOS use `lib/python3.12/site-packages/`; Windows uses `Lib\site-packages\`.
+- **Python packages:** Linux and macOS use `lib/python3.14/site-packages/`; Windows uses `Lib\site-packages\`.
 - **Native runtime files:** Conda installs shared libraries into `lib/` on Linux and macOS or `Library\bin\` on Windows.
 - **`conda-meta/`:** stores Conda package records and environment history.
 - **`pkgs/`:** stores the shared package cache for the Conda installation prefix.
 
 ## Development Workflow
 
-The `Dockerfile.devEnv` image installs Miniconda, configures `conda-forge` as its only system 
-package channel, and includes the compiler toolchain, MediaPipe model, and project files. 
+The `Dockerfile.devEnv` image installs pinned Miniconda as well as pinned Python 3, configures `conda-forge` as its only system package channel, and includes the compiler toolchain, MediaPipe model, and project files.
 Choose the workflow that matches the state of the local `mpe/proj2_irislab` image:
 
 === "Image does not exist"
 
     From the repository's `projects/` directory, use `build.sh` to build the image and open 
-    the dedicated IrisLab development container. The container uses Miniconda
-    to build packages and includes Pixi to publish built packages to prefix.dev:
+    the dedicated IrisLab development container. The container uses Miniconda with Python 3 to build packages and includes Pixi to publish built packages to prefix.dev:
 
     ```bash
     ./build.sh build \
@@ -316,7 +314,7 @@ The `irislab` sample project uses Conda to create and manage a complete developm
     conda create -y \
         -n irislab \
         -c conda-forge \
-            python=3.12 \
+            python=3.14 \
             rdkit \
             pillow \
             rich \

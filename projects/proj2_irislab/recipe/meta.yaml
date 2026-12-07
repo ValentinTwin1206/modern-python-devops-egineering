@@ -1,4 +1,4 @@
-{% set version = "0.0.1" %}
+{% set version = "0.0.2" %}
 
 package:
   name: irislab-split
@@ -70,8 +70,8 @@ outputs:
 
     build:
       entry_points:
-        # TODO: Add and entry point for 'irislab-tools' to make it executable from
-        #       the command line as 'irislab'. Point to the 'main()' function in 
+        # TODO: Add an entry point for 'irislab-tools' to make it executable from
+        #       the command line as 'irislab'. Point to the 'main()' function in
         #       the 'cli.py' module such as 'irislab = irislab.cli:main'.
 
     requirements:
@@ -81,14 +81,14 @@ outputs:
         - ninja
 
       host:
-        - python 3.12.*
+        - python 3.14.*
         - pybind11 >=2.12
         # TODO: Create dependency to the 'libirislab' package, in order to get this
-        #       automatically installed along with 'irislab-tools'. You can use the 
+        #       automatically installed along with 'irislab-tools'. You can use the
         #       `pin_subpackage('libirislab', exact=True)` syntax.
 
       run:
-        - python >=3.12,<3.13
+        - python >=3.14,<3.15
         # TODO: Add runtime dependencies for the Python package including
         #   - 'click',
         #   - 'pillow',
@@ -105,7 +105,7 @@ outputs:
         - pip
 
       commands:
-        - python -m pip install mediapipe==0.10.35
+        - python -m pip install mediapipe==1.3.0
         - python -c "import irislab, irislab._native"
         - irislab --help
 

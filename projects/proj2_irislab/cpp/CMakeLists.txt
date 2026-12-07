@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.18)
 
-project(libirislab LANGUAGES CXX VERSION 0.0.1)
+project(libirislab LANGUAGES CXX VERSION 0.0.2)
 
 include(GNUInstallDirs)
 
