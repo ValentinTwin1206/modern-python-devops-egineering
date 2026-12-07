@@ -109,7 +109,7 @@ RUN micromamba config prepend channels conda-forge \
 RUN micromamba create \
     --yes \
     --prefix /opt/conda/envs/irislab \
-        python=3.12 \
+        python=3.14 \
         irislab-tools=0.0.1 \
         libglib \
         pip \
@@ -219,7 +219,7 @@ CMD ["uvicorn", "irislab_api.main:app", "--host", "0.0.0.0", "--port", "8080"]
 ```
 
 - `RUN micromamba config prepend channels ...`: Adds the public IrisLab channel on prefix.dev and conda-forge, then enables strict channel priority.
-- `RUN micromamba create ...`: Creates the Conda environment with Python 3.12, `irislab-tools=0.0.1`, and the dependencies needed by IrisLab and MediaPipe. The command then uses `pip` to install MediaPipe.
+- `RUN micromamba create ...`: Creates the Conda environment with Python 3.14, `irislab-tools=0.0.1`, and the dependencies needed by IrisLab and MediaPipe. The command then uses `pip` to install MediaPipe.
 - `RUN uv venv --python ... --system-site-packages ...`: Creates the API virtual environment using Conda's Python and makes the Conda-installed IrisLab and MediaPipe packages available to it.
 - `RUN uv sync --locked --no-dev --no-editable ...`: Installs the API and its locked production dependencies, including `paiguard[models]==0.0.2` from PyPI, without modifying the lockfile or installing development dependencies.
 - `RUN ... curl ... sha256sum -c -`: Downloads the Face Landmarker model and pAIguard's pinned moderation models, verifies their SHA-256 checksums, and makes them available to the runtime image.

@@ -40,7 +40,7 @@ RUN micromamba config prepend channels conda-forge \
 RUN micromamba create \
     --yes \
     --prefix /opt/conda/envs/irislab \
-        python=3.12 \
+        python=3.14 \
         irislab-tools=0.0.1 \
         libglib \
         pip \

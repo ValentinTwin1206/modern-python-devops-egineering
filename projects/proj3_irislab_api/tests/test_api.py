@@ -52,12 +52,15 @@ class FakeCollection:
                 document.setdefault(key, [])
                 if value not in document[key]:
                     document[key].append(value)
+            for key, value in update.get("$pull", {}).items():
+                document[key] = [item for item in document.get(key, []) if item != value]
         return type("UpdateResult", (), {"matched_count": int(document is not None)})()
 
     def delete_one(self, query):
         document = self.find_one(query)
         if document is not None:
             self.documents.remove(document)
+        return type("DeleteResult", (), {"deleted_count": int(document is not None)})()
 
 
 class FakeDatabase:
@@ -212,11 +215,65 @@ def test_analysis_history_returns_user_image_and_result(client, monkeypatch):
     assert item["image_base64"] == base64.b64encode(original_image).decode("ascii")
     assert item["filename"] == "portrait.png"
     assert item["content_type"] == "image/png"
-    assert item["id"]
+    stored = client.app.state.analysis_db.collection.documents[0]
+    assert item["id"] == str(stored["_id"])
+
+
+def test_get_and_delete_analysis_removes_document_image_and_user_reference(client, monkeypatch):
+    def fake_analyze(path, device):
+        return ColorAnalysisResult(EyeColor.BLUE, (1, 2, 3), (4.0, 5.0, 6.0),
+                                   (7.0, 8.0, 9.0), 10.0, 11.0, "Blue-01",
+                                   (92, 126, 145), 12.0, "iris-segmentation", 0.95, 2)
+
+    monkeypatch.setattr(analysis, "analyze", fake_analyze)
+    original_image = image_bytes()
+    assert client.post(
+        "/api/v1/analyses",
+        files={"image": ("portrait.png", original_image, "image/png")},
+        headers=AUTH_HEADERS,
+    ).status_code == 200
+
+    analysis_document = client.app.state.analysis_db.collection.documents[0]
+    image_id = analysis_document["image_id"]
+    analysis_id = str(analysis_document["_id"])
+    fetched = client.get(f"/api/v1/analyses/{analysis_id}", headers=AUTH_HEADERS)
+    assert fetched.status_code == 200
+    assert fetched.json()["id"] == analysis_id
+    assert fetched.json()["image_base64"] == base64.b64encode(original_image).decode("ascii")
+
+    deleted = client.delete(f"/api/v1/analyses/{analysis_id}", headers=AUTH_HEADERS)
+    assert deleted.status_code == 204
+    assert client.app.state.analysis_db.collection.documents == []
+    assert image_id not in client.app.state.gridfs.files
+    assert client.app.state.users_db.collection.documents[0]["analyses"] == []
+    assert client.get(f"/api/v1/analyses/{analysis_id}", headers=AUTH_HEADERS).status_code == 404
+    assert client.delete(f"/api/v1/analyses/{analysis_id}", headers=AUTH_HEADERS).status_code == 404
+
+
+def test_analysis_get_and_delete_are_owner_scoped(client, monkeypatch):
+    def fake_analyze(path, device):
+        return ColorAnalysisResult(EyeColor.BLUE, (1, 2, 3), (4.0, 5.0, 6.0),
+                                   (7.0, 8.0, 9.0), 10.0, 11.0, "Blue-01",
+                                   (92, 126, 145), 12.0, "iris-segmentation", 0.95, 2)
+
+    monkeypatch.setattr(analysis, "analyze", fake_analyze)
+    assert client.post(
+        "/api/v1/analyses",
+        files={"image": ("portrait.png", image_bytes(), "image/png")},
+        headers=AUTH_HEADERS,
+    ).status_code == 200
+    analysis_id = str(client.app.state.analysis_db.collection.documents[0]["_id"])
+    as_user(monkeypatch, "app-user", sub="different-user")
+
+    assert client.get(f"/api/v1/analyses/{analysis_id}", headers=AUTH_HEADERS).status_code == 404
+    assert client.delete(f"/api/v1/analyses/{analysis_id}", headers=AUTH_HEADERS).status_code == 404
+    assert len(client.app.state.analysis_db.collection.documents) == 1
 
 
 def test_analysis_history_requires_authentication(client):
     assert client.get("/api/v1/analyses").status_code == 401
+    assert client.get(f"/api/v1/analyses/{ObjectId()}").status_code == 401
+    assert client.delete(f"/api/v1/analyses/{ObjectId()}").status_code == 401
 
 
 def test_reference_colors_requires_authentication(client):

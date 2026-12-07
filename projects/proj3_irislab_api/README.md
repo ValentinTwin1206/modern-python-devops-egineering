@@ -55,6 +55,22 @@ curl -f \
   http://127.0.0.1:8080/api/v1/analyses
 ```
 
+### Retrieve or Delete an Analysis
+
+List your analyses with `GET /api/v1/analyses`, or retrieve one by its MongoDB ID:
+
+```bash
+curl -f -H "Authorization: Bearer <access-token>" \
+  http://127.0.0.1:8080/api/v1/analyses/<analysis-id>
+```
+
+Delete one of your analyses and its stored image:
+
+```bash
+curl -f -X DELETE -H "Authorization: Bearer <access-token>" \
+  http://127.0.0.1:8080/api/v1/analyses/<analysis-id>
+```
+
 Interactive API documentation is available at [http://127.0.0.1:8080/docs](http://127.0.0.1:8080/docs).
 
 The upload middleware rejects images that pAIguard classifies as NSFW or violent with HTTP `422`, before the analysis service runs. The thresholds can be changed with the environment variables `IRISLAB_API_NSFW_THRESHOLD` (default `0.80`) and `IRISLAB_API_VIOLENCE_THRESHOLD` (default `0.85`). The container reads the pAIguard models from `PAIGUARD_MODEL_DIR` (`/opt/irislab/paiguard`) and returns HTTP `503` when they are missing.

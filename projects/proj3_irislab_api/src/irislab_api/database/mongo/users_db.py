@@ -72,3 +72,10 @@ class UsersDB(MongoDB):
         )
         if result.matched_count != 1:
             raise RuntimeError("User document was not found")
+
+    def remove_analysis_id(self, subject: str, analysis_id: ObjectId) -> None:
+        result = self.collection.update_one(
+            {"subject": subject}, {"$pull": {"analyses": analysis_id}}
+        )
+        if result.matched_count != 1:
+            raise RuntimeError("User document was not found")

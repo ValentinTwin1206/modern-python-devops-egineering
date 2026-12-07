@@ -41,6 +41,7 @@ def _is_jwt_protected(request: FastAPIRequest) -> bool:
     path = request.url.path
     return (
         (request.method, path) in PROTECTED_PATHS
+        or path.startswith("/api/v1/analyses/")
         or path == "/api/v1/users"
         or path.startswith("/api/v1/users/")
         or (request.method == "DELETE" and path.startswith("/licenses/"))

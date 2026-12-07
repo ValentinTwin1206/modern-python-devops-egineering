@@ -72,6 +72,20 @@ class AnalysisService:
             path.write_bytes(data)
             return AnalysisResult.model_validate(analyze(path, device="cpu"))
 
+    def _history_item(self, document: AnalysisDocument) -> AnalysisHistoryItem:
+        # Return an AnalysisHistoryItem for a given AnalysisDocument, 
+        # including the image data in base64 format.
+        with self.gridfs.open_download_stream(document.image_id) as image:
+            metadata = image.metadata or {}
+            return AnalysisHistoryItem(
+                id=str(document.id),
+                result=document.result,
+                image_base64=base64.b64encode(image.read()).decode("ascii"),
+                filename=image.filename,
+                content_type=metadata.get("content_type"),
+                created_at=document.created_at,
+            )
+
     def analyze_and_store(
         self,
         upload: BinaryIO,
@@ -192,22 +206,51 @@ class AnalysisService:
                 document = self.analysis_db.get_one({"_id": analysis_id})
                 if document is None:
                     continue
-                # Retrieve the associated image from GridFS
-                with self.gridfs.open_download_stream(document.image_id) as image:
-                    metadata = image.metadata or {}
-                    history.append(
-                        AnalysisHistoryItem(
-                            id=str(document.id),
-                            result=document.result,
-                            image_base64=base64.b64encode(image.read()).decode("ascii"),
-                            filename=image.filename,
-                            content_type=metadata.get("content_type"),
-                            created_at=document.created_at,
-                        )
-                    )
+                history.append(self._history_item(document))
             return history
         except Exception as error:
             logger.exception("Failed to retrieve analysis history")
+            raise AnalysisStorageError("Analysis storage is unavailable") from error
+
+    def get_analysis(self, subject: str, analysis_id: str) -> AnalysisHistoryItem | None:
+        # Get a specific analysis for a user based on the subject and analysis ID.
+        # Returns an AnalysisHistoryItem if found, otherwise None.
+        try:
+            if not ObjectId.is_valid(analysis_id):
+                return None
+            user = self.users_db.get_one({"subject": subject})
+            if user is None:
+                return None
+            document = self.analysis_db.get_one(
+                {"_id": ObjectId(analysis_id), "user_id": user.id}
+            )
+            return self._history_item(document) if document is not None else None
+        except Exception as error:
+            logger.exception("Failed to retrieve analysis %s", analysis_id)
+            raise AnalysisStorageError("Analysis storage is unavailable") from error
+
+    def delete_analysis(self, subject: str, analysis_id: str) -> bool:
+        # Delete a specific analysis for a user based on the subject and analysis ID.
+        # Returns True if the analysis was deleted, False if not found.
+        try:
+            if not ObjectId.is_valid(analysis_id):
+                return False
+            user = self.users_db.get_one({"subject": subject})
+            if user is None:
+                return False
+            object_id = ObjectId(analysis_id)
+            query = {"_id": object_id, "user_id": user.id}
+            document = self.analysis_db.get_one(query)
+            if document is None:
+                return False
+
+            self.gridfs.delete(document.image_id)
+            if not self.analysis_db.delete_one(query):
+                raise RuntimeError("Analysis document disappeared during deletion")
+            self.users_db.remove_analysis_id(subject, object_id)
+            return True
+        except Exception as error:
+            logger.exception("Failed to delete analysis %s", analysis_id)
             raise AnalysisStorageError("Analysis storage is unavailable") from error
         
 

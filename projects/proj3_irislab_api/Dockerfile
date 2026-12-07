@@ -17,13 +17,14 @@ RUN micromamba config prepend channels conda-forge \
 
 # Install IrisLab and MediaPipe:
 #   - creates a Conda environment for IrisLab and MediaPipe
-#   - TODO: Add irislab-tools=0.0.1 to the micromamba create command below.
+#   - installs the Python 3.14-compatible IrisLab package
 #   - includes libglib for MediaPipe's PyPI OpenCV wheel
 #   - installs MediaPipe and resolves its Python dependencies with pip
 RUN micromamba create \
     --yes \
     --prefix /opt/conda/envs/irislab \
-        python=3.12 \
+        python=3.14 \
+        irislab-tools=0.0.1 \
         libglib \
         pip \
     && /opt/conda/envs/irislab/bin/python -m pip install \
@@ -43,13 +44,11 @@ RUN micromamba install \
 # Download the MediaPipe Face Landmarker model used by iris.py.
 #
 ARG MEDIAPIPE_FACE_LANDMARKER_URL=https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
-# TODO: Add a build step to download and verify the model:
-#       - Create `/opt/irislab` with `mkdir -p`.
-#       - Download `${MEDIAPIPE_FACE_LANDMARKER_URL}` with `/opt/conda/bin/curl -fsSL`
-#         and save it to `/opt/irislab/face_landmarker.task`.
-#       - Use `sha256sum -c` to verify the pinned SHA-256 digest:
-#         64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff
-#       The runtime stage copies the verified file from that path.
+RUN mkdir -p /opt/irislab \
+  && /opt/conda/bin/curl -fsSL "${MEDIAPIPE_FACE_LANDMARKER_URL}" \
+    -o /opt/irislab/face_landmarker.task \
+  && echo '64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff  /opt/irislab/face_landmarker.task' \
+    | sha256sum -c -
 
 #
 # Download the Falconsai NSFW classifier used by pAIguard.
@@ -122,15 +121,9 @@ ENV UV_PROJECT_ENVIRONMENT=/opt/irislab-api-venv \
 COPY pyproject.toml uv.lock ./
 COPY src ./src
 
-# TODO: Create the API's virtual environment with `uv venv` before `uv sync`.
-#        Pass the following to the uv venv command:
-#       - `${UV_PROJECT_ENVIRONMENT}` as the target directory (positional
-#         argument).
-#       - `--python /opt/conda/envs/irislab/bin/python` to use Conda's
-#         existing Python instead of installing another interpreter.
-#       - `--system-site-packages` to let the virtual environment import
-#         packages already installed in the Conda environment, including
-#         `irislab-tools` and MediaPipe.
+RUN uv venv "${UV_PROJECT_ENVIRONMENT}" \
+  --python /opt/conda/envs/irislab/bin/python \
+  --system-site-packages
 
 # Install 'irislab-api':
 #   - installs the production dependencies recorded in uv.lock

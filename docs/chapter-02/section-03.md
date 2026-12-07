@@ -186,12 +186,12 @@ outputs:
         - ninja
 
       host:
-        - python 3.12.*
-        - pybind11 >=2.12
+        - python 3.14.*
+        - pybind11 >=3.0
         - {{ pin_subpackage('libirislab', exact=True) }}
 
       run:
-        - python >=3.12,<3.13
+        - python >=3.14,<3.15
         - click
         - pillow
         - rich
@@ -247,7 +247,7 @@ about:
     - `test.commands`: Checks that the library and header were installed at their expected Unix or Windows paths.
 - `irislab-tools` output:
     - `script`: Uses CMake to compile the pybind11 extension and installs it with the Python modules. `build.entry_points` creates the `irislab` command from `irislab.cli:main`.
-    - `requirements.build`: Supplies the C++ compiler, CMake, and Ninja. `requirements.host` supplies Python 3.12 and pybind11 to build the extension, plus the exact `libirislab` output it links against.
+    - `requirements.build`: Supplies the C++ compiler, CMake, and Ninja. `requirements.host` supplies Python 3.14 and pybind11 to build the extension, plus the exact `libirislab` output it links against.
     - `requirements.run`: Lists Python, the Python runtime packages, Linux graphics/runtime libraries, and the exact `libirislab` dependency so the matching native library is installed with the tools package.
     - `test.requires`: Adds pip for testing. `test.commands` installs the pinned PyPI-only MediaPipe package, checks that the Python package and native extension import, and verifies that the CLI is available.
 
@@ -283,7 +283,7 @@ A `.conda` file is a ZIP container with separate compressed metadata and payload
         ├── bin/
         │   └── irislab
         └── lib/
-            └── python3.12/
+            └── python3.14/
                 └── site-packages/
                     └── irislab/
                         ├── __init__.py
@@ -381,7 +381,7 @@ find "/opt/conda/conda-bld" -type f \( \
 ```
 
 From the project root, run `conda build` (provided by `conda-build`) to read `recipe/meta.yaml`. It builds `libirislab` first, then builds `irislab-tools`, which contains the Python package and the `_native` extension compiled with
-CMake and linked against `libirislab`. The `--channel conda-forge` option supplies the build dependencies. The recipe targets Python 3.12 to match the [IrisLab API](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/projects/proj3_irislab_api).
+CMake and linked against `libirislab`. The `--channel conda-forge` option supplies the build dependencies. The recipe targets Python 3.14 to match the [IrisLab API](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/projects/proj3_irislab_api).
 
 ```bash
 conda build recipe/ \
@@ -510,7 +510,7 @@ channels:
   - nodefaults
 
 dependencies:
-  - python=3.12
+  - python=3.14
   - irislab-tools=0.0.1
   - pip
   - pip:

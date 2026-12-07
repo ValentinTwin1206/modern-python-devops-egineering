@@ -32,7 +32,7 @@ channels:
   - nodefaults
 
 dependencies:
-  - python=3.12
+  - python=3.14
   - irislab-tools=0.0.1
   - pip
   - pip:
