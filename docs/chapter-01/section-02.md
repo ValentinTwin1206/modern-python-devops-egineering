@@ -287,9 +287,7 @@ The exact directory names vary by operating system, but each `venv` still contai
 
 ## Development Workflow
 
-The `Dockerfile.devEnv` image uses Ubuntu 26.04 with Python 3.14, `python3-venv`, `unzip`,
-`uv`, and `cloudsmith-cli`, then copies the project into `/app`. Choose the workflow that 
-matches the state of the local `mpe/proj1_paiguard` image:
+The `Dockerfile.devEnv` image uses Ubuntu 26.04 with Python 3.14, `python3-venv`, `unzip`, and `uv` 0.13.13, then copies the project into `/app`. Choose the workflow that matches the state of the local `mpe/proj1_paiguard` image:
 
 === "Image does not exist"
 

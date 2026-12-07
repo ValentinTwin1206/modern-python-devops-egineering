@@ -105,7 +105,7 @@ irislab --image samples/blue-eyes.png
 A Conda package is defined by a YAML recipe that declares package identity, source, build behavior, dependencies, tests, and descriptive metadata. `IrisLab` uses a multi-output recipe so the standalone native library and Python package remain separately reusable.
 
 ```yaml
-{% set version = "0.0.1" %}
+{% set version = "0.0.2" %}
 
 package:
   name: irislab-split
@@ -187,7 +187,7 @@ outputs:
 
       host:
         - python 3.14.*
-        - pybind11 >=3.0
+        - pybind11 >=2.12
         - {{ pin_subpackage('libirislab', exact=True) }}
 
       run:
@@ -207,7 +207,7 @@ outputs:
         - pip
 
       commands:
-        - python -m pip install mediapipe==0.10.35
+        - python -m pip install mediapipe==1.3.0
         - python -c "import irislab, irislab._native"
         - irislab --help
 
@@ -236,7 +236,7 @@ about:
 ```
 
 - Top-level recipe fields:
-    - `package`: Names the parent recipe `irislab-split` and sets its shared version to `0.0.1`.
+    - `package`: Names the parent recipe `irislab-split` and sets its shared version to `0.0.2`.
     - `source`: Stages the C++ and Python source directories in the build environment.
     - `build.number`: Sets the build number, while top-level `requirements.build` lists tools shared by the outputs.
     - `outputs`: Defines the two separately installable packages, and `about` supplies their descriptive metadata.
@@ -247,7 +247,7 @@ about:
     - `test.commands`: Checks that the library and header were installed at their expected Unix or Windows paths.
 - `irislab-tools` output:
     - `script`: Uses CMake to compile the pybind11 extension and installs it with the Python modules. `build.entry_points` creates the `irislab` command from `irislab.cli:main`.
-    - `requirements.build`: Supplies the C++ compiler, CMake, and Ninja. `requirements.host` supplies Python 3.14 and pybind11 to build the extension, plus the exact `libirislab` output it links against.
+    - `requirements.build`: Supplies the C++ compiler, CMake, and Ninja. `requirements.host` supplies Python 3.x and pybind11 to build the extension, plus the exact `libirislab` output it links against.
     - `requirements.run`: Lists Python, the Python runtime packages, Linux graphics/runtime libraries, and the exact `libirislab` dependency so the matching native library is installed with the tools package.
     - `test.requires`: Adds pip for testing. `test.commands` installs the pinned PyPI-only MediaPipe package, checks that the Python package and native extension import, and verifies that the CLI is available.
 
@@ -258,7 +258,7 @@ A `.conda` file is a ZIP container with separate compressed metadata and payload
 === "`libirislab` — C/C++ payload"
 
     ```text
-    libirislab-0.0.1-<build>.conda
+    libirislab-0.0.2-<build>.conda
     ├── metadata.json
     ├── info-*.tar.zst
     │   └── info/
@@ -275,7 +275,7 @@ A `.conda` file is a ZIP container with separate compressed metadata and payload
 === "`irislab-tools` — Python payload"
 
     ```text
-    irislab-tools-0.0.1-<build>.conda
+    irislab-tools-0.0.2-<build>.conda
     ├── metadata.json
     ├── info-*.tar.zst
     │   └── info/index.json              # depends: libirislab, pillow, rich
@@ -314,7 +314,7 @@ A `.conda` file is a ZIP container with separate compressed metadata and payload
 
 ### Create the Environment
 
-For the Conda environment and C++ extension build, see [Python Conda Environments](../chapter-01/section-03.md). Its `Dockerfile.devEnv` image installs Miniconda and the compiler toolchain, configures `conda-forge`, and includes the MediaPipe model and project files. Choose the workflow that matches the local `mpe/proj2_irislab` image:
+For the Conda environment and C++ extension build, see [Python Conda Environments](../chapter-01/section-03.md). Its `Dockerfile.devEnv` installs Miniconda with Python 3.x and the compiler toolchain, configures `conda-forge`, and includes the MediaPipe model and project files. Choose the workflow that matches the local `mpe/proj2_irislab` image:
 
 === "Build and package locally"
 
@@ -354,12 +354,12 @@ conda create --name packaging --channel conda-forge \
 
 ### Create the Package
 
-Before building version `0.0.2`, update both version sources in this table. The recipe applies its version to both Conda outputs, while CMake uses its project version for the native library.
+The current recipe and CMake project versions are `0.0.2`. For this practice workflow, the next version is `0.0.3`; update both version sources in this table before building. The recipe applies its version to both Conda outputs, while CMake uses its project version for the native library.
 
 | File | Version change |
 |------|----------------|
-| [`recipe/meta.yaml`](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/projects/proj2_irislab/recipe/meta.yaml) | Set the shared `version` variable to `0.0.2` for both Conda outputs. |
-| [`cpp/CMakeLists.txt`](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/projects/proj2_irislab/cpp/CMakeLists.txt) | Set the CMake project version to `0.0.2`. |
+| [`recipe/meta.yaml`](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/projects/proj2_irislab/recipe/meta.yaml) | Set the shared `version` variable to `0.0.3` for both Conda outputs. |
+| [`cpp/CMakeLists.txt`](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/projects/proj2_irislab/cpp/CMakeLists.txt) | Set the CMake project version to `0.0.3`. |
 
 Activate the `packaging` environment before running the packaging command:
 
@@ -368,38 +368,37 @@ conda activate packaging
 ```
 
 Clear previous Conda build work files from `/tmp/conda-bld`. Any previous
-`0.0.2` package archives are stored in `/opt/conda/conda-bld/0.0.2` (the
-bind-mounted project `.build/0.0.2` folder on the host). The commands clear
+`0.0.3` package archives are stored in `/opt/conda/conda-bld/0.0.3` (the
+bind-mounted project `.build/0.0.3` folder on the host). The commands clear
 the temporary build root and old archives for this version before rebuilding:
 
 ```bash
-mkdir -p /tmp/conda-bld /opt/conda/conda-bld/0.0.2
+mkdir -p /tmp/conda-bld /opt/conda/conda-bld/0.0.3
 find "/tmp/conda-bld" -mindepth 1 -delete
 find "/opt/conda/conda-bld" -type f \( \
-  -name 'libirislab-0.0.2-*.conda' -o -name 'irislab-tools-0.0.2-*.conda' \
+  -name 'libirislab-0.0.3-*.conda' -o -name 'irislab-tools-0.0.3-*.conda' \
 \) -delete
 ```
 
-From the project root, run `conda build` (provided by `conda-build`) to read `recipe/meta.yaml`. It builds `libirislab` first, then builds `irislab-tools`, which contains the Python package and the `_native` extension compiled with
-CMake and linked against `libirislab`. The `--channel conda-forge` option supplies the build dependencies. The recipe targets Python 3.14 to match the [IrisLab API](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/projects/proj3_irislab_api).
+From the project root, run the standalone `conda-build` command to read `recipe/meta.yaml`. It builds `libirislab` first, then builds `irislab-tools`, which contains the Python package and the `_native` extension compiled with CMake and linked against `libirislab`. The `--channel conda-forge` option supplies the build dependencies. The recipe targets Python 3.x to match the [IrisLab API](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/projects/proj3_irislab_api).
 
 ```bash
-conda build recipe/ \
+conda-build recipe/ \
   --channel conda-forge \
   --croot /tmp/conda-bld \
-  --output-folder /opt/conda/conda-bld/0.0.2
+  --output-folder /opt/conda/conda-bld/0.0.3
 ```
 
 Conda-build keeps its temporary work files under `/tmp/conda-bld` and writes
-the finished archives to `/opt/conda/conda-bld/0.0.2`. Because that directory
+the finished archives to `/opt/conda/conda-bld/0.0.3`. Because that directory
 is inside the bind mount, the host can access the archives under
-`projects/proj2_irislab/.build/0.0.2/` without an extra copy step.
+`projects/proj2_irislab/.build/0.0.3/` without an extra copy step.
 
 ```bash
-find /opt/conda/conda-bld/0.0.2 -type f -name '*.conda' -print
+find /opt/conda/conda-bld/0.0.3 -type f -name '*.conda' -print
 ```
 
-The host can then access them under `projects/proj2_irislab/.build/0.0.2/`.
+The host can then access them under `projects/proj2_irislab/.build/0.0.3/`.
 
 - `libirislab`: Provides the standalone native C++ library and public header.
 - `irislab-tools`: Provides the Python package, CLI, and pybind11 extension.
@@ -413,7 +412,7 @@ The two archives have different payloads and dependency metadata, so inspect the
     Resolve the native package created in the previous step:
 
     ```bash
-    LIBIRISLAB_PKG="$(find "/opt/conda/conda-bld/0.0.2" -type f -name 'libirislab-0.0.2-*.conda' -print -quit)"
+    LIBIRISLAB_PKG="$(find "/opt/conda/conda-bld/0.0.3" -type f -name 'libirislab-0.0.3-*.conda' -print -quit)"
     ```
 
     List the package contents:
@@ -434,7 +433,7 @@ The two archives have different payloads and dependency metadata, so inspect the
     Resolve the Python package created in the previous step:
 
     ```bash
-    IRISLAB_TOOLS_PKG="$(find "/opt/conda/conda-bld/0.0.2" -type f -name 'irislab-tools-0.0.2-*.conda' -print -quit)"
+    IRISLAB_TOOLS_PKG="$(find "/opt/conda/conda-bld/0.0.3" -type f -name 'irislab-tools-0.0.3-*.conda' -print -quit)"
     ```
 
     List the package contents:
@@ -458,8 +457,8 @@ The two archives have different payloads and dependency metadata, so inspect the
 The two Conda packages `libirislab-*.conda` and `irislab-tools-*.conda` are published to the public Conda channel `valentintwin1206/irislab` hosted at `https://prefix.dev`. Inside the development container, verify that both built packages are present:
 
 ```bash
-LIBIRISLAB_PKG="$(find /opt/conda/conda-bld/0.0.2 -type f -name 'libirislab-0.0.2-*.conda' -print -quit)"
-IRISLAB_TOOLS_PKG="$(find /opt/conda/conda-bld/0.0.2 -type f -name 'irislab-tools-0.0.2-*.conda' -print -quit)"
+LIBIRISLAB_PKG="$(find /opt/conda/conda-bld/0.0.3 -type f -name 'libirislab-0.0.3-*.conda' -print -quit)"
+IRISLAB_TOOLS_PKG="$(find /opt/conda/conda-bld/0.0.3 -type f -name 'irislab-tools-0.0.3-*.conda' -print -quit)"
 test -n "$LIBIRISLAB_PKG" && test -n "$IRISLAB_TOOLS_PKG"
 printf 'Built packages:\n%s\n%s\n' "$LIBIRISLAB_PKG" "$IRISLAB_TOOLS_PKG"
 ```
@@ -475,15 +474,15 @@ export PREFIX_API_KEY
 Upload both package artifacts together so consumers can resolve the native library dependency:
 
 ```bash
-LIBIRISLAB_PKG="$(find /opt/conda/conda-bld/0.0.2 -type f -name 'libirislab-0.0.2-*.conda' -print -quit)"
-IRISLAB_TOOLS_PKG="$(find /opt/conda/conda-bld/0.0.2 -type f -name 'irislab-tools-0.0.2-*.conda' -print -quit)"
+LIBIRISLAB_PKG="$(find /opt/conda/conda-bld/0.0.3 -type f -name 'libirislab-0.0.3-*.conda' -print -quit)"
+IRISLAB_TOOLS_PKG="$(find /opt/conda/conda-bld/0.0.3 -type f -name 'irislab-tools-0.0.3-*.conda' -print -quit)"
 test -n "$LIBIRISLAB_PKG" && test -n "$IRISLAB_TOOLS_PKG"
 pixi upload prefix --channel valentintwin1206/irislab \
     "$LIBIRISLAB_PKG" \
     "$IRISLAB_TOOLS_PKG"
 ```
 
-Verify that both packages are indexed with version `0.0.2` in the public Conda channel by running the following:
+Verify that both practice packages are indexed with version `0.0.3` in the public Conda channel by running the following:
 
 ```bash
 curl -fsSL https://prefix.dev/valentintwin1206/irislab/linux-64/repodata.json | jq
@@ -511,10 +510,10 @@ channels:
 
 dependencies:
   - python=3.14
-  - irislab-tools=0.0.1
+  - irislab-tools=0.0.3
   - pip
   - pip:
-      - mediapipe==0.10.35
+      - mediapipe==1.3.0
 ```
 
 Create and activate the Conda environment:

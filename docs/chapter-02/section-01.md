@@ -315,7 +315,7 @@ The filename tags tell the package manager which Python interpreter, ABI, and pl
 
 ### Create the Environment
 
-The `Dockerfile.devEnv` image uses Ubuntu 24.04 with Python 3.12, `python3-venv`, `sudo`, `unzip`, and `uv`, then copies the project into `/app`. Choose the workflow that matches the local `mpe/proj1_paiguard` image:
+The `Dockerfile.devEnv` image uses Ubuntu 26.04 with Python 3.14, `python3-venv`, `sudo`, `unzip`, and uv 0.13.13, then copies the project into `/app`. Choose the workflow that matches the local `mpe/proj1_paiguard` image:
 
 === "Build and package locally"
 
@@ -452,7 +452,7 @@ mkdir paiguard-consumer && cd paiguard-consumer
     [project]
     name = "paiguard-consumer"
     version = "0.1.0"
-    requires-python = ">=3.12"
+    requires-python = ">=3.14"
     dependencies = [
         "paiguard[models]==0.0.3",
         "fastapi",

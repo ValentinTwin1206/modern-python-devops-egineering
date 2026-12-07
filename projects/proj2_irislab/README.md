@@ -33,10 +33,10 @@ channels:
 
 dependencies:
   - python=3.14
-  - irislab-tools=0.0.1
+  - irislab-tools=0.0.2
   - pip
   - pip:
-      - mediapipe==0.10.35
+      - mediapipe==1.3.0
 ```
 
 Create and activate the environment:
@@ -54,7 +54,7 @@ MediaPipe is installed from PyPI. To analyze images, also download the Face Land
 Install the IrisLab Conda packages directly from IrisLab Conda channel using `conda` in your terminal:
 
 ```bash
-conda install irislab-tools=0.0.1 \
+conda install irislab-tools=0.0.2 \
   -c https://prefix.dev/valentintwin1206/irislab \
   -c conda-forge
 ```

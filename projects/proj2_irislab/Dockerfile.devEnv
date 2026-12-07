@@ -22,14 +22,16 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 #
-# Install a pinned Miniconda release system-wide under /opt/conda.
+# Install a pinned Miniconda Python 3.x release system-wide under /opt/conda.
 #
 # Pinning the installer makes the development environment reproducible
-# and avoids the pip installer regression observed with Conda 26.7.x.
+# and avoids any pip installer regression
 #
+ARG MINICONDA_PACKAGE=Miniconda3-py314_26.9.4-1-Linux-x86_64
 RUN curl -fsSL \
-        https://repo.anaconda.com/miniconda/Miniconda3-py312_26.5.3-2-Linux-x86_64.sh \
+        https://repo.anaconda.com/miniconda/${MINICONDA_PACKAGE}.sh \
         -o /tmp/miniconda.sh \
+    && echo '76cf791877078e74410f64e5c2ef7da4e217fd7a433c2c3674c9d9695225c3bb  /tmp/miniconda.sh' | sha256sum -c - \
     && bash /tmp/miniconda.sh -b -p "${CONDA_DIR}" \
     && rm /tmp/miniconda.sh \
     && conda config --system --set auto_activate_base false \
@@ -44,7 +46,6 @@ RUN curl -fsSL \
 #
 ARG HOST_UID=1000
 ARG HOST_GID=1000
-
 RUN existing_user="$(getent passwd "${HOST_UID}" | cut -d: -f1)" \
     && if [ -n "${existing_user}" ] && [ "${existing_user}" != alice ]; then \
         userdel "${existing_user}"; \

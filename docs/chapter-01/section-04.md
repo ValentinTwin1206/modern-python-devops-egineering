@@ -144,12 +144,12 @@ The `Dockerfile` defines the content of the container image, such as preinstalle
 
 ```dockerfile
 # DEVELOPMENT IMAGE:
-#   - uses the Ubuntu 24.04 Dev Containers base image
-#   - installs uv and Python virtual-environment tooling
+#   - uses the Ubuntu 26.04 Dev Containers base image
+#   - installs uv 0.13.13 and Python 3.14 virtual-environment tooling
 #   - installs the Debian packaging tools used by scripts/build-source.sh
 #   - runs editor terminals and lifecycle commands as bob
 # # # # # # # # # # #
-FROM mcr.microsoft.com/devcontainers/base:ubuntu-24.04
+FROM mcr.microsoft.com/devcontainers/base:ubuntu-26.04
 
 # Avoid interactive APT prompts during image build.
 ENV DEBIAN_FRONTEND=noninteractive
@@ -157,7 +157,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 # Put user-level tools installed by uv on PATH.
 ENV PATH="/home/bob/.local/bin:${PATH}"
 
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /usr/local/bin/
+COPY --from=ghcr.io/astral-sh/uv:0.13.13 /uv /uvx /usr/local/bin/
 
 # Install Python and the Debian packaging, signing, and upload tools.
 RUN apt-get update \
