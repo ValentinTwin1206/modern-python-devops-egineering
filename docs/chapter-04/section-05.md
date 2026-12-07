@@ -1,95 +1,296 @@
-# Continuous Integration
+# Docker Inc's MCP Gateway and Model Runner
 
-**Continuous Integration (CI)** means integrating small changes frequently and using automated checks to catch problems early. A branching model defines how changes reach `main`; a CI workflow defines what runs along the way. This section compares common branching models and uses IrisLab to show how GitHub Flow can work with GitHub Actions and Dev Containers.
+## Applied Project
 
-## Workflow Models
+This section extends the previous setup with two additional AI integration features of Docker Inc.
 
-Branching models trade simplicity for control over when changes are integrated and released. Read each diagram as the path a typical change takes.
+1. The [MCP Gateway](https://docs.docker.com/ai/mcp-catalog-and-toolkit/mcp-gateway/) which connects developer AI clients to tools using the Model Context Protocol.
+2. The [Model Runner]() which serves local hosted language model to the IrisLab frontend at runtime. 
 
-### Main-Branch Workflow
+Both features are separate AI paths. The MCP integration lets a developer's AI client interact with e.g. Grafana through the Model Context Protocol (MCP); the application frontend calls the local model over an OpenAI-compatible HTTP API. 
 
-Developers integrate small changes directly into `main`. CI checks every push, and the team fixes or reverts failures quickly. This is the simplest form of trunk-based development, which can also use very short-lived branches.
-
-```mermaid
-flowchart LR
-    A[Small change] --> B[Push to main] --> C[Run CI checks]
-```
-
-### Feature-Branch Workflow
-
-Developers work on separate branches and merge when a change is ready. This isolates work in progress, but the longer a branch lives, the more it can diverge from `main`. The model leaves review, checks, and releases up to the team.
+The existing Compose application continues to provide the API, authentication, monitoring data, and dashboard interface.
 
 ```mermaid
 flowchart LR
-    A[main] --> B[Feature branch] --> C[Merge into main]
+    subgraph CLIENTS["AI Development Clients"]
+        VS["VS Code"]
+        CP["GH Copilot"]
+        VS --- CP
+    end
+
+    subgraph DOCKER_DESKTOP["Docker Desktop"]
+        GW["MCP Gateway"]
+        GMCP["Grafana MCP Server"]
+        GW <--> GMCP
+        DMR["Docker Model Runner"]
+        MODEL["Small instruct model"]
+        DMR --> MODEL
+    end
+
+    subgraph COMPOSE["Docker Compose"]
+        DC["Dev Container"] --> F
+        DC --> A
+        F["Frontend"]
+        K["Keycloak OIDC"]
+        A["Backend"]
+        I["InfluxDB"]
+        G["Grafana"]
+        ALLOY["Grafana Alloy"]
+        LOKI["Loki"]
+
+        F <--> K
+        F --> A
+        F -->|"OpenAI-compatible inference API"| DMR
+        A --> I
+        I --> G
+        A -->|logs| ALLOY
+        ALLOY --> LOKI
+        LOKI --> G
+    end
+
+    CP <-->|"MCP"| GW
+    GMCP <-->|"Grafana HTTP API"| G 
 ```
 
-### Git Flow
+### Project Setup
 
-Git Flow integrates features into a long-lived `develop` branch. Release branches let the team stabilize a version while development continues; `main` holds released code. Urgent fixes branch from `main` and are merged back into both lines. This can suit planned releases, but there are more branches to keep in sync.
+**docker-compose.yml**
 
-```mermaid
-flowchart LR
-    F[Feature branch] --> D[develop] --> R[Release branch] --> M[main]
-    R -->|Release fixes| D
-    M --> H[Hotfix branch]
-    H --> D
-    H -->|Patch release| M
+The Compose model declaration below attaches the model only to the frontend and lets Compose provision it. The Compose [models attribute](https://docs.docker.com/reference/compose-file/models/) tells Compose which endpoint and model-name environment variables to inject into the frontend; the top-level model entry identifies the artifact to pull and serve. The model name can be overridden with `MODEL_RUNNER_MODEL` from the project `.env` file.
+
+```diff
+ services:
+    frontend:
++    models:
++      iris_analysis:
++        endpoint_var: MODEL_RUNNER_BASE_URL
++        model_var: MODEL_RUNNER_MODEL
+
+ ...
+
++models:
++  iris_analysis:
++    model: ${MODEL_RUNNER_MODEL:-ai/smollm2:360M-Q4_K_M}
 ```
 
-### GitHub Flow
+## Components
 
-[GitHub Flow](https://docs.github.com/en/get-started/using-github/github-flow) gives the feature-branch model a simple routine: branch from `main`, open a pull request, review and test the change, then merge and delete the branch. Open a draft pull request early to get CI feedback while you work. Keep `main` ready to release, and use required checks and reviews to protect it.
+### MCP Gateway
 
-```mermaid
-flowchart LR
-    A[main] --> B[Short-lived branch] --> C[Pull request]
-    C --> D[Review and CI] --> E[Merge into main and delete branch]
+The [Docker MCP Gateway](https://docs.docker.com/ai/mcp-catalog-and-toolkit/mcp-gateway/) provides the connection between the AI development client and the configured MCP servers.
+
+It manages access to the available MCP tools and forwards tool requests to the appropriate server. This allows the AI client to interact with third party services like Grafana without implementing the Grafana API integration itself.
+
+The gateway is managed through Docker Desktop's MCP Toolkit. Depending on the client configuration, the client can communicate with the gateway through a supported MCP transport, such as standard input/output (STDIO).
+
+### MCP Server
+
+The Grafana MCP Server exposes Grafana functionality as MCP tools. It translates supported MCP tool calls into requests to the Grafana HTTP API.
+
+Depending on the server implementation and enabled tools, these operations can include:
+
+- Listing and inspecting dashboards.
+- Reading dashboard configurations.
+- Creating or updating dashboards.
+- Inspecting data sources and executing supported queries.
+
+The server requires an appropriate Grafana URL and authentication credentials. Dashboard modifications also require sufficient Grafana permissions.
+
+Grafana remains part of the existing Docker Compose application. It provides the dashboards and visualizations used to monitor the application.
+
+The Grafana MCP Server communicates with Grafana through its HTTP API. The existing InfluxDB integration remains responsible for supplying the monitoring data used by dashboard panels.
+
+!!! info "MCP Catalog"
+    Browse the [Docker MCP Catalog](https://hub.docker.com/mcp) to discover available MCP servers.
+
+### Docker Model Runner
+
+[Docker Model Runner (DMR)](https://docs.docker.com/ai/model-runner/) runs models locally and exposes inference APIs to application containers. In this project, Compose declares a small instruct model and grants access to it only to the `frontend` service. When the production profile is started, Compose pulls the model artifact if it is not already available and makes the runner endpoint and model identifier available in the frontend's `MODEL_RUNNER_BASE_URL` and `MODEL_RUNNER_MODEL` environment variables.
+
+DMR provides an [OpenAI-compatible chat-completions API](https://docs.docker.com/ai/model-runner/api-reference/). The frontend uses the injected base URL and appends `/chat/completions`; the response text is read from `choices[0].message.content`. Docker Desktop containers use the `model-runner.docker.internal` hostname. On Docker Engine, containers can use the host gateway address; see the API reference for platform-specific networking details. The Model Runner API does not require authentication, so it must remain a server-side integration and should not be exposed directly to browser code.
+
+## Development Workflow
+
+### Configuration
+
+#### Docker Model Runner Setup
+
+The model is managed by Docker Compose through the top-level `models` declaration, not as a regular application container. Use Docker Compose 2.38.0 or later and enable/install Docker Model Runner for the Docker installation in use. Follow Docker's [Model Runner setup guide](https://docs.docker.com/ai/model-runner/get-started/) for Docker Desktop or Docker Engine. On Linux, CPU inference is supported; an NVIDIA GPU can be used when the host driver and Model Runner GPU support are configured.
+
+1. Verify the Model Runner CLI is available:
+
+    ```bash
+    docker model version
+    ```
+
+2. Set `MODEL_RUNNER_MODEL` in the Compose project's `.env`. The Compose default is `ai/smollm2:360M-Q4_K_M`; the supplied `.env.example` may instead use the configured JFrog mirror artifact. Choose a model artifact accessible from your Docker installation.
+3. Optionally pull the model before starting the complete application. For the default artifact:
+
+    ```bash
+    docker model pull ai/smollm2:360M-Q4_K_M
+    ```
+
+    When using a different `MODEL_RUNNER_MODEL` value, pass that artifact identifier to `docker model pull` instead. Compose will also pull a missing model when the frontend's production profile is started.
+4. Start the production stack. Compose injects the model's API endpoint and identifier into the frontend as `MODEL_RUNNER_BASE_URL` and `MODEL_RUNNER_MODEL`:
+
+    ```bash
+    docker compose --env-file .env --profile prod up -d
+    ```
+
+5. Confirm the model is available with `docker model ls`, then upload an image in the frontend. The frontend calls the IrisLab API first and then sends only the resulting eye-color label to Model Runner. If the model cannot respond, the original analysis still appears.
+
+The frontend's model timeout is configured by `MODEL_RUNNER_TIMEOUT` (15 seconds by default). Keep the runner available to the Compose frontend only: the API is unauthenticated, and browser code must not call it directly.
+
+#### MCP Gateway Setup
+
+Docker Inc. offers an extended configuration [guide](https://docs.docker.com/ai/mcp-catalog-and-toolkit/get-started/) for setting up Docker Desktop an it's MCP Toolkit.
+
+**Enable the MCP Toolkit**
+
+1. Start Docker Desktop.
+2. Open **Settings** and locate the MCP Toolkit option under the available features.
+3. Enable the toolkit and apply the settings.
+
+**Add the Grafana MCP Server**
+
+1. Open the MCP Toolkit interface.
+2. Navigate to the catalog tab.
+3. Search for Grafana.
+4. Add the Grafana MCP Server to a dedicated profile for this project.
+
+**Configure the Grafana MCP Server**
+
+1. Open the server configuration.
+2. Configure the Grafana URL and service account token.
+  - Grafana URL: http://host.docker.internal:3001
+  - Grafana API Key: *** (can be taken from the instruction of the [README](./../../projects/bonus1_license_service_oidc/grafana/README.md) )
+
+!!! info "Grafana Configuration"
+    The Grafana MCP Server runs in a separate Docker container, so `localhost` would refer to that container—not the host running Grafana. `host.docker.internal` lets it reach the host, where Grafana is published on port `3001`. If the MCP Server joins the Compose network, use `http://grafana:3000` instead.
+
+    The URL depends on where the MCP Server runs, e.g. when the mcp server joins the compose.
+
+    ```text
+    http://grafana:3000
+    ```
+
+**Configure the MCP Gateway**
+
+The Docker MCP Gateway provides the connection between the AI client and the configured MCP servers. When using Docker Desktop's MCP Toolkit, the gateway runs in the background.
+
+Create or select the project-specific profile containing the Grafana MCP Server. Note the profile identifier because the VS Code configuration can reference it explicitly.
+
+
+
+!!! info "Launch the gateway" 
+    The following command starts the gateway with that profile and is shown for understanding:
+    VS Code will launch the gateway through its MCP configuration, so a separate terminal process is not normally required.
+
+    ```bash
+    docker mcp gateway run --profile <your-profile>
+    ```
+
+#### VS Code
+
+**Configure the Gateway**
+
+Visual Studio Code can connect to MCP servers through its agent configuration. In this setup, VS Code connects to the Docker MCP Gateway rather than configuring the Grafana MCP Server directly. Open the project in VS Code. Create or update `.vscode/mcp.json` in the project root.
+
+```json
+{
+  "servers": {
+    "MCP_DOCKER": {
+      "type": "stdio",
+      "command": "docker",
+      "args": [ "mcp", "gateway", "run", "--profile", "<your-profile>" ]
+    }
+  }
+}
 ```
 
-### GitLab Flow
+The `servers` object defines the MCP server connection. The `command` invokes the Docker CLI. The `args` select the gateway and the configured profile. The `stdio` transport allows VS Code to communicate with the gateway through standard input and output.
 
-[GitLab Flow](https://about.gitlab.com/topics/version-control/what-is-gitlab-flow/) also integrates changes into `main` through reviewed merge requests. One variant adds downstream environment branches so that merging code and promoting it to an environment can happen at different times. This is useful when deployment timing needs extra control. GitHub Flow can also use gated deployments without adding environment branches.
+!!! info ""
+    This configuration assumes that the Docker CLI is available in the VS Code environment and that the configured profile exposes the Grafana MCP Server.
 
-```mermaid
-flowchart LR
-    A[Feature branch] --> B[Merge request and CI] --> C[main]
-    C -->|Promote| D[Staging branch] -->|Promote| E[Production branch]
+**Inspect the MCP Tools**
+
+Within Docker Desktop you can open the Grafana MCP Server to view its available tools. 
+
+In VS Code, open **Chat**, click **Configure Tools** in the chat input, then expand **MCP_DOCKER** to see the tools exposed through the gateway.
+
+!!! info "Tool Availability"
+    Tool names and availability depend on the installed server version and its configuration. Use the tools actually listed in the current MCP session.
+
+### Bootstrapping
+
+**Bootstrap the Services**
+
+This section demonstrates the complete workflow. The services run in Docker Compose, Grafana displays the dashboard, and the AI agent applies changes through MCP.
+
+Open a terminal in the project root and start the application.
+
+```bash
+# Build images when required and start the Compose services.
+docker compose up -d --build
+
+# Check service status.
+docker compose ps
 ```
 
-Modern code hosting brings review, required checks, hosted runners, and deployment controls together. Dev Containers let teams reuse their development tooling in CI, and environment rules can control deployment without encoding it in the branch structure. That makes a short-lived branch and a protected `main` a practical default for projects like IrisLab. The feedback still needs to be fast enough for developers to integrate frequently.
+Wait until Grafana and the required application services are ready. The existing Compose configuration defines a health check for InfluxDB and makes Grafana depend on that health check.
 
-## Used Project
+The MCP Server is managed separately by Docker Desktop unless you have explicitly added it to the Compose project.
 
-| Component | Purpose |
-| --- | --- |
-| [IrisLab Compose Project](https://github.com/ValentinTwin1206/irislab-compose-project) | Streamlit frontend, IrisLab API, and supporting services. The frontend is built from the checkout; the API is pulled as a prebuilt image. |
-| [`build.yml`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/.github/workflows/build.yml) | Defines the GitHub Actions triggers and the **Verify IrisLab** job. |
-| [`devcontainers/ci`](https://github.com/devcontainers/ci) | Runs CI commands inside a Dev Container on a GitHub-hosted runner. |
-| [Testing IrisLab](./section-03.md) | Explains what the Playwright and Artillery scenarios cover. |
+**Open Grafana**
 
-## Applying GitHub Flow to IrisLab
+Open the Grafana interface in a browser:
 
-The workflow uses one CI job and a temporary Compose stack for each run. Each pull request runs CI independently; changes are not batched or grouped for merging. Reviewers see whether the checks passed, and developers can run the same checks on a feature branch before opening a pull request.
+```text
+http://localhost:3001
+```
 
-### Workflow Triggers
+Sign in using the credentials configured for the Grafana instance. Open the dashboard you want to modify.
 
-| Trigger | What it verifies |
-| --- | --- |
-| `pull_request` targeting `main` | Tests the proposed merge with `main`. Draft and regular pull requests run the same checks when opened, reopened, or updated. |
-| `push` to `main` | Verifies the commit that actually landed on `main`. |
-| `workflow_dispatch` | Tests the selected branch tip with the same checks, including the Artillery smoke suite. |
+Keep this browser tab open while working in VS Code. It provides a direct way to verify the changes after the agent applies them.
 
-Once the checks are green, configure **Verify IrisLab** as a required check for `main`. For an on-demand run, choose the branch under **Actions → IrisLab CI → Run workflow**. The workflow runs the same checks on each trigger; Artillery always runs the smoke suite. Use a draft pull request to test the initial workflow before it lands.
+**Ask the Agent to Modify the Dashboard**
 
-### Main Workflow Steps
+Open the AI chat in VS Code and confirm that the Grafana MCP tools are available. Select an existing dashboard and provide a specific instruction.
 
-1. **Scan the checkout and prepare the test stack.** Trivy checks the repository, including `frontend/` Python files for secrets and `frontend/uv.lock` for vulnerable dependencies. The scan runs before CI writes test credentials. CI also disables the optional Docker Model Runner in the runner's checkout of `docker-compose.yml`.
-2. **Build and start the Dev Container.** The `devcontainers/ci` action uses the project's existing `.devcontainer/devcontainer.json`. The Dev Container CLI builds the frontend and starts the Compose services it declares.
-3. **Lint and unit-test.** The `frontend:lint` and `frontend:unit` npm scripts run Ruff and pytest inside the container. Failures are reported while the workflow continues to the integration checks.
-4. **Run the integration tests.** The `gui-test` npm script runs Playwright to verify sign-in and sign-out through Keycloak. The `smoke-test` npm script always runs Artillery's performance scenario with reduced load.
-5. **Scan and publish the frontend image, then save results.** Trivy scans OS packages and libraries in the same local image Compose built. Both scans block on critical findings and ignore vulnerabilities with no available fix. After successful verification, pushes to `main` build and publish the frontend image to Docker Hub, tagged `latest` and with the commit SHA. Configure `DOCKERHUB_USERNAME` (login account), `IMAGE_REPO` (Docker Hub namespace), and `IMAGE_NAME` (image repository name) as Actions variables, and `DOCKERHUB_TOKEN` as a secret. Test reports are uploaded as artifacts.
+For example:
 
-### Using the `dev` Environment
+```text
+Inspect the existing Grafana dashboard using the available Grafana
+MCP tools.
 
-Configure the `IRISLAB_CI_STACK_PASSWORD` Actions secret in repositories created from the template. Use at least 16 characters from letters, digits, and `._~-`; the workflow uses it only for the disposable CI Compose stack. Each run creates its own stack, so `deployment: false` avoids creating a deployment record. The GitHub environment is separate from the Compose `dev` profile, which starts only the Dev Container.
+Add a time-series panel showing backend request failures over time.
+Use the existing data source and follow the query conventions already
+used by the dashboard.
+
+Keep the change minimal. Do not create a new dashboard or modify
+unrelated panels.
+
+Inspect the current dashboard first. Apply the smallest supported
+change, save it, and report which panel was added and which query
+was used.
+```
+
+Review the proposed operation before allowing changes to a shared or production dashboard.
+
+**Verify the Changes in Real Time**
+
+Return to the Grafana browser tab and refresh the dashboard if the updated panel is not displayed automatically.
+
+Verify that:
+
+1. The new panel appears in the intended dashboard.
+2. The panel uses the expected data source.
+3. The query returns meaningful results for the selected time range.
+4. The panel title, visualization type, and layout are correct.
+5. Existing panels remain unchanged.
+
+If the panel is empty, inspect the query, available measurements, time range, and data source configuration. An empty panel does not necessarily mean that the MCP connection failed.
+
+Repeat the process with another targeted change once the first modification is verified.

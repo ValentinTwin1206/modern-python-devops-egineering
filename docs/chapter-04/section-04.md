@@ -1,296 +1,237 @@
-# Docker Inc's MCP Gateway and Model Runner
+# Continuous Integration
+
+!!! info "Continuous Integration (CI)" 
+    CI means integrating small changes frequently and using automated checks to catch problems early. A branching model defines how changes reach `main`; a CI workflow defines what runs along the way. This section uses IrisLab to show how GitHub Flow can work with GitHub Actions and Dev Containers. It closes with the GitHub features that protect `main`: code owners, branch rules, and environments.
 
 ## Applied Project
 
-This section extends the previous setup with two additional AI integration features of Docker Inc.
+### Repository Artifacts
 
-1. The [MCP Gateway](https://docs.docker.com/ai/mcp-catalog-and-toolkit/mcp-gateway/) which connects developer AI clients to tools using the Model Context Protocol.
-2. The [Model Runner]() which serves local hosted language model to the IrisLab frontend at runtime. 
+Streamlit frontend, IrisLab API, and supporting services. The frontend is built from the checkout; the API is pulled as a prebuilt image. 
 
-Both features are separate AI paths. The MCP integration lets a developer's AI client interact with e.g. Grafana through the Model Context Protocol (MCP); the application frontend calls the local model over an OpenAI-compatible HTTP API. 
+| Component | Purpose |
+| --- | --- |
+| [`build.yml`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/.github/workflows/build.yml) | Defines the GitHub Actions triggers and the **Build, test and publish** job. |
+| [`devcontainers/ci`](https://github.com/devcontainers/ci) | Runs CI commands inside a Dev Container on a GitHub-hosted runner. |
+| [Trivy](https://trivy.dev/) | Scans the repository and the built frontend image for known vulnerabilities and leaked secrets. |
+| [Testing IrisLab](./section-03.md) | Explains what the Playwright and Artillery scenarios cover. |
 
-The existing Compose application continues to provide the API, authentication, monitoring data, and dashboard interface.
+### Repository workflow
+
+The workflow prepares a disposable test stack, checks the frontend, and publishes its image on successful pushes to `main`, as summarized in the table and diagram below.
+
+| Step | Action | What happens |
+| --- | --- | --- |
+| 1 | **Prepare the runner** | The job frees disk space for the roughly 17 GB of images and checks out the repository. |
+| 2 | **Write the test configuration** | CI copies `frontend/.streamlit/secrets.toml.example` and `.env.example`, then fills in the values from the secrets of the `dev` environment. The step fails if a key is missing, a value is empty, or a `{REPLACE_WITH_...}` placeholder is left over. |
+| 3 | **Build and start the Dev Container** | The `devcontainers/ci` action uses the project's `.devcontainer/devcontainer.json`. The Dev Container CLI builds the frontend and starts every Compose service listed in `runServices`. |
+| 4 | **Lint, type-check, and unit-test** | Inside the container, `uv sync --locked` installs the frontend dependencies, then `uv run --locked` runs Ruff, Mypy, and pytest. A failure is recorded, but the job continues so you see all results in one run. |
+| 5 | **Run the GUI tests** | `npm run gui-test` runs Playwright to verify sign-in, upload, and sign-out through Keycloak. The Artillery load tests are not part of CI; run them manually as described in [Testing](./section-03.md). |
+| 6 | **Scan for vulnerabilities** | Trivy scans the repository (including `frontend/uv.lock`) and the frontend image that Compose built. Both scans fail the job on critical findings that already have a fix. See [Dependency Security](#dependency-security). |
+| 7 | **Publish and save results** | On a successful push to `main`, the job builds the frontend image and pushes it to Docker Hub with the tags `latest` and the run number. Test reports are uploaded as artifacts for every run. |
+
+The job runs in the GitHub environment `dev`, which stores the secrets for the disposable CI stack: `DOCKER_INFLUXDB_INIT_PASSWORD`, `DOCKER_INFLUXDB_INIT_ADMIN_TOKEN`, `INFLUXDB_TOKEN`, `GF_SECURITY_ADMIN_PASSWORD`, `KEYCLOAK_DB_PASSWORD`, `KEYCLOAK_ADMIN_PASSWORD`, `IRIS_ADMIN_PASSWORD`, `KEYCLOAK_ADMIN_CLIENT_SECRET`, and `MONGODB_ROOT_PASSWORD`. Publishing also needs the `DOCKER_PAT` secret and the `DOCKER_USERNAME`, `IMAGE_REPO`, and `IMAGE_NAME` variables.
+
+Each run creates its own stack, so `deployment: false` avoids creating a deployment record. The GitHub environment is separate from the Compose `dev` profile, which starts only the Dev Container. [GitHub Environments](#github-environments) explains how environments can also require an approval.
+
+## Repository Configurations
+
+### GitHub Flow
+
+IrisLab uses [GitHub Flow](https://docs.github.com/en/get-started/using-github/github-flow): branch from `main`, open a pull request, let CI and a reviewer check the change, then merge and delete the branch. Open a draft pull request early to get CI feedback while you work. `main` always stays ready to release.
 
 ```mermaid
 flowchart LR
-    subgraph CLIENTS["AI Development Clients"]
-        VS["VS Code"]
-        CP["GH Copilot"]
-        VS --- CP
-    end
-
-    subgraph DOCKER_DESKTOP["Docker Desktop"]
-        GW["MCP Gateway"]
-        GMCP["Grafana MCP Server"]
-        GW <--> GMCP
-        DMR["Docker Model Runner"]
-        MODEL["Small instruct model"]
-        DMR --> MODEL
-    end
-
-    subgraph COMPOSE["Docker Compose"]
-        DC["Dev Container"] --> F
-        DC --> A
-        F["Frontend"]
-        K["Keycloak OIDC"]
-        A["Backend"]
-        I["InfluxDB"]
-        G["Grafana"]
-        ALLOY["Grafana Alloy"]
-        LOKI["Loki"]
-
-        F <--> K
-        F --> A
-        F -->|"OpenAI-compatible inference API"| DMR
-        A --> I
-        I --> G
-        A -->|logs| ALLOY
-        ALLOY --> LOKI
-        LOKI --> G
-    end
-
-    CP <-->|"MCP"| GW
-    GMCP <-->|"Grafana HTTP API"| G 
+    A[main] --> B[Short-lived branch] --> C[Pull request]
+    C --> D[Review and CI] --> E[Merge into main and delete branch]
 ```
 
-### Project Setup
+There is only one long-lived branch, so there is little to keep in sync. Releases are not controlled by extra branches but by [GitHub Environments](#github-environments), which can require an approval before publishing.
 
-**docker-compose.yml**
+The workflow uses one CI job and a temporary Compose stack for each run. Each pull request runs CI on its own; changes are not batched or grouped for merging. Reviewers see whether the checks passed, and developers can run the same checks on a feature branch before opening a pull request.
 
-The Compose model declaration below attaches the model only to the frontend and lets Compose provision it. The Compose [models attribute](https://docs.docker.com/reference/compose-file/models/) tells Compose which endpoint and model-name environment variables to inject into the frontend; the top-level model entry identifies the artifact to pull and serve. The model name can be overridden with `MODEL_RUNNER_MODEL` from the project `.env` file.
+### Workflow Triggers
 
-```diff
- services:
-    frontend:
-+    models:
-+      iris_analysis:
-+        endpoint_var: MODEL_RUNNER_BASE_URL
-+        model_var: MODEL_RUNNER_MODEL
+| Trigger | What it verifies |
+| --- | --- |
+| `pull_request` targeting `main` | Tests the proposed merge with `main`. Draft and regular pull requests run the same checks when opened, reopened, or updated. |
+| `push` to `main` | Verifies the commit that actually landed on `main` and publishes the frontend image. Runs only when files under `frontend/` or `.devcontainer/` change. |
+| `workflow_dispatch` | Tests the selected branch tip with the same checks. |
 
- ...
+For an on-demand run, choose the branch under **Actions → CI IrisLab Compose Stack → Run workflow**. Use a draft pull request to test the workflow itself before it lands.
 
-+models:
-+  iris_analysis:
-+    model: ${MODEL_RUNNER_MODEL:-ai/smollm2:360M-Q4_K_M}
-```
+### Workflow Environment
 
-## Components
+A [GitHub environment](https://docs.github.com/en/actions/deployment/targeting-different-environments/using-environments-for-deployment) is a named target, such as `dev` or `production`, with its own secrets, variables, and protection rules. A job that references an environment only receives its secrets after all of the environment's rules are met. That makes environments the right place to put a human approval in front of a sensitive job, such as publishing an image after a push to `main`.
 
-### MCP Gateway
+| Protection rule | Effect |
+| --- | --- |
+| Required reviewers | Up to six people or teams; one of them must approve before the job starts. |
+| Prevent self-review | The person who triggered the run cannot approve it. |
+| Wait timer | The job waits a fixed number of minutes before it starts. |
+| Deployment branches and tags | Only selected branches, for example `main`, can use the environment. |
 
-The [Docker MCP Gateway](https://docs.docker.com/ai/mcp-catalog-and-toolkit/mcp-gateway/) provides the connection between the AI development client and the configured MCP servers.
+Branch rules protect *what gets merged*; environment rules protect *what runs* after the merge. Both can apply to the same change: a pull request needs a code owner's review, and the push to `main` that follows needs an approval before the image is published.
 
-It manages access to the available MCP tools and forwards tool requests to the appropriate server. This allows the AI client to interact with third party services like Grafana without implementing the Grafana API integration itself.
+**Configure an Environment**
 
-The gateway is managed through Docker Desktop's MCP Toolkit. Depending on the client configuration, the client can communicate with the gateway through a supported MCP transport, such as standard input/output (STDIO).
+1. Go to **Settings → Environments** and click **New environment**.
+2. Enter a name, for example `production`, and click **Configure environment**.
+3. Select **Required reviewers** and add the people or teams who may approve. Select **Prevent self-review** if more than one person can approve.
+4. Under **Deployment branches and tags**, choose **Selected branches and tags** and add `main`.
+5. Under **Environment secrets**, add the secrets the job needs, for example `DOCKER_PAT`.
+6. Click **Save protection rules**.
 
-### MCP Server
+!!! info "Availability"
+    Environments with required reviewers are available for public repositories on all plans. Private repositories need GitHub Pro, Team, or Enterprise.
 
-The Grafana MCP Server exposes Grafana functionality as MCP tools. It translates supported MCP tool calls into requests to the Grafana HTTP API.
+## Security and Governance
 
-Depending on the server implementation and enabled tools, these operations can include:
+### Dependency Security
 
-- Listing and inspecting dashboards.
-- Reading dashboard configurations.
-- Creating or updating dashboards.
-- Inspecting data sources and executing supported queries.
+!!! info "The `uv.lock` file"
+    [Chapter 03](../chapter-03/section-02.md#the-lockfile) introduced `uv.lock` as the single record of every installed package version. The same file is what Trivy checks. That makes the lockfile both your source of truth and your attack surface: any package in it, direct or transitive, can fail the build.
 
-The server requires an appropriate Grafana URL and authentication credentials. Dashboard modifications also require sufficient Grafana permissions.
+Trivy looks at dependencies in two places:
 
-Grafana remains part of the existing Docker Compose application. It provides the dashboards and visualizations used to monitor the application.
+| Scan | What Trivy reads |
+| --- | --- |
+| Repository scan (`scan-type: fs`) | `frontend/uv.lock`. Development groups are skipped by default. |
+| Image scan | The `*.dist-info/METADATA` files in the image's `.venv`, installed from the lockfile by `uv sync --locked --no-dev`. |
 
-The Grafana MCP Server communicates with Grafana through its HTTP API. The existing InfluxDB integration remains responsible for supplying the monitoring data used by dashboard panels.
+Both scans read the same versions, so one lockfile fix clears both. A real IrisLab run failed with this result:
 
-!!! info "MCP Catalog"
-    Browse the [Docker MCP Catalog](https://hub.docker.com/mcp) to discover available MCP servers.
+| Package | Locked | Fixed in | How it got into the project |
+| --- | --- | --- | --- |
+| `authlib` | 1.8.0 | 1.9.0 | Direct dependency |
+| `certifi` | 2026.7.22 | 2026.10.18 | Transitive, through `requests` |
+| `pillow` | 12.3.0 | 13.0.0 | Transitive, through `streamlit` |
 
-### Docker Model Runner
+Fix it in a short-lived branch:
 
-[Docker Model Runner (DMR)](https://docs.docker.com/ai/model-runner/) runs models locally and exposes inference APIs to application containers. In this project, Compose declares a small instruct model and grants access to it only to the `frontend` service. When the production profile is started, Compose pulls the model artifact if it is not already available and makes the runner endpoint and model identifier available in the frontend's `MODEL_RUNNER_BASE_URL` and `MODEL_RUNNER_MODEL` environment variables.
-
-DMR provides an [OpenAI-compatible chat-completions API](https://docs.docker.com/ai/model-runner/api-reference/). The frontend uses the injected base URL and appends `/chat/completions`; the response text is read from `choices[0].message.content`. Docker Desktop containers use the `model-runner.docker.internal` hostname. On Docker Engine, containers can use the host gateway address; see the API reference for platform-specific networking details. The Model Runner API does not require authentication, so it must remain a server-side integration and should not be exposed directly to browser code.
-
-## Development Workflow
-
-### Configuration
-
-#### Docker Model Runner Setup
-
-The model is managed by Docker Compose through the top-level `models` declaration, not as a regular application container. Use Docker Compose 2.38.0 or later and enable/install Docker Model Runner for the Docker installation in use. Follow Docker's [Model Runner setup guide](https://docs.docker.com/ai/model-runner/get-started/) for Docker Desktop or Docker Engine. On Linux, CPU inference is supported; an NVIDIA GPU can be used when the host driver and Model Runner GPU support are configured.
-
-1. Verify the Model Runner CLI is available:
+1. **Find who pulls in the package.** Inverting the tree shows the parent package that limits the version:
 
     ```bash
-    docker model version
+    uv tree --invert --package pillow
     ```
 
-2. Set `MODEL_RUNNER_MODEL` in the Compose project's `.env`. The Compose default is `ai/smollm2:360M-Q4_K_M`; the supplied `.env.example` may instead use the configured JFrog mirror artifact. Choose a model artifact accessible from your Docker installation.
-3. Optionally pull the model before starting the complete application. For the default artifact:
+2. **Upgrade only what is needed.** `--upgrade-package` keeps every other locked version, as described in [Upgrade the Lockfile](../chapter-03/section-02.md#upgrade-the-lockfile):
 
     ```bash
-    docker model pull ai/smollm2:360M-Q4_K_M
+    uv lock --upgrade-package authlib --upgrade-package certifi
     ```
 
-    When using a different `MODEL_RUNNER_MODEL` value, pass that artifact identifier to `docker model pull` instead. Compose will also pull a missing model when the frontend's production profile is started.
-4. Start the production stack. Compose injects the model's API endpoint and identifier into the frontend as `MODEL_RUNNER_BASE_URL` and `MODEL_RUNNER_MODEL`:
+3. **Upgrade the parent when the fix is blocked.** If the package version does not change, its parent caps it. Here, Streamlit 1.63 did not allow Pillow 13, so both had to move:
 
     ```bash
-    docker compose --env-file .env --profile prod up -d
+    uv lock --upgrade-package streamlit --upgrade-package pillow
     ```
 
-5. Confirm the model is available with `docker model ls`, then upload an image in the frontend. The frontend calls the IrisLab API first and then sends only the resulting eye-color label to Model Runner. If the model cannot respond, the original analysis still appears.
-
-The frontend's model timeout is configured by `MODEL_RUNNER_TIMEOUT` (15 seconds by default). Keep the runner available to the Compose frontend only: the API is unauthenticated, and browser code must not call it directly.
-
-#### MCP Gateway Setup
-
-Docker Inc. offers an extended configuration [guide](https://docs.docker.com/ai/mcp-catalog-and-toolkit/get-started/) for setting up Docker Desktop an it's MCP Toolkit.
-
-**Enable the MCP Toolkit**
-
-1. Start Docker Desktop.
-2. Open **Settings** and locate the MCP Toolkit option under the available features.
-3. Enable the toolkit and apply the settings.
-
-**Add the Grafana MCP Server**
-
-1. Open the MCP Toolkit interface.
-2. Navigate to the catalog tab.
-3. Search for Grafana.
-4. Add the Grafana MCP Server to a dedicated profile for this project.
-
-**Configure the Grafana MCP Server**
-
-1. Open the server configuration.
-2. Configure the Grafana URL and service account token.
-  - Grafana URL: http://host.docker.internal:3001
-  - Grafana API Key: *** (can be taken from the instruction of the [README](./../../projects/bonus1_license_service_oidc/grafana/README.md) )
-
-!!! info "Grafana Configuration"
-    The Grafana MCP Server runs in a separate Docker container, so `localhost` would refer to that container—not the host running Grafana. `host.docker.internal` lets it reach the host, where Grafana is published on port `3001`. If the MCP Server joins the Compose network, use `http://grafana:3000` instead.
-
-    The URL depends on where the MCP Server runs, e.g. when the mcp server joins the compose.
-
-    ```text
-    http://grafana:3000
-    ```
-
-**Configure the MCP Gateway**
-
-The Docker MCP Gateway provides the connection between the AI client and the configured MCP servers. When using Docker Desktop's MCP Toolkit, the gateway runs in the background.
-
-Create or select the project-specific profile containing the Grafana MCP Server. Note the profile identifier because the VS Code configuration can reference it explicitly.
-
-
-
-!!! info "Launch the gateway" 
-    The following command starts the gateway with that profile and is shown for understanding:
-    VS Code will launch the gateway through its MCP configuration, so a separate terminal process is not normally required.
+4. **Run the checks and open a pull request.** Run the same commands as CI and commit `uv.lock`:
 
     ```bash
-    docker mcp gateway run --profile <your-profile>
+    uv sync --locked && uv run --locked ruff check && uv run --locked mypy && uv run --locked pytest
     ```
 
-#### VS Code
+The workflow enforces this process in three ways:
 
-**Configure the Gateway**
+- **`--locked` everywhere.** CI and the frontend `Dockerfile` install with `uv sync --locked`, which fails if `uv.lock` does not match `pyproject.toml`. Nobody can ship a version that is not in the reviewed lockfile. See [Locked Installs](../chapter-03/section-02.md#locked-installs).
+- **Trivy as a gate.** A critical, fixable vulnerability fails the check, and a [branch rule](#branch-rules) blocks the merge until the lockfile is upgraded.
+- **Code owners for the lockfile.** A [CODEOWNERS](#codeowners) entry for `frontend/uv.lock` makes sure a responsible person reviews every dependency change.
 
-Visual Studio Code can connect to MCP servers through its agent configuration. In this setup, VS Code connects to the Docker MCP Gateway rather than configuring the Grafana MCP Server directly. Open the project in VS Code. Create or update `.vscode/mcp.json` in the project root.
+!!! info "Keep the fix in place"
+    `uv lock --upgrade-package` only moves the lockfile. A later resolution could still choose an older version if `pyproject.toml` allows it. To make the fix permanent, raise the lower bound of the direct dependency, for example `uv add "streamlit>=1.68"`.
 
-```json
-{
-  "servers": {
-    "MCP_DOCKER": {
-      "type": "stdio",
-      "command": "docker",
-      "args": [ "mcp", "gateway", "run", "--profile", "<your-profile>" ]
-    }
-  }
-}
-```
+### CODEOWNERS
 
-The `servers` object defines the MCP server connection. The `command` invokes the Docker CLI. The `args` select the gateway and the configured profile. The `stdio` transport allows VS Code to communicate with the gateway through standard input and output.
+A `CODEOWNERS` file maps file paths to the people or teams responsible for them. When a pull request touches a matching file, GitHub automatically requests a review from its owners. Place the file in `.github/`, the repository root, or `docs/`. GitHub reads the file from the pull request's base branch, so changes to it take effect after they merge.
 
-!!! info ""
-    This configuration assumes that the Docker CLI is available in the VS Code environment and that the configured profile exposes the Grafana MCP Server.
-
-**Inspect the MCP Tools**
-
-Within Docker Desktop you can open the Grafana MCP Server to view its available tools. 
-
-In VS Code, open **Chat**, click **Configure Tools** in the chat input, then expand **MCP_DOCKER** to see the tools exposed through the gateway.
-
-!!! info "Tool Availability"
-    Tool names and availability depend on the installed server version and its configuration. Use the tools actually listed in the current MCP session.
-
-### Bootstrapping
-
-**Bootstrap the Services**
-
-This section demonstrates the complete workflow. The services run in Docker Compose, Grafana displays the dashboard, and the AI agent applies changes through MCP.
-
-Open a terminal in the project root and start the application.
-
-```bash
-# Build images when required and start the Compose services.
-docker compose up -d --build
-
-# Check service status.
-docker compose ps
-```
-
-Wait until Grafana and the required application services are ready. The existing Compose configuration defines a health check for InfluxDB and makes Grafana depend on that health check.
-
-The MCP Server is managed separately by Docker Desktop unless you have explicitly added it to the Compose project.
-
-**Open Grafana**
-
-Open the Grafana interface in a browser:
+Each line has a path pattern followed by one or more owners. The syntax is similar to `.gitignore`. **The last matching line wins**, so put general rules first and specific rules last:
 
 ```text
-http://localhost:3001
+# .github/CODEOWNERS
+
+# Default owner for everything
+*                         @ValentinTwin1206
+
+# CI workflows and the Dev Container define what gets tested and shipped
+/.github/                 @ValentinTwin1206
+/.devcontainer/           @ValentinTwin1206
+
+# Dependency changes need a security review
+/frontend/pyproject.toml  @ValentinTwin1206
+/frontend/uv.lock         @ValentinTwin1206
+
+# Identity configuration
+/keycloak/                @ValentinTwin1206
 ```
 
-Sign in using the credentials configured for the Grafana instance. Open the dashboard you want to modify.
+Owners must have write access to the repository. In organizations, use teams such as `@my-org/platform` instead of single people so that reviews do not depend on one person. On its own, `CODEOWNERS` only *requests* reviews. To *require* them, turn on **Require review from Code Owners** in a branch rule.
 
-Keep this browser tab open while working in VS Code. It provides a direct way to verify the changes after the agent applies them.
+### Branch Protection 
 
-**Ask the Agent to Modify the Dashboard**
+GitHub Flow only works if `main` stays releasable. Three GitHub features make that a rule instead of a habit:
 
-Open the AI chat in VS Code and confirm that the Grafana MCP tools are available. Select an existing dashboard and provide a specific instruction.
+| Feature | Answers the question |
+| --- | --- |
+| [CODEOWNERS](#codeowners) | *Who* must review a change? |
+| [Branch rules](#branch-rules) | *What* must be true before a change can merge? |
+| [Environments](#github-environments) | *Who* must approve before a job runs with sensitive secrets, for example a release? |
 
-For example:
+### Branch Rules
 
-```text
-Inspect the existing Grafana dashboard using the available Grafana
-MCP tools.
+Branch rules tell GitHub which conditions a branch must meet. Set them up as a *ruleset* under **Settings → Rules → Rulesets**. The three most common rules for `main` are:
 
-Add a time-series panel showing backend request failures over time.
-Use the existing data source and follow the query conventions already
-used by the dashboard.
+| Rule | Effect |
+| --- | --- |
+| Require a pull request before merging | Nobody can push to `main` directly; every change goes through a reviewed pull request. |
+| Require status checks to pass | Selected CI jobs, such as **Build, test and publish**, must pass before the merge. |
+| Block force pushes | Nobody can rewrite the history of `main`. |
 
-Keep the change minimal. Do not create a new dashboard or modify
-unrelated panels.
+The "Require a Pull Request" rule is the core of GitHub Flow. It turns "please open a pull request" into something GitHub enforces. Its most useful options are:
 
-Inspect the current dashboard first. Apply the smallest supported
-change, save it, and report which panel was added and which query
-was used.
+- **Required approvals:** how many reviewers must approve, for example `1`.
+- **Dismiss stale approvals when new commits are pushed:** a new commit needs a new approval.
+- **Require review from Code Owners:** an owner from [CODEOWNERS](#codeowners) must approve changes to their files.
+
+To turn it on:
+
+1. Go to **Settings → Rules → Rulesets** and click **New ruleset → New branch ruleset**.
+2. Enter a name, for example `protect-main`, and set **Enforcement status** to **Active**.
+3. Under **Target branches**, click **Add target → Include default branch**.
+4. Select **Require a pull request before merging**, set **Required approvals** to `1`, and select **Require review from Code Owners**.
+5. Click **Create**.
+
+!!! info "Single maintainers"
+    You cannot approve your own pull request. If you are the only maintainer, set **Required approvals** to `0`, or add yourself to the ruleset's **Bypass list**. Rulesets are free for public repositories; private repositories need GitHub Pro, Team, or Enterprise.
+
+### Environment Rules
+
+In IrisLab, the whole job uses the `dev` environment because it needs the CI stack secrets for every run. Adding required reviewers to `dev` would pause every pull request. Instead, move the publishing steps into a second job that uses a protected `production` environment:
+
+```yaml
+  publish:
+    name: Publish frontend image
+    needs: build_and_push
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ vars.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PAT }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          push: true
+          tags: |
+            docker.io/${{ vars.IMAGE_REPO }}/${{ vars.IMAGE_NAME }}:latest
+            docker.io/${{ vars.IMAGE_REPO }}/${{ vars.IMAGE_NAME }}:${{ github.run_number }}
 ```
 
-Review the proposed operation before allowing changes to a shared or production dashboard.
-
-**Verify the Changes in Real Time**
-
-Return to the Grafana browser tab and refresh the dashboard if the updated panel is not displayed automatically.
-
-Verify that:
-
-1. The new panel appears in the intended dashboard.
-2. The panel uses the expected data source.
-3. The query returns meaningful results for the selected time range.
-4. The panel title, visualization type, and layout are correct.
-5. Existing panels remain unchanged.
-
-If the panel is empty, inspect the query, available measurements, time range, and data source configuration. An empty panel does not necessarily mean that the MCP connection failed.
-
-Repeat the process with another targeted change once the first modification is verified.
+`needs` makes the job wait until all checks pass. When it starts, GitHub pauses the run with **Waiting for review** and notifies the reviewers. A reviewer opens the run, clicks **Review deployments**, selects `production`, and clicks **Approve and deploy**. Only then does the job receive `DOCKER_PAT` and push the image. Because the job runs on a new runner, it builds the image again from the same commit.
