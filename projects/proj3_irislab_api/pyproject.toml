@@ -1,22 +1,23 @@
 [build-system]
-requires = ["uv_build>=0.11.1,<0.12"]
+requires = ["uv_build>=0.13.3,<0.14"]
 build-backend = "uv_build"
 
 [project]
 name = "irislab-api"
-version = "0.0.1"
+version = "0.0.2"
 description = "HTTP API for IrisLab iris-color analysis"
-requires-python = ">=3.12,<3.13"
+requires-python = ">=3.14,<3.15"
 dependencies = [
     "fastapi>=0.115,<1",
     "influxdb-client>=1.48,<2",
     "dnspython>=2.6,<3",
-    "pillow>=11,<13",
+    "pillow>=11,<14",
     "pydantic>=2.10,<3",
     "pymongo>=4.10,<5",
     "PyJWT[crypto]>=2.10,<3",
     "uvicorn>=0.34,<1",
     "python-multipart>=0.0.20,<1",
+    "slowapi>=0.1.9,<1",
     # TODO: Add "paiguard[models]==0.0.2" as a runtime dependency for image moderation.
     # Keep pAIguard's PyTorch dependency on the CPU index in this deployment.
     "torch>=2.2",

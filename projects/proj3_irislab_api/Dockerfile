@@ -1,12 +1,12 @@
 # 
 # BUILD STAGE
 # # # # # #
-FROM mambaorg/micromamba:2.3.3 AS build
+FROM mambaorg/micromamba:2.10.0 AS build
 
 USER root
 
 # uv installs the API; pip supplies MediaPipe, which is not in the recipe.
-COPY --from=ghcr.io/astral-sh/uv:0.11.1 /uv /usr/local/bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.13.3 /uv /usr/local/bin/uv
 
 # Configure channel priority just as in the Chapter 02 consumer workflow.
 # The channel URL is public and must not contain credentials.
@@ -17,17 +17,17 @@ RUN micromamba config prepend channels conda-forge \
 
 # Install IrisLab and MediaPipe:
 #   - creates a Conda environment for IrisLab and MediaPipe
-#   - TODO: Add irislab-tools=0.0.1 to the micromamba create command below.
+#   - TODO: Add irislab-tools=0.0.2 to the micromamba create command below.
 #   - includes libglib for MediaPipe's PyPI OpenCV wheel
 #   - installs MediaPipe and resolves its Python dependencies with pip
 RUN micromamba create \
     --yes \
     --prefix /opt/conda/envs/irislab \
-        python=3.12 \
+        python=3.14 \
         libglib \
         pip \
     && /opt/conda/envs/irislab/bin/python -m pip install \
-        mediapipe==0.10.35 \
+        mediapipe==1.3.0 \
         && micromamba clean --all --yes
 
 # Install curl via conda:
@@ -44,12 +44,12 @@ RUN micromamba install \
 #
 ARG MEDIAPIPE_FACE_LANDMARKER_URL=https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
 # TODO: Add a build step to download and verify the model:
-#       - Create `/opt/irislab` with `mkdir -p`.
-#       - Download `${MEDIAPIPE_FACE_LANDMARKER_URL}` with `/opt/conda/bin/curl -fsSL`
-#         and save it to `/opt/irislab/face_landmarker.task`.
-#       - Use `sha256sum -c` to verify the pinned SHA-256 digest:
-#         64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff
-#       The runtime stage copies the verified file from that path.
+#   - Create `/opt/irislab` with `mkdir -p`.
+#   - Download `${MEDIAPIPE_FACE_LANDMARKER_URL}` with `/opt/conda/bin/curl -fsSL`
+#   and save it to `/opt/irislab/face_landmarker.task`.
+#   - Use `sha256sum -c` to verify the pinned SHA-256 digest:
+#     64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff
+#   The runtime stage copies the verified file from that path.
 
 #
 # Download the Falconsai NSFW classifier used by pAIguard.
@@ -123,14 +123,14 @@ COPY pyproject.toml uv.lock ./
 COPY src ./src
 
 # TODO: Create the API's virtual environment with `uv venv` before `uv sync`.
-#        Pass the following to the uv venv command:
+#       Pass the following to the uv venv command:
 #       - `${UV_PROJECT_ENVIRONMENT}` as the target directory (positional
 #         argument).
 #       - `--python /opt/conda/envs/irislab/bin/python` to use Conda's
 #         existing Python instead of installing another interpreter.
 #       - `--system-site-packages` to let the virtual environment import
 #         packages already installed in the Conda environment, including
-#         `irislab-tools` and MediaPipe.
+#         `irislab-tools=0.0.2` and MediaPipe 1.3.0.
 
 # Install 'irislab-api':
 #   - installs the production dependencies recorded in uv.lock
@@ -145,7 +145,7 @@ RUN uv sync \
 #
 # RUNTIME STAGE
 # # # # # #
-FROM mambaorg/micromamba:2.3.3 AS runtime
+FROM mambaorg/micromamba:2.10.0 AS runtime
 
 # Root is needed to copy the environment and model into system-owned paths.
 USER root

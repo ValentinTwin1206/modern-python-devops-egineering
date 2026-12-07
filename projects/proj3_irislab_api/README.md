@@ -8,7 +8,7 @@ IrisLab API provides HTTP endpoints for iris-color analysis with IrisLab. It acc
 Pull `irislab-api` from Docker Hub:
 
 ```bash
-docker pull docker.io/pravilicious89/irislab-api:0.0.1
+docker pull docker.io/pravilicious89/irislab-api:0.0.2
 ```
 
 Configure the external MongoDB database and OIDC issuer before starting the API:
@@ -28,7 +28,7 @@ docker run --rm -p 8080:8080 \
   -e MONGODB_URI -e MONGODB_DATABASE \
   -e OIDC_ISSUER_URL -e OIDC_JWKS_URL \
   -e OIDC_AUDIENCE -e OIDC_REQUIRED_ROLE \
-  docker.io/pravilicious89/irislab-api:0.0.1
+  docker.io/pravilicious89/irislab-api:0.0.2
 ```
 
 ## Usage
@@ -53,6 +53,22 @@ curl -f \
   -H "Authorization: Bearer <access-token>" \
   -F 'image=@portrait.png' \
   http://127.0.0.1:8080/api/v1/analyses
+```
+
+### Retrieve or Delete an Analysis
+
+List your analyses with `GET /api/v1/analyses`, or retrieve one by its MongoDB ID:
+
+```bash
+curl -f -H "Authorization: Bearer <access-token>" \
+  http://127.0.0.1:8080/api/v1/analyses/<analysis-id>
+```
+
+Delete one of your analyses and its stored image:
+
+```bash
+curl -f -X DELETE -H "Authorization: Bearer <access-token>" \
+  http://127.0.0.1:8080/api/v1/analyses/<analysis-id>
 ```
 
 Interactive API documentation is available at [http://127.0.0.1:8080/docs](http://127.0.0.1:8080/docs).

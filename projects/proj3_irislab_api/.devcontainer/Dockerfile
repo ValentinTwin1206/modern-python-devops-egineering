@@ -1,16 +1,24 @@
 # DEVELOPMENT IMAGE:
-#   - uses the Ubuntu 24.04 Dev Containers base image
+#   - uses Ubuntu 26.04 as the Dev Container base
 #   - uses the same micromamba and uv versions as the production image
 #   - installs IrisLab, MediaPipe, and the model used by the IrisLab API
-#   - runs editor terminals and lifecycle commands as bob
+#   - runs editor terminals and lifecycle commands as alice
 # # # # # # # # # # #
-FROM mcr.microsoft.com/devcontainers/base:ubuntu-24.04
+FROM mcr.microsoft.com/devcontainers/base:ubuntu-26.04
 
 USER root
 
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        ca-certificates \
+        curl \
+        git \
+        sudo \
+    && rm -rf /var/lib/apt/lists/*
+
 # Use the same micromamba and uv versions as the production image.
-COPY --from=mambaorg/micromamba:2.3.3 /bin/micromamba /usr/local/bin/micromamba
-COPY --from=ghcr.io/astral-sh/uv:0.11.1 /uv /uvx /usr/local/bin/
+COPY --from=mambaorg/micromamba:2.10.0 /bin/micromamba /usr/local/bin/micromamba
+COPY --from=ghcr.io/astral-sh/uv:0.13.3 /uv /uvx /usr/local/bin/
 
 # Configure micromamba, uv, and the application runtime:
 #   - use the same Conda prefix and native library path as production
@@ -27,7 +35,7 @@ ENV CONDA_DIR=/opt/conda \
     PYTHONDONTWRITEBYTECODE=1
 
 # Put Conda and user-level tools installed by uv on PATH.
-ENV PATH="/home/bob/.local/bin:${CONDA_DIR}/bin:${PATH}"
+ENV PATH="/home/alice/.local/bin:${CONDA_DIR}/bin:${PATH}"
 
 # Configure the same strict channel priority as the production build.
 ARG IRISLAB_CHANNEL=https://prefix.dev/valentintwin1206/irislab
@@ -40,15 +48,15 @@ RUN micromamba config prepend channels conda-forge \
 RUN micromamba create \
     --yes \
     --prefix /opt/conda/envs/irislab \
-        python=3.12 \
-        irislab-tools=0.0.1 \
+        python=3.14 \
+        irislab-tools=0.0.2 \
         libglib \
         pip \
     && micromamba clean --all --yes
 
 # The Conda recipe does not include MediaPipe; install it from PyPI.
 RUN /opt/conda/envs/irislab/bin/python -m pip install \
-        mediapipe==0.10.35
+        mediapipe==1.3.0
 
 # Download and verify the Face Landmarker model used for local inference.
 RUN mkdir -p /opt/irislab \
@@ -114,10 +122,23 @@ RUN mkdir -p /opt/irislab/paiguard/siglip2-heads \
     -o /opt/irislab/paiguard/siglip2-heads/violence_head.onnx.data \
   && echo '433df42d2b884d598a65f41d1cb16e2c44b60000f0f46da6b7c380f3851ce2ef  /opt/irislab/paiguard/siglip2-heads/violence_head.onnx.data' | sha256sum -c -
 
-# Rename the base image's development user while retaining its UID/GID.
-# Its existing sudoers entry names vscode, so grant bob sudo access explicitly.
-RUN usermod --login bob --home /home/bob --move-home vscode \
-    && groupmod --new-name bob vscode \
-    && echo 'bob:c3po' | chpasswd \
-    && printf 'bob ALL=(root) NOPASSWD:ALL\n' > /etc/sudoers.d/bob \
-    && chmod 0440 /etc/sudoers.d/bob
+# Alice represents the developer working inside the Dev Container.
+# Passwordless sudo is enabled intentionally for this teaching/dev environment.
+ARG HOST_UID=1000
+ARG HOST_GID=1000
+RUN existing_user="$(getent passwd "${HOST_UID}" | cut -d: -f1)" \
+    && if [ -n "${existing_user}" ] && [ "${existing_user}" != alice ]; then \
+        userdel --remove "${existing_user}"; \
+    fi \
+    && group_name="$(getent group "${HOST_GID}" | cut -d: -f1)" \
+    && if [ -z "${group_name}" ]; then \
+        groupadd --gid "${HOST_GID}" alice; \
+        group_name=alice; \
+    fi \
+    && useradd --uid "${HOST_UID}" --gid "${group_name}" \
+        --create-home --shell /bin/bash --groups sudo alice \
+    && printf 'alice ALL=(root) NOPASSWD:ALL\n' > /etc/sudoers.d/alice \
+    && chmod 0440 /etc/sudoers.d/alice \
+    && chown -R alice:"${group_name}" /home/alice
+
+USER alice

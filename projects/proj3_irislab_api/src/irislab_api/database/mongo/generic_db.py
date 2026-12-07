@@ -55,11 +55,11 @@ class MongoDB:
         """
         return list(self.collection.find(dict(query or {})))
 
-    def delete_one(self, query: Mapping[str, Any]) -> None:
+    def delete_one(self, query: Mapping[str, Any]) -> bool:
         """
         Delete a single document from the MongoDB collection.
 
         :param self: The instance of the MongoDB class
         :param query (Mapping[str, Any]) The query to find the document to delete
         """
-        self.collection.delete_one(dict(query))
+        return self.collection.delete_one(dict(query)).deleted_count == 1

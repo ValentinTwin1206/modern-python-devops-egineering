@@ -81,18 +81,18 @@ curl -f \
 
 An OCI image is assembled from a build recipe, commonly called a `Dockerfile` or `Containerfile`, whose instructions the container manager uses to create filesystem layers and image configuration. 
 
-The IrisLab-API's `Dockerfile` integrates the Conda-based `irislab` environment and virtual environment `irislab-api` in a **multi-stage build**. The `BUILD STAGE` downloads, installs and prepares the application components, while the `RUNTIME STAGE` keepts the build-only tools out of the final image and only contains the runtime components. Both stages use `mambaorg/micromamba:2.3.3` as the base image, which provides Micromamba, a modern Conda package manager. In the build stage, Micromamba installs `irislab-tools` from the public `valentintwin1206/irislab` channel on prefix.dev, `pip` installs MediaPipe, and `uv` installs `paiguard[models]` from PyPI. The API's virtual environment uses Conda's Python and can access packages installed in the Conda environment. The complete `Dockerfile` is shown below:
+The IrisLab API `Dockerfile` builds a **multi-stage image** around a Conda `irislab` environment and a uv-managed `irislab-api` environment. Both stages use `mambaorg/micromamba:2.10.0`; the build stage also uses uv 0.13.3. The current dependencies are Python 3.14, `irislab-tools=0.0.2` (which brings in `libirislab=0.0.2`), and MediaPipe 1.3.0. The API virtual environment shares Conda's Python and system packages. The separate Dev Container uses `mcr.microsoft.com/devcontainers/base:ubuntu-26.04`, runs as `alice`, and uses Docker-outside-of-Docker to forward the host Docker socket. The listing below shows the completed package installation, model verification, and uv environment setup.
 
 ```dockerfile
 # 
 # BUILD STAGE
 # # # # # #
-FROM mambaorg/micromamba:2.3.3 AS build
+FROM mambaorg/micromamba:2.10.0 AS build
 
 USER root
 
 # uv installs the API; pip supplies MediaPipe, which is not in the recipe.
-COPY --from=ghcr.io/astral-sh/uv:0.11.1 /uv /usr/local/bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.13.3 /uv /usr/local/bin/uv
 
 # Configure channel priority just as in the Chapter 02 consumer workflow.
 # The channel URL is public and must not contain credentials.
@@ -102,19 +102,19 @@ RUN micromamba config prepend channels conda-forge \
     && micromamba config set channel_priority strict
 
 # Install IrisLab and MediaPipe:
-#   - installs IrisLab from the configured prefix.dev channel
+#   - installs IrisLab 0.0.2 from the configured prefix.dev channel
 #   - creates a Conda environment for IrisLab and MediaPipe
 #   - includes libglib for MediaPipe's PyPI OpenCV wheel
 #   - installs MediaPipe and resolves its Python dependencies with pip
 RUN micromamba create \
     --yes \
     --prefix /opt/conda/envs/irislab \
-        python=3.12 \
-        irislab-tools=0.0.1 \
+        python=3.14 \
+        irislab-tools=0.0.2 \
         libglib \
         pip \
     && /opt/conda/envs/irislab/bin/python -m pip install \
-        mediapipe==0.10.35 \
+        mediapipe==1.3.0 \
     && micromamba clean --all --yes
 
 # Install curl via conda to download the runtime models.
@@ -181,9 +181,9 @@ COPY pyproject.toml uv.lock ./
 COPY src ./src
 
 # Use Conda's Python and expose IrisLab and MediaPipe to the API environment.
-RUN uv venv \
+RUN uv venv "${UV_PROJECT_ENVIRONMENT}" \
     --python /opt/conda/envs/irislab/bin/python \
-    --system-site-packages "${UV_PROJECT_ENVIRONMENT}"
+    --system-site-packages
 
 # Install the API and locked production dependencies, including pAIguard from PyPI.
 RUN uv sync \
@@ -195,7 +195,7 @@ RUN uv sync \
 #
 # RUNTIME STAGE
 # # # # # #
-FROM mambaorg/micromamba:2.3.3 AS runtime
+FROM mambaorg/micromamba:2.10.0 AS runtime
 
 USER root
 
@@ -219,10 +219,11 @@ CMD ["uvicorn", "irislab_api.main:app", "--host", "0.0.0.0", "--port", "8080"]
 ```
 
 - `RUN micromamba config prepend channels ...`: Adds the public IrisLab channel on prefix.dev and conda-forge, then enables strict channel priority.
-- `RUN micromamba create ...`: Creates the Conda environment with Python 3.12, `irislab-tools=0.0.1`, and the dependencies needed by IrisLab and MediaPipe. The command then uses `pip` to install MediaPipe.
-- `RUN uv venv --python ... --system-site-packages ...`: Creates the API virtual environment using Conda's Python and makes the Conda-installed IrisLab and MediaPipe packages available to it.
+- `RUN micromamba create ...`: Adds IrisLab Tools 0.0.2 and its matching `libirislab=0.0.2` dependency to the Python 3.14 Conda environment. MediaPipe 1.3.0 is installed with pip.
+- `RUN ... curl ... sha256sum -c -`: Adds the pinned Face Landmarker model to the image and verifies its checksum before it is copied into the runtime stage.
+- `RUN uv venv ...`: Uses Conda's Python and `--system-site-packages` so the API can import IrisLab and MediaPipe.
 - `RUN uv sync --locked --no-dev --no-editable ...`: Installs the API and its locked production dependencies, including `paiguard[models]==0.0.2` from PyPI, without modifying the lockfile or installing development dependencies.
-- `RUN ... curl ... sha256sum -c -`: Downloads the Face Landmarker model and pAIguard's pinned moderation models, verifies their SHA-256 checksums, and makes them available to the runtime image.
+- `RUN ... curl ... sha256sum -c -`: Downloads pAIguard's pinned moderation models, verifies their SHA-256 checksums, and makes them available to the runtime image.
 - `CMD ["uvicorn", ...]`: Starts the IrisLab API with Uvicorn, listening on `0.0.0.0:8080` inside the container.
 
 ### Package Layout
@@ -254,7 +255,7 @@ On a host machine, an OCI image is not stored as one ordinary project file. It i
 !!! info "Development Environment"
     The development environment is provided inside a fully-equipped *Dev Container*. The `devcontainer` command is required on the Linux host to create and manage the development environment. Check whether the command is available, otherwise follow the [installation guide](./../chapter-01/section-04.md#install-dev-containers).
 
-From the `projects/` directory, start the project Dev Container:
+From the repository's `projects/` directory, start the project Dev Container:
 
 ```bash
 devcontainer up --workspace-folder proj3_irislab_api
@@ -263,10 +264,10 @@ devcontainer up --workspace-folder proj3_irislab_api
 Open a shell in the container:
 
 ```bash
-devcontainer exec --workspace-folder proj4_irislab_api bash
+devcontainer exec --workspace-folder proj3_irislab_api bash
 ```
 
-Inside the container, verify that the `docker` CLI is available:
+The Dev Container runs as `alice`. Its *Docker-outside-of-Docker (DooD)* feature mounts the host Docker socket and provides the Docker CLI, so builds run on the host daemon and do not require a nested daemon or `--privileged`. Verify Docker access:
 
 ```bash
 docker version
@@ -274,23 +275,23 @@ docker version
 
 ### Create the Package
 
-Build the API image with tag `0.0.1`, then publish that same image as both `0.0.1` and `latest`. The API package version and dependency versions are independent: pAIguard is pinned to `0.0.2`, and the IrisLab Conda packages are pinned to `0.0.1`.
+Build the API image with tag `0.0.3`, then publish that same image as both `0.0.3` and `latest`. The API package version and dependency versions are independent: pAIguard is pinned to `0.0.2`, and the IrisLab Conda packages are pinned to `0.0.2`.
 
 | File | Version change |
 |------|----------------|
-| [`pyproject.toml`](../../projects/proj3_irislab_api/pyproject.toml) | API package version is `0.0.1`. |
-| [`src/irislab_api/main.py`](../../projects/proj3_irislab_api/src/irislab_api/main.py) | FastAPI application version is `0.0.1`. |
+| [`pyproject.toml`](../../projects/proj3_irislab_api/pyproject.toml) | API package version is `0.0.2`. |
+| [`src/irislab_api/main.py`](../../projects/proj3_irislab_api/src/irislab_api/main.py) | Set FastAPI application version to `0.0.3`. |
 | [`uv.lock`](../../projects/proj3_irislab_api/uv.lock) | Lock dependencies; pAIguard `0.0.2` resolves through PyPI. |
 
 The same `Dockerfile` can produce different output formats depending on the build command. The first workflow creates a normal local image managed by Docker, while the second creates a portable OCI image archive as a file on disk.
 
 === "Classical container image"
 
-    This command builds the image from the API `Dockerfile`, stores the resulting image layers and metadata in Docker's local image store, and assigns the tag `irislab-api:0.0.1`.
+    This command builds the image from the API `Dockerfile`, stores the resulting image layers and metadata in Docker's local image store, and assigns the tag `irislab-api:0.0.3`.
 
     ```bash
-    docker build -t irislab-api:0.0.1 .
-    docker tag irislab-api:0.0.1 irislab-api:latest
+    docker build -t irislab-api:0.0.3 .
+    docker tag irislab-api:0.0.3 irislab-api:latest
     ```
     
     List local container images to confirm that the build produced the tagged image:
@@ -305,7 +306,7 @@ The same `Dockerfile` can produce different output formats depending on the buil
 
     ```bash
     docker buildx build \
-      --output type=oci,dest=irislab-api-0.0.1.tar \
+      --output type=oci,dest=irislab-api-0.0.3.tar \
       .
     ```
 
@@ -318,7 +319,7 @@ The inspection command depends on the output format created in the previous step
     Inspect the metadata that Docker stores for the local image tag:
 
     ```bash
-    docker inspect irislab-api:0.0.1
+    docker inspect irislab-api:0.0.3
     ```
 
     The output includes the image ID, content digests, environment variables, entry point, exposed ports, platform, and layer metadata that Docker uses to create containers from the image.
@@ -326,7 +327,7 @@ The inspection command depends on the output format created in the previous step
     Show the image layer history and the Dockerfile instruction associated with each layer:
 
     ```bash
-    docker history irislab-api:0.0.1
+    docker history irislab-api:0.0.3
     ```
 
 === "OCI image archive"
@@ -334,13 +335,13 @@ The inspection command depends on the output format created in the previous step
     Inspect the archive created by `docker buildx build --output type=oci` by listing the files inside the TAR archive:
 
     ```bash
-    tar -tf irislab-api-0.0.1.tar
+    tar -tf irislab-api-0.0.3.tar
     ```
 
     The exported OCI archive has a structure similar to this:
 
     ```text
-    irislab-api-0.0.1.tar
+    irislab-api-0.0.3.tar
     ├── blobs/
     │   └── sha256/
     │       ├── <digest> (manifest JSON)
@@ -360,10 +361,10 @@ The inspection command depends on the output format created in the previous step
 !!! warning "Do not reproduce this upload"
     Uploading the image is shown to demonstrate a complete packaging workflow; students should not reproduce the upload. Typically, a CI pipeline with comprehensive quality gates, version bumps, and release checks is responsible for uploading a package or image to its target registry. You can build and inspect the artifacts locally.
 
-The `irislab-api` OCI image is published to the public Docker Hub repository [`pravilicious89/irislab-api`](https://hub.docker.com/r/pravilicious89/irislab-api) with the tags `0.0.1` and `latest`. Inside the development container, verify that the local image and both tags are present before uploading:
+The `irislab-api` OCI image is published to the public Docker Hub repository [`pravilicious89/irislab-api`](https://hub.docker.com/r/pravilicious89/irislab-api) with the tags `0.0.3` and `latest`. Inside the development container, verify that the local image and both tags are present before uploading:
 
 ```bash
-docker image ls pravilicious89/irislab-api
+docker image ls irislab-api
 ```
 
 Authenticate to Docker Hub with an access token. The token is hidden while you type:
@@ -381,15 +382,14 @@ Published images are addressed by a repository and tag, such as `python:3.12-sli
 Tag the local image with the Docker Hub repository path:
 
 ```bash
-docker tag irislab-api:0.0.1 docker.io/pravilicious89/irislab-api:0.0.1
-docker tag irislab-api:0.0.1 docker.io/pravilicious89/irislab-api:latest
+docker tag irislab-api:0.0.3 docker.io/pravilicious89/irislab-api:0.0.3
+docker tag irislab-api:0.0.3 docker.io/pravilicious89/irislab-api:latest
 ```
 
 Then upload the tagged image:
 
 ```bash
-docker push docker.io/pravilicious89/irislab-api:0.0.1
-docker push docker.io/pravilicious89/irislab-api:latest
+docker push docker.io/pravilicious89/irislab-api:0.0.3
 ```
 
 ## Consumer Workflow
@@ -399,7 +399,7 @@ docker push docker.io/pravilicious89/irislab-api:latest
 Once published, the image can be downloaded from Docker Hub:
 
 ```bash
-docker pull docker.io/pravilicious89/irislab-api:0.0.1
+docker pull docker.io/pravilicious89/irislab-api:0.0.2
 ```
 
 ### Use the Package
@@ -407,7 +407,7 @@ docker pull docker.io/pravilicious89/irislab-api:0.0.1
 Run the packaged service with the `run` command:
 
 ```bash
-docker run -p 8080:8080 docker.io/pravilicious89/irislab-api:0.0.1
+docker run -p 8080:8080 docker.io/pravilicious89/irislab-api:0.0.2
 ```
 
 Confirm that the service responds:

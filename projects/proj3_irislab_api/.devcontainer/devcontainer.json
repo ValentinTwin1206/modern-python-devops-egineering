@@ -2,7 +2,19 @@
     "name": "IrisLab API",
     "build": {
         "dockerfile": "Dockerfile",
-        "context": ".."
+        "context": "..",
+        "args": {
+            "HOST_UID": "${localEnv:UID:1000}",
+            "HOST_GID": "${localEnv:GID:1000}"
+        }
+    },
+    "features": {
+        "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {
+            "version": "latest",
+            "moby": true,
+            "dockerDashComposeVersion": "v2",
+            "installDockerBuildx": true
+        }
     },
     "workspaceMount": "source=${localWorkspaceFolder}/../..,target=/workspaces/modern-python-engineering,type=bind",
     "workspaceFolder": "/workspaces/modern-python-engineering/projects/proj3_irislab_api",
@@ -28,5 +40,5 @@
         }
     },
     "postCreateCommand": "bash .devcontainer/post-create.sh",
-    "remoteUser": "bob"
+    "remoteUser": "alice"
 }

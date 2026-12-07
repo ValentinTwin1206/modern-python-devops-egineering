@@ -41,7 +41,7 @@ The Compose configuration is stored in `projects/bonus1_license_service_oidc/doc
 services:
   backend:
     profiles: [prod]
-    image: docker.io/pravilicious89/irislab-api:0.0.1
+    image: docker.io/pravilicious89/irislab-api:0.0.2
     depends_on:
       mongodb:
         condition: service_healthy
