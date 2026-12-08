@@ -14,7 +14,7 @@ sudo apt update
 sudo apt install irislab-cli
 ```
 
-The package runs with Ubuntu's system Python (3.12 or newer). APT installs `python3-click` and `python3-requests` from the Ubuntu repositories.
+The published package runs with Ubuntu's system Python (3.12 or newer). APT installs `python3-click` and `python3-requests` from the Ubuntu repositories.
 
 ### Windows
 

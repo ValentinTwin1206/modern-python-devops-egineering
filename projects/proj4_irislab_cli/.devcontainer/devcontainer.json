@@ -4,6 +4,8 @@
     "service": "irislab-cli",
     "runServices": [
         "irislab-cli",
+        "irislab-api",
+        "mongodb",
         "keycloak"
     ],
     "workspaceFolder": "/workspaces/modern-python-engineering/projects/proj4_irislab_cli",
@@ -27,5 +29,5 @@
     },
     // TODO: Add a post-create command that creates the virtual environment with
     //       `uv venv --clear` and installs the dev group with `uv sync --group dev`.
-    "remoteUser": "bob"
+    "remoteUser": "alice"
 }

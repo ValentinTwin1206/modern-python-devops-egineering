@@ -101,8 +101,16 @@ The Dev Container environment is defined by a `.devcontainer/devcontainer.json` 
     "name": "Python Dev Container",
     "dockerComposeFile": "compose.yml",
     "service": "irislab-cli",
+    "build": {
+        "args": {
+            "HOST_UID": "${localEnv:UID:1000}",
+            "HOST_GID": "${localEnv:GID:1000}"
+        }
+    },
     "runServices": [
         "irislab-cli",
+        "irislab-api",
+        "mongodb",
         "keycloak"
     ],
     "workspaceFolder": "/workspaces/modern-python-engineering/projects/proj4_irislab_cli",
@@ -124,19 +132,19 @@ The Dev Container environment is defined by a `.devcontainer/devcontainer.json` 
             ]
         }
     },
-    "postCreateCommand": "uv venv --clear && uv sync --group dev",
-    "remoteUser": "bob"
+    "postCreateCommand": "uv venv --clear --python 3.14 && uv sync --group dev",
+    "remoteUser": "alice"
 }
 ```
 
 - `name`: Gives the development environment a display name in compatible tools.
-- `dockerComposeFile`: Points to the *(Docker) Compose* file (`compose.yml`) that defines the development container and its supporting services. Here, it starts `keycloak` alongside `irislab-cli` for authentication testing. The Keycloak service imports a local development realm and needs no separate database service for the CLI login test.
+- `dockerComposeFile`: Points to the *(Docker) Compose* file (`compose.yml`) that defines the development container and supporting services: Keycloak for OIDC, MongoDB for API persistence, and the published `irislab-api:0.0.2` image.
 - `service`: Selects `irislab-cli` as the service VS Code attaches to.
-- `runServices`: Starts both the CLI development container,`irislab-cli`, and `keycloak`.
+- `runServices`: Starts the CLI, API, MongoDB, and Keycloak services.
 - `workspaceFolder`: Sets the path where the project is opened inside the container.
 - `customizations`: Declares IDE-specific configuration for integrations that support it. 
 - `postCreateCommand`: Clears any stale mounted environment, creates a project-local `.venv`, and installs the project and development dependencies with `uv` after the workspace is mounted.
-- `remoteUser`: Selects the user for terminals, tools, and lifecycle commands. This example uses `bob`, which is renamed from the base image's host-mapped `vscode` account. Renaming the existing account preserves its UID/GID, so lifecycle commands can modify files in the bind-mounted workspace.
+- `remoteUser`: Selects `alice` for terminals, tools, and lifecycle commands. The Dockerfile creates this account with the host UID/GID so lifecycle commands can modify files in the bind-mounted workspace.
 
 ##### Container image
 
@@ -144,10 +152,10 @@ The `Dockerfile` defines the content of the container image, such as preinstalle
 
 ```dockerfile
 # DEVELOPMENT IMAGE:
-#   - uses the Ubuntu 26.04 Dev Containers base image
-#   - installs uv 0.13.13 and Python 3.14 virtual-environment tooling
+#   - uses the Ubuntu Dev Containers base image
+#   - installs uv and Python 3 virtual-environment tooling
 #   - installs the Debian packaging tools used by scripts/build-source.sh
-#   - runs editor terminals and lifecycle commands as bob
+#   - runs editor terminals and lifecycle commands as alice
 # # # # # # # # # # #
 FROM mcr.microsoft.com/devcontainers/base:ubuntu-26.04
 
@@ -155,9 +163,9 @@ FROM mcr.microsoft.com/devcontainers/base:ubuntu-26.04
 ENV DEBIAN_FRONTEND=noninteractive
 
 # Put user-level tools installed by uv on PATH.
-ENV PATH="/home/bob/.local/bin:${PATH}"
+ENV PATH="/home/alice/.local/bin:${PATH}"
 
-COPY --from=ghcr.io/astral-sh/uv:0.13.13 /uv /uvx /usr/local/bin/
+COPY --from=ghcr.io/astral-sh/uv:0.13.3 /uv /uvx /usr/local/bin/
 
 # Install Python and the Debian packaging, signing, and upload tools.
 RUN apt-get update \
@@ -179,15 +187,27 @@ RUN apt-get update \
         sudo \
     && rm -rf /var/lib/apt/lists/*
 
-# Keep the base image's host-mapped UID/GID while using the project's bob name.
+# Keep the base image's host-mapped UID/GID while using the project's alice name.
 USER root
-RUN usermod --login bob --home /home/bob --move-home vscode \
-    && groupmod --new-name bob vscode \
-    && usermod --append --groups sudo bob \
-    && echo 'bob:c3po' | chpasswd
+ARG HOST_UID=1000
+ARG HOST_GID=1000
+RUN existing_user="$(getent passwd "${HOST_UID}" | cut -d: -f1)" \
+    && if [ -n "${existing_user}" ] && [ "${existing_user}" != alice ]; then \
+        userdel --remove "${existing_user}"; \
+    fi \
+    && group_name="$(getent group "${HOST_GID}" | cut -d: -f1)" \
+    && if [ -z "${group_name}" ]; then \
+        groupadd --gid "${HOST_GID}" alice; \
+        group_name=alice; \
+    fi \
+    && useradd --uid "${HOST_UID}" --gid "${group_name}" \
+        --create-home --shell /bin/bash --groups sudo alice \
+    && printf 'alice ALL=(root) NOPASSWD:ALL\n' > /etc/sudoers.d/alice \
+    && chmod 0440 /etc/sudoers.d/alice \
+    && chown -R alice:"${group_name}" /home/alice
 
 # Keep the final image user aligned with devcontainer.json.
-USER bob
+USER alice
 ```
 
 !!! warning "Keep project setup commands out of the `Dockerfile`"
@@ -248,7 +268,7 @@ From the repository root, start the Dev Container and its configured Compose ser
 devcontainer up --workspace-folder projects/proj4_irislab_cli
 ```
 
-The Dev Container starts both `irislab-cli` and Keycloak. Open a shell in the CLI container:
+The Dev Container starts the CLI, published IrisLab API 0.0.2, MongoDB, and Keycloak. Open a shell in the CLI container:
 
 ```bash
 devcontainer exec --workspace-folder projects/proj4_irislab_cli bash

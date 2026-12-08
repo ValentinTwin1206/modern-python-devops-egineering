@@ -211,10 +211,10 @@ From the `projects/` directory, start the project Dev Container:
 devcontainer up --workspace-folder proj4_irislab_cli
 ```
 
-This Dev Container uses `.devcontainer/compose.yml`, which also starts Keycloak and imports a development realm. Wait for Keycloak to become ready:
+This Dev Container uses `.devcontainer/compose.yml` to start the CLI, Keycloak, MongoDB, and the published `docker.io/pravilicious89/irislab-api:0.0.2` image. Keycloak imports a development realm, and the CLI waits for the API and identity provider to become healthy. Verify the services:
 
 ```bash
-docker compose -f proj4_irislab_cli/.devcontainer/compose.yml up -d --wait keycloak
+docker compose -f proj4_irislab_cli/.devcontainer/compose.yml ps
 ```
 
 Open a shell in the container:
@@ -223,7 +223,7 @@ Open a shell in the container:
 devcontainer exec --workspace-folder proj4_irislab_cli bash
 ```
 
-The Dev Container image includes Debian package-building tools such as `debhelper` and `dpkg-dev`. When the container is created, the `postCreateCommand` in `devcontainer.json` creates a fresh project virtual environment and installs the development dependencies.
+The Dev Container uses `mcr.microsoft.com/devcontainers/base:ubuntu-26.04`, runs project commands as `alice`, and installs Python 3 plus `uv`. Docker-outside-of-Docker provides the host Docker CLI/socket without a nested daemon. The image includes Debian package-building tools such as `debhelper` and `dpkg-dev`. When the container is created, `postCreateCommand` creates a fresh Python 3 virtual environment and installs the development dependencies. The CLI connects to the API over the Compose network at `http://irislab-api:8080`; the API connects to MongoDB at `mongodb:27017`. Keycloak's browser login URL remains available on host port 8081, and the CLI callback is exposed on host port 8765.
 
 ### Create the Package
 
