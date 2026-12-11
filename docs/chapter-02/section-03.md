@@ -496,13 +496,19 @@ curl -fsSL https://prefix.dev/valentintwin1206/irislab/linux-64/repodata.json | 
 
 ### Install the Package
 
-Create a small consumer project:
+Create a consumer project directory:
 
 ```bash
-mkdir irislab-consumer && cd irislab-consumer
+mkdir irislab-consumer
 ```
 
-Define the public channels `conda-forge`, `nodefault`, and `prefix.dev/valentintwin1206/irislab` in the `environment.yml`. The package `irislab-tools` has `libirislab` as a direct dependency, so both packages get installed automatically. The `mediapipe` package needs to be set as a nested `pip` dependency.
+Move into the consumer project:
+
+```bash
+cd irislab-consumer
+```
+
+Define the project environment in `environment.yml`:
 
 ```yaml
 name: irislab-consumer
@@ -520,29 +526,35 @@ dependencies:
       - mediapipe==1.3.0
 ```
 
-Create and activate the Conda environment:
+Create the environment:
 
 ```bash
 conda env create --file environment.yml
+```
+
+Activate the environment:
+
+```bash
 conda activate irislab-consumer
 ```
 
-To analyze images, also download the Face Landmarker model as described in the
-IrisLab project README.
+Download the model and set its path:
+
+```bash
+mkdir -p models && \
+  curl -fL \
+    https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task \
+    -o models/face_landmarker.task && \
+  export IRISLAB_MODEL_PATH="$PWD/models/face_landmarker.task"
+```
 
 ### Use the Package
 
-Use the installed `irislab-tools` package from the `irislab-consumer` environment. It provides both a *Python API* and a *Command-line Interface*.
+Use the Python API or CLI from the consumer environment:
 
 === "Python API"
 
-    Activate the consumer environment:
-
-    ```bash
-    conda activate irislab-consumer
-    ```
-
-    Then,  use the *Python API* by implementing `irislab.analyze()` with the image path. The result exposes the detected eye color and comparison metrics: 
+    Analyze an image with the Python API:
 
     ```python
     from pathlib import Path
@@ -559,19 +571,8 @@ Use the installed `irislab-tools` package from the `irislab-consumer` environmen
 
 === "CLI"
 
-    Activate the environment and pass a portrait image to `irislab`. The command prints its iris-color analysis in the terminal:
+    Analyze an image with the CLI:
 
     ```bash
-    conda activate irislab-consumer
     irislab --image samples/blue-eyes.png
     ```
-
-Download the local MediaPipe Face Landmarker model and set its path before analyzing images:
-
-```bash
-mkdir -p models
-curl -fL \
-  https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task \
-  -o models/face_landmarker.task
-export IRISLAB_MODEL_PATH="$PWD/models/face_landmarker.task"
-```

@@ -367,45 +367,50 @@ Before signing, confirm that the `debian/changelog` entry contains the intended 
 
 ### Install the Package
 
-Once the package is published for your Ubuntu release, add the Launchpad PPA,
-refresh the signed APT indexes, and install *IrisLab CLI* on Ubuntu:
+On Ubuntu, add the Launchpad PPA:
 
 ```bash
 sudo add-apt-repository ppa:valentintwin1206/ppa
-sudo apt update
-sudo apt install irislab-cli
 ```
 
-On Windows, install Python 3.12 or newer and run the latest
-`irislab-cli-<version>.msi` from the project releases. On first launch its
-wrapper creates a per-user virtual environment and installs the bundled
-dependencies without downloading packages from PyPI.
+Refresh APT and install IrisLab CLI:
+
+```bash
+sudo apt update && sudo apt install irislab-cli
+```
+
+On Windows, install Python 3.12+, then download and run the latest
+`irislab-cli-<version>.msi` from the project releases.
 
 ### Configure and Use the Package
 
-Configure a Keycloak realm with a public authorization-code client using PKCE
-S256 (no client secret) and allow the CLI callback URI, normally
-`http://127.0.0.1:8765/callback`. Set the CLI and API configuration before
-starting a session:
+Configure a public Keycloak client for authorization-code flow with PKCE S256
+and allow `http://127.0.0.1:8765/callback`.
+
+Set the issuer and client ID:
 
 ```bash
-export IRIS_OIDC_ISSUER="http://host.docker.internal:8081/realms/iris-analysis"
-export IRIS_CLI_CLIENT_ID="iris-analysis-cli"
-export IRIS_API_URL="http://localhost:8080"
-export IRIS_CLI_CALLBACK_PORT="8765"
-export IRIS_API_TIMEOUT="60"
+export IRIS_OIDC_ISSUER="http://host.docker.internal:8081/realms/iris-analysis" IRIS_CLI_CLIENT_ID="iris-analysis-cli"
+```
+
+Set the API URL, callback port, and timeout:
+
+```bash
+export IRIS_API_URL="http://localhost:8080" IRIS_CLI_CALLBACK_PORT="8765" IRIS_API_TIMEOUT="60"
+```
+
+Start the CLI:
+
+```bash
 irislab-cli
 ```
 
-The browser opens for Keycloak login, then the interactive `iris>` prompt
-accepts commands. Commands print JSON by default; `--output` writes results to
-a file:
+Log in in the browser, then enter commands at the `iris>` prompt:
 
 ```text
 iris> analyze --image ./portrait.jpg --output ./analysis.json
 iris> history --output ./history.json
 iris> reference-colors
-iris> help
 iris> exit
 ```
 

@@ -434,19 +434,22 @@ curl -fsSL https://pypi.org/pypi/paiguard/0.0.3/json
 
 ### Install the Package
 
-After the exercise release has been published, users can create a small project, install `paiguard` from PyPI, and run a short server in the created environment.
-
-Create a new working directory for a small consumer project.
+Create a consumer project after the release is published:
 
 ```bash
-mkdir paiguard-consumer && cd paiguard-consumer
+mkdir paiguard-consumer
+```
+
+Move into the project directory:
+
+```bash
+cd paiguard-consumer
 ```
 
 === "`pyproject.toml`"
 
-    Add `paiguard` to the project's `[project].dependencies`. PyPI is uv's default
-    package index, so no custom index mapping is needed for pAIguard. Map `torch`
-    explicitly to the PyTorch CPU index so model installation uses the CPU build.
+    Add pAIguard and the server dependencies to `pyproject.toml`; route PyTorch
+    to its CPU index:
 
     ```toml
     [project]
@@ -471,8 +474,7 @@ mkdir paiguard-consumer && cd paiguard-consumer
 
 === "`server.py`"
 
-    Create `server.py` with FastAPI middleware that uses pAIguard's
-    `PaiGuard.inspect()` to inspect uploaded images before the endpoint handles them:
+    Create `server.py` to moderate uploaded images before the endpoint handles them:
 
     ```python
     from io import BytesIO
@@ -543,62 +545,55 @@ mkdir paiguard-consumer && cd paiguard-consumer
         return {"filename": image.filename, "decision": "allow"}
     ```
 
-Install the dependencies from the complete project configuration:
+Install the project dependencies:
 
 ```bash
 uv sync
 ```
 
-**Install Models**
-
-Set `PAIGUARD_MODEL_DIR` to the directory where pAIguard should find its local
-model files:
+Set the directory where pAIguard will read its local models:
 
 ```bash
 export PAIGUARD_MODEL_DIR="${PAIGUARD_MODEL_DIR:-$PWD/models}"
 ```
 
-The SigLIP2 base model encodes images for violence moderation. To download the
-model and its weights, use `curl`:
+Download the violence and NSFW models into the configured model directory:
 
-```bash
-mkdir -p "$PAIGUARD_MODEL_DIR/siglip2-base"
-BASE_URL="https://huggingface.co/google/siglip2-base-patch16-256/resolve/3f9f96cb90da5dbc758b01813f2f6f1aee24c1ab"
-curl -fsSL "$BASE_URL/config.json" -o "$PAIGUARD_MODEL_DIR/siglip2-base/config.json"
-curl -fsSL "$BASE_URL/preprocessor_config.json" -o "$PAIGUARD_MODEL_DIR/siglip2-base/preprocessor_config.json"
-curl -fsSL "$BASE_URL/model.safetensors" -o "$PAIGUARD_MODEL_DIR/siglip2-base/model.safetensors"
-```
+=== "SigLIP2 base"
 
-The SigLIP2 moderation head classifies image embeddings for violence. To
-download the model and its weights, use `curl`:
+    ```bash
+    mkdir -p "$PAIGUARD_MODEL_DIR/siglip2-base" && \
+      curl -fsSL "https://huggingface.co/google/siglip2-base-patch16-256/resolve/3f9f96cb90da5dbc758b01813f2f6f1aee24c1ab/config.json" -o "$PAIGUARD_MODEL_DIR/siglip2-base/config.json" && \
+      curl -fsSL "https://huggingface.co/google/siglip2-base-patch16-256/resolve/3f9f96cb90da5dbc758b01813f2f6f1aee24c1ab/preprocessor_config.json" -o "$PAIGUARD_MODEL_DIR/siglip2-base/preprocessor_config.json" && \
+      curl -fsSL "https://huggingface.co/google/siglip2-base-patch16-256/resolve/3f9f96cb90da5dbc758b01813f2f6f1aee24c1ab/model.safetensors" -o "$PAIGUARD_MODEL_DIR/siglip2-base/model.safetensors"
+    ```
 
-```bash
-mkdir -p "$PAIGUARD_MODEL_DIR/siglip2-heads"
-BASE_URL="https://huggingface.co/khasinski/siglip2-moderation-heads/resolve/b88fe03369e3dc6aa9887cd3b4cd3e9b7cf76ee5"
-curl -fsSL "$BASE_URL/violence_head.onnx" -o "$PAIGUARD_MODEL_DIR/siglip2-heads/violence_head.onnx"
-curl -fsSL "$BASE_URL/violence_head.onnx.data" -o "$PAIGUARD_MODEL_DIR/siglip2-heads/violence_head.onnx.data"
-```
+=== "SigLIP2 violence head"
 
-The Falconsai classifier detects NSFW content. To download the model and its
-weights, use `curl`:
+    ```bash
+    mkdir -p "$PAIGUARD_MODEL_DIR/siglip2-heads" && \
+      curl -fsSL "https://huggingface.co/khasinski/siglip2-moderation-heads/resolve/b88fe03369e3dc6aa9887cd3b4cd3e9b7cf76ee5/violence_head.onnx" -o "$PAIGUARD_MODEL_DIR/siglip2-heads/violence_head.onnx" && \
+      curl -fsSL "https://huggingface.co/khasinski/siglip2-moderation-heads/resolve/b88fe03369e3dc6aa9887cd3b4cd3e9b7cf76ee5/violence_head.onnx.data" -o "$PAIGUARD_MODEL_DIR/siglip2-heads/violence_head.onnx.data"
+    ```
 
-```bash
-mkdir -p "$PAIGUARD_MODEL_DIR/falconsai-nsfw"
-BASE_URL="https://huggingface.co/Falconsai/nsfw_image_detection/resolve/96cb0d0342c7afb80cab76ecc58b265fa44da256"
-curl -fsSL "$BASE_URL/config.json" -o "$PAIGUARD_MODEL_DIR/falconsai-nsfw/config.json"
-curl -fsSL "$BASE_URL/preprocessor_config.json" -o "$PAIGUARD_MODEL_DIR/falconsai-nsfw/preprocessor_config.json"
-curl -fsSL "$BASE_URL/model.safetensors" -o "$PAIGUARD_MODEL_DIR/falconsai-nsfw/model.safetensors"
-```
+=== "Falconsai NSFW"
+
+    ```bash
+    mkdir -p "$PAIGUARD_MODEL_DIR/falconsai-nsfw" && \
+      curl -fsSL "https://huggingface.co/Falconsai/nsfw_image_detection/resolve/96cb0d0342c7afb80cab76ecc58b265fa44da256/config.json" -o "$PAIGUARD_MODEL_DIR/falconsai-nsfw/config.json" && \
+      curl -fsSL "https://huggingface.co/Falconsai/nsfw_image_detection/resolve/96cb0d0342c7afb80cab76ecc58b265fa44da256/preprocessor_config.json" -o "$PAIGUARD_MODEL_DIR/falconsai-nsfw/preprocessor_config.json" && \
+      curl -fsSL "https://huggingface.co/Falconsai/nsfw_image_detection/resolve/96cb0d0342c7afb80cab76ecc58b265fa44da256/model.safetensors" -o "$PAIGUARD_MODEL_DIR/falconsai-nsfw/model.safetensors"
+    ```
 
 ### Use the Package
 
-Run the server from the same virtual environment.
+Start the moderation server:
 
 ```bash
 .venv/bin/uvicorn server:app
 ```
 
-Send an image to the server from a second terminal.
+Submit an image from another terminal:
 
 ```bash
 curl -F 'image=@portrait.png' http://127.0.0.1:8000/moderations
