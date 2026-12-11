@@ -379,10 +379,10 @@ when using `uv`:
     uv add requests
     ```
 
-    Add a development-only package:
+    Add `mypy` to the development dependency group when type checking is needed; this records the tool in `pyproject.toml` without adding it to runtime dependencies:
 
     ```bash
-    uv add --dev ruff
+    uv add --dev mypy
     ```
 
 ### Run the Project
@@ -412,4 +412,24 @@ Show the folders where the interpreter imports the packages from
 
 ```bash
 python3 -c "import sys; print(sys.path)"
+```
+
+### Quality Gates
+
+Run the pAIguard test suite from the project root:
+
+```bash
+uv run pytest tests/
+```
+
+Lint the project with Ruff:
+
+```bash
+uv run ruff check .
+```
+
+Typecheck the pAIguard source with mypy:
+
+```bash
+uv run mypy src/paiguard
 ```

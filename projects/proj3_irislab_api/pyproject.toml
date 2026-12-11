@@ -26,7 +26,8 @@ dependencies = [
 [dependency-groups]
 dev = [
     "httpx>=0.28,<1",
-    "pytest>=8,<10"
+    "pytest>=8,<10",
+    "ruff>=0.15.12,<1",
 ]
 
 [tool.uv.sources]

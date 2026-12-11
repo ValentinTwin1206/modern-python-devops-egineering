@@ -394,7 +394,7 @@ docker push docker.io/pravilicious89/irislab-api:0.0.3
 
 ## Consumer Workflow
 
-### Install the Package
+### Install the Container
 
 Once published, the image can be downloaded from Docker Hub:
 
@@ -402,16 +402,57 @@ Once published, the image can be downloaded from Docker Hub:
 docker pull docker.io/pravilicious89/irislab-api:0.0.2
 ```
 
-### Use the Package
-
-Run the packaged service with the `run` command:
+Configure the external MongoDB database and OIDC issuer before starting the service. Set `OIDC_AUDIENCE` and `OIDC_REQUIRED_ROLE` when required by the identity provider:
 
 ```bash
-docker run -p 8080:8080 docker.io/pravilicious89/irislab-api:0.0.2
+export MONGODB_URI="mongodb://..."
+export MONGODB_DATABASE="irislab"
+export OIDC_ISSUER_URL="https://..."
+export OIDC_JWKS_URL="https://.../.well-known/jwks.json"
+export OIDC_AUDIENCE="..."
+export OIDC_REQUIRED_ROLE="..."
 ```
 
-Confirm that the service responds:
+### Run the Container
+
+Pass the configured environment to the container when starting the API:
 
 ```bash
-curl http://127.0.0.1:8080/health/live
+docker run --rm -p 8080:8080 \
+  -e MONGODB_URI -e MONGODB_DATABASE \
+  -e OIDC_ISSUER_URL -e OIDC_JWKS_URL \
+  -e OIDC_AUDIENCE -e OIDC_REQUIRED_ROLE \
+  docker.io/pravilicious89/irislab-api:0.0.2
 ```
+
+Check liveness and readiness, then list reference colors:
+
+```bash
+curl -f http://127.0.0.1:8080/health/live
+curl -f http://127.0.0.1:8080/health/ready
+curl -f http://127.0.0.1:8080/api/v1/reference-colors
+```
+
+Analyze a PNG or JPEG with an access token:
+
+```bash
+curl -f \
+  -H "Authorization: Bearer <access-token>" \
+  -F 'image=@portrait.png' \
+  http://127.0.0.1:8080/api/v1/analyses
+```
+
+List analyses for the authenticated user, retrieve one by its MongoDB ID, or
+delete it and its stored image:
+
+```bash
+curl -f -H "Authorization: Bearer <access-token>" \
+  http://127.0.0.1:8080/api/v1/analyses
+curl -f -H "Authorization: Bearer <access-token>" \
+  http://127.0.0.1:8080/api/v1/analyses/<analysis-id>
+curl -f -X DELETE -H "Authorization: Bearer <access-token>" \
+  http://127.0.0.1:8080/api/v1/analyses/<analysis-id>
+```
+
+The interactive API documentation is available at
+[http://127.0.0.1:8080/docs](http://127.0.0.1:8080/docs). Uploads classified as NSFW or violent are rejected with HTTP `422`; moderation thresholds can be configured with `IRISLAB_API_NSFW_THRESHOLD` (default `0.80`) and `IRISLAB_API_VIOLENCE_THRESHOLD` (default `0.85`). Missing pAIguard models produce HTTP `503`; set `PAIGUARD_MODEL_DIR` to the model directory if it is not the container default `/opt/irislab/paiguard`.

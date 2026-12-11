@@ -276,7 +276,7 @@ devcontainer exec --workspace-folder projects/proj4_irislab_cli bash
 
 The post-create command prepares `.venv`. In VS Code, the `ms-python.python` extension selects this interpreter and automatically activates it in new integrated terminals. When using the Dev Container CLI or another terminal, `uv run` runs commands in the project environment without requiring manual activation.
 
-### Add Additional Dependencies
+### Add Additional Packages
 
 Use the appropriate tab for Python dependencies or system tools.
 
@@ -284,13 +284,17 @@ Use the appropriate tab for Python dependencies or system tools.
 
 	Add a package to the project and synchronize the project environment that uses the Ubuntu system Python:
 
-	```bash
-	uv add package-name
-	uv sync --group dev
-	```
+    ```bash
+    uv add {package-name}
+    uv sync
+    ```
 
-	Run `uv sync --group dev` after editing
-	`pyproject.toml` or updating the lockfile.
+    For instance, add `mypy` as a development-only dependency when type checking is needed:
+
+    ```bash
+    uv add --dev mypy
+    uv sync --group dev
+    ```
 
 === "System tools"
 
@@ -298,11 +302,10 @@ Use the appropriate tab for Python dependencies or system tools.
 
 	```bash
 	sudo apt-get update
-	sudo apt-get install -y package-name
+	sudo apt-get install -y {package-name}
 	```
 
-	Use `apt` for compilers, libraries, and command-line tools rather than
-	Python packages.
+	Use `apt` for compilers, libraries, and command-line tools rather than Python packages.
 
 ### Run the Project
 
@@ -339,4 +342,24 @@ Display the active Dev Container configuration from the mounted workspace:
 
 ```bash
 cat .devcontainer/devcontainer.json
+```
+
+### Quality Gates
+
+Run the IrisLab CLI test suite from the project root:
+
+```bash
+uv run pytest tests/
+```
+
+Lint the project with Ruff:
+
+```bash
+uv run ruff check .
+```
+
+Typecheck the CLI source with mypy:
+
+```bash
+uv run mypy src/irislab_cli
 ```

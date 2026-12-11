@@ -205,6 +205,10 @@ outputs:
     test:
       requires:
         - pip
+        - pytest
+        - python-ruff
+        - ruff
+        - mypy
 
       commands:
         - python -m pip install mediapipe==1.3.0
@@ -561,3 +565,13 @@ Use the installed `irislab-tools` package from the `irislab-consumer` environmen
     conda activate irislab-consumer
     irislab --image samples/blue-eyes.png
     ```
+
+Download the local MediaPipe Face Landmarker model and set its path before analyzing images:
+
+```bash
+mkdir -p models
+curl -fL \
+  https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task \
+  -o models/face_landmarker.task
+export IRISLAB_MODEL_PATH="$PWD/models/face_landmarker.task"
+```

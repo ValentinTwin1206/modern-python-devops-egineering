@@ -367,7 +367,8 @@ Before signing, confirm that the `debian/changelog` entry contains the intended 
 
 ### Install the Package
 
-Once the package is published for your Ubuntu release, add the Launchpad PPA, refresh the signed APT indexes, and install *IrisLab CLI*:
+Once the package is published for your Ubuntu release, add the Launchpad PPA,
+refresh the signed APT indexes, and install *IrisLab CLI* on Ubuntu:
 
 ```bash
 sudo add-apt-repository ppa:valentintwin1206/ppa
@@ -375,12 +376,37 @@ sudo apt update
 sudo apt install irislab-cli
 ```
 
-### Use the Package
+On Windows, install Python 3.12 or newer and run the latest
+`irislab-cli-<version>.msi` from the project releases. On first launch its
+wrapper creates a per-user virtual environment and installs the bundled
+dependencies without downloading packages from PyPI.
 
-With Keycloak and the IrisLab API running, set the environment variables listed in the [project README](https://github.com/ValentinTwin1206/modern-python-devops-egineering/tree/main/projects/proj4_irislab_cli#configuration). Running `irislab-cli` without arguments opens the Keycloak login in the browser, then starts the interactive `iris>` session:
+### Configure and Use the Package
+
+Configure a Keycloak realm with a public authorization-code client using PKCE
+S256 (no client secret) and allow the CLI callback URI, normally
+`http://127.0.0.1:8765/callback`. Set the CLI and API configuration before
+starting a session:
 
 ```bash
-irislab-cli --help
+export IRIS_OIDC_ISSUER="http://host.docker.internal:8081/realms/iris-analysis"
+export IRIS_CLI_CLIENT_ID="iris-analysis-cli"
+export IRIS_API_URL="http://localhost:8080"
+export IRIS_CLI_CALLBACK_PORT="8765"
+export IRIS_API_TIMEOUT="60"
+irislab-cli
+```
+
+The browser opens for Keycloak login, then the interactive `iris>` prompt
+accepts commands. Commands print JSON by default; `--output` writes results to
+a file:
+
+```text
+iris> analyze --image ./portrait.jpg --output ./analysis.json
+iris> history --output ./history.json
+iris> reference-colors
+iris> help
+iris> exit
 ```
 
 

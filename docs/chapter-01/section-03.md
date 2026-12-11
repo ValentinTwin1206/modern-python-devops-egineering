@@ -181,6 +181,8 @@ dependencies:
   - cmake
   - ninja
   - pytest
+  - python-ruff
+  - ruff
   - pip
   - pip:
       - mediapipe==1.3.0
@@ -328,6 +330,8 @@ The `irislab` sample project uses Conda to create and manage a complete developm
             cmake \
             ninja \
             pytest \
+            python-ruff \
+            ruff \
             pip
     ```
 
@@ -364,15 +368,15 @@ Use the tab that matches the dependency change you want to make:
     conda activate irislab
     ```
 
-    Add the respective package to the `dependencies` entry:
+    To add an additional Conda package like `mypy` to the environment, include it in the `dependencies` entry:
 
     ```yaml
     dependencies:
-        - ruff
+      - ...
+      - mypy
     ```
 
-    To synchronize an existing environment with the definition file, update it
-    from the project root:
+    To synchronize an existing environment with the definition file, update it from the project root:
 
     ```bash
     conda env update --file environment.yml --prune
@@ -392,11 +396,10 @@ Use the tab that matches the dependency change you want to make:
     conda activate irislab
     ```
 
-    Add an additional development tool, such as `ruff`, from the `conda-forge`
-    channel:
+    Add an additional development tool, such as `mypy` from the `conda-forge` channel when type checking is needed:
 
     ```bash
-    conda install -c conda-forge ruff
+    conda install -c conda-forge mypy
     ```
 
     Inspect the installed package records:
@@ -404,6 +407,9 @@ Use the tab that matches the dependency change you want to make:
     ```bash
     conda list
     ```
+
+    `ruff` and `python-ruff` are already installed when the project environment
+    is created from `environment.yml`.
 
 ### Run the Project
 
@@ -459,10 +465,22 @@ which python
 python -c "import sys; print(sys.prefix)"
 ```
 
-### Test the Project
+### Quality Gates
 
-Run the test suite against the current source tree with the project's test tool:
+Run the IrisLab test suite against the current source tree:
 
 ```bash
 pytest tests/
+```
+
+Lint the project with Ruff:
+
+```bash
+ruff check .
+```
+
+Typecheck the Python package with mypy:
+
+```bash
+mypy src/irislab
 ```
