@@ -4,7 +4,7 @@ Python wheels are the standard built package format for Python projects. They le
 
 ## Applied Project
 
-The applied project is a packaged Python library called `pAIguard` *[pie guard]*. It runs local image classifiers to screen uploaded images for NSFW ("*not safe for work*") content and violence; the *IrisLab-API* uses these checks to moderate uploads before iris analysis. pAIguard adapts the `src`-layout structure typical for "packaged-typed" projects, keeping its importable package separate from tests and project configuration. As pAIguard's own code is pure Python and does not require separately managed system libraries or a cross-language build toolchain, it is a good fit for `venv`. Its Python dependencies and development tools can be isolated in a project-local environment. PyTorch is installed from its CPU index, and model weights are downloaded separately. The package is distributed through PyPI.
+The applied project is [pAIguard](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/libs/paiguard/README.md) *[pie guard]*, a Python library in `libs/paiguard` in the [IrisLab monorepo](https://github.com/ValentinTwin1206/irislab-compose-project/tree/main). The IrisLab API uses it to moderate uploaded images before iris analysis. The library uses a `src` layout and ships through PyPI as a pure-Python wheel. Inference dependencies are installed through the optional `models` extra, and model weights are downloaded separately.
 
 ## Building Blocks
 
@@ -26,11 +26,14 @@ Wheel distribution depends on four connected building blocks: the wheel artifact
 A wheel is built from the project files, source code, and packaging metadata already in the repository.
 
 ```text
-{project_root}/
+libs/paiguard/
 ├── src/
-│   └── {module}/
+│   └── paiguard/
 │       ├── __init__.py
-│       └── core.py
+│       ├── guard.py
+│       ├── models/
+│       ├── results.py
+│       └── rules/
 ├── tests/
 ├── README.md
 ├── LICENSE
@@ -46,25 +49,22 @@ A wheel is built from the project files, source code, and packaging metadata alr
 ### Application Interfaces
 
 A Python package exposes its functionality through a **public interface** (Python API), which defines the classes and functions that other projects can import and use. A well-defined public interface provides consumers with a stable entry point while keeping internal implementation details encapsulated. 
-In pAIguard, `__init__.py` acts as the package facade by re-exporting selected classes and exceptions from their respective implementation modules. This allows consumers to import them directly from `paiguard` package rather than having to know the internal module structure. The `__all__` attribute explicitly defines which names belong to the supported public interface.
+In pAIguard, [`__init__.py`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/libs/paiguard/src/paiguard/__init__.py) re-exports selected names so consumers can import them directly from `paiguard`. The `__all__` attribute lists the public interface.
 
 ```python
+"""pAIguard: local image content moderation."""
+
 from .guard import PaiGuard
 from .models import PaiModel
 from .results import InspectionResult, RuleResult
-from .rules import (
-    PaiDetectionRule,
-    PaiNsfwDetection,
-    PaiRule,
-    PaiViolenceDetection,
-)
+from .rules import PaiDetectionRule, PaiNsfwDetection, PaiRule, PaiViolenceDetection
 
 __all__ = [
     "InspectionResult",
     "PaiDetectionRule",
     "PaiGuard",
-    "PaiNsfwDetection",
     "PaiModel",
+    "PaiNsfwDetection",
     "PaiRule",
     "PaiViolenceDetection",
     "RuleResult",
@@ -87,11 +87,13 @@ src/paiguard/
     └── violence_rules.py
 ```
 
-The following tabs explore the implementation behind this public API. The module `guard.py` contains the main inspection logic, while the individual `rules_*.py` modules define the detection rules that can be passed to an instance of `PaiGuard`.
+The following tabs show the implementation behind this public API. The module [`guard.py`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/libs/paiguard/src/paiguard/guard.py) contains the main inspection logic. The [`nsfw_rules.py`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/libs/paiguard/src/paiguard/rules/nsfw_rules.py) and [`violence_rules.py`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/libs/paiguard/src/paiguard/rules/violence_rules.py) modules define rules that can be passed to `PaiGuard`.
 
 === "guard.py"
 
     ```python
+    """The ``PaiGuard`` class runs pAIguard's configured rules and decides the outcome."""
+
     import logging
 
     from PIL import Image
@@ -108,39 +110,59 @@ The following tabs explore the implementation behind this public API. The module
 
         @staticmethod
         def _decide(results: list[RuleResult]) -> str:
+            """Turn rule results into one decision: block, review, or allow."""
             for result in results:
                 if result.detected:
                     return "block"
+
             for result in results:
                 if result.needs_review:
                     return "review"
+
             return "allow"
 
         def inspect(self, image: Image.Image) -> InspectionResult:
+            """
+            Inspect the given image with all configured rules.
+
+            The image must already be decoded. Validating and decoding uploads is
+            the job of the calling application.
+
+            :param image (Image.Image): The decoded image
+            :return (InspectionResult): The decision and the result of each rule
+            """
             if not isinstance(image, Image.Image):
                 raise TypeError("PaiGuard.inspect() expects a PIL.Image.Image")
+
+            # The models expect three color channels.
             if image.mode != "RGB":
                 image = image.convert("RGB")
 
-            results = [rule.inspect(image) for rule in self.rules]
+            results = []
+            for rule in self.rules:
+                result = rule.inspect(image)
+                results.append(result)
+
             decision = self._decide(results)
+
             if decision != "allow":
-                scores = {
-                    result.category: round(result.score, 3) for result in results
-                }
+                scores = {result.category: round(result.score, 3) for result in results}
                 logger.warning("Image decision is '%s' with scores %s", decision, scores)
+
             return InspectionResult(decision=decision, results=results)
     ```
 
 === "nsfw_rules.py"
 
     ```python
-    from .base import PaiDetectionRule
+    """NSFW moderation rules."""
+
     from ..models import FalconsaiNsfwModel
+    from .base import PaiDetectionRule
 
 
     class PaiNsfwDetection(PaiDetectionRule):
-        """Detect NSFW / explicit content."""
+        """Detect NSFW and explicit content in images."""
 
         @property
         def category(self) -> str:
@@ -156,12 +178,14 @@ The following tabs explore the implementation behind this public API. The module
 === "violence_rules.py"
 
     ```python
-    from .base import PaiDetectionRule
+    """Violence moderation rules."""
+
     from ..models import SiglipViolenceModel
+    from .base import PaiDetectionRule
 
 
     class PaiViolenceDetection(PaiDetectionRule):
-        """Detect violent content."""
+        """Rule to detect violent content."""
 
         @property
         def category(self) -> str:
@@ -175,20 +199,17 @@ The following tabs explore the implementation behind this public API. The module
     ```
 
 ### Package Manifest
-
-!!! note
-    Chapter 04 covers [`pyproject.toml` project configuration](../chapter-04/section-01.md) in more detail.
     
-The `pyproject.toml` file defines the project metadata, Python requirements, dependencies, command-line entry points, and build backend used to create the wheel.
+The project's [`pyproject.toml`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/libs/paiguard/pyproject.toml) defines the project metadata, Python requirements, dependencies, and build backend used to create the wheel.
 
 ```toml
 [build-system]
-requires = ["uv_build>=0.11.8,<0.12"]
+requires = ["uv_build>=0.13.3,<0.14"]
 build-backend = "uv_build"
 
 [project]
 name = "paiguard"
-version = "0.0.3"
+version = "0.0.0"
 description = "Lightweight local AI image content moderation for Python applications."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -220,31 +241,35 @@ classifiers = [
     "Topic :: Security",
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
+dependencies = [
+    "pydantic>=2.0", 
+    "pillow>=10.0"
+]
+
+[project.optional-dependencies]
+models = [
+    "numpy>=1.26", 
+    "onnxruntime>=1.17", 
+    "torch>=2.2", 
+    "transformers>=4.49"
+]
+
 
 [project.urls]
 Documentation = "https://valentintwin1206.github.io/modern-python-devops-egineering/"
 Repository = "https://github.com/ValentinTwin1206/modern-python-devops-egineering"
 Issues = "https://github.com/ValentinTwin1206/modern-python-devops-egineering/issues"
 
-dependencies = [
-    "pydantic>=2.0",
-    "pillow>=10.0",
-]
-
-[project.optional-dependencies]
-models = [
-    "numpy>=1.26",
-    "onnxruntime>=1.17",
-    "torch>=2.2",
-    "transformers>=4.49",
-]
-
 [dependency-groups]
 dev = [
-    "karva>=0.0.1a5",
+    "mypy>=1.13,<3",
     "pytest>=8",
     "ruff>=0.15.12",
 ]
+
+[tool.mypy]
+files = ["src"]
+check_untyped_defs = true
 
 # Install the CPU-only build of PyTorch. Only `torch` uses this index.
 [tool.uv.sources]
@@ -256,20 +281,44 @@ url = "https://download.pytorch.org/whl/cpu"
 explicit = true
 
 [tool.ruff]
-target-version = "py311"
 line-length = 88
+target-version = "py314"
+output-format = "github"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
 
 [tool.uv.build-backend]
 module-root = "src"
+
+# Releases are cut by python-semantic-release from Conventional Commits that
+# touch this directory. Run it from here; see CONTRIBUTING.md.
+[tool.semantic_release]
+commit_parser = "conventional-monorepo"
+tag_format = "paiguard-v{version}"
+commit_message = """chore(release): paiguard@{version}
+
+Automatically generated by python-semantic-release"""
+version_toml = ["pyproject.toml:project.version"]
+allow_zero_version = true
+major_on_zero = false
+build_command = """
+    set -e
+    uv lock --upgrade-package "$PACKAGE_NAME"
+    git add uv.lock
+    uv build
+"""
+
+[tool.semantic_release.commit_parser_options]
+path_filters = ["."]
 ```
 
-- `name`: Defines the distribution name used in package indexes and wheel filenames.
-- `version`: Identifies the published release.
-- `requires-python`: Declares compatible Python versions.
-- `dependencies`: Lists packages required when the wheel is installed. pAIguard's heavier inference libraries are available through the optional `models` extra.
 - `[build-system]`: Selects the build backend and the packages needed to run it.
+- `[project.name]`: Defines the distribution name used in package indexes and wheel filenames.
+- `[project.version]`: Identifies the distribution being built. The checked-in value is `0.0.0`; the release workflow sets the version for published builds.
+- `[project.requires-python]`: Declares compatible Python versions.
+- `[project.dependencies]`: Lists packages required when the wheel is installed. pAIguard's heavier inference libraries are available through the optional `models` extra.
 - `[project.urls]`, `keywords`, and `classifiers`: Add useful links and searchable metadata to the package page on PyPI.
-- `[tool.uv.sources]` and `[[tool.uv.index]]`: Install the CPU-only build of `torch` from the PyTorch index in this environment. `explicit = true` keeps every other package on the default index. This setting applies to the project itself and is not stored in the wheel.
 - `[tool.uv.build-backend]`: Tells `uv_build` that importable modules live under `src/`.
 
 ### Package Layout
@@ -284,8 +333,7 @@ A Python wheel is a ZIP archive with a `.whl` extension. It bundles the importab
 └── {name}-{version}.dist-info/
     ├── METADATA
     ├── RECORD
-    ├── WHEEL
-    └── entry_points.txt
+    └── WHEEL
 ```
 
 - `{import-package}/`: Contains the Python modules and package data installed into the environment.
@@ -315,45 +363,46 @@ The filename tags tell the package manager which Python interpreter, ABI, and pl
 
 ### Create the Environment
 
-The `Dockerfile.devEnv` image uses Ubuntu 26.04 with Python 3.14, `python3-venv`, `sudo`, `unzip`, and uv 0.13.13, then copies the project into `/app`. Choose the workflow that matches the local `mpe/proj1_paiguard` image:
-
-=== "Build and package locally"
-
-    From the `projects/` directory, use `build.sh` to build the pAIguard
-    packaging image and open a shell:
-
-    ```bash
-    ./build.sh build \
-        --path proj1_paiguard/Dockerfile.devEnv
-    ```
-
-=== "Reuse an existing image"
-
-    From the `projects/` directory, create the host directory for package
-    artifacts and run the existing image:
-
-    ```bash
-    mkdir -p proj1_paiguard/.build
-    docker run -it \
-        -v "$PWD/proj1_paiguard:/app" \
-        -v "$PWD/proj1_paiguard/.build:/build" \
-        mpe/proj1_paiguard \
-        /bin/bash
-    ```
-
-Install the project dependencies inside the running container:
+Before starting the Dev Container, open a host terminal at the root of your local checkout of the IrisLab Stack. On first setup, copy the [`.env.example`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/.env.example) and [`secrets.toml.example`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/services/frontend/.streamlit/secrets.toml.example) to their local filenames. Keep any local configuration files you already have.
 
 ```bash
-uv sync --all-groups
+cp .env.example .env
+cp services/frontend/.streamlit/secrets.toml.example services/frontend/.streamlit/secrets.toml
 ```
+
+With the local configuration in place, the Dev Container is ready to start. Choose one of the following options: use the Dev Containers CLI from a host terminal or start it from VS Code.
+
+=== "Dev Containers CLI"
+
+    !!! info "Install the CLI"
+        If the `devcontainer` command is unavailable, see [Install Dev Containers](../chapter-01/section-04.md#install-dev-containers).
+
+    From the repository root on the host, start the stack and open a shell:
+
+    ```bash
+    devcontainer up --workspace-folder .
+    devcontainer exec --workspace-folder . bash
+    ```
+
+    In the container shell, move into the pAIguard project:
+
+    ```bash
+    cd /workspace/libs/paiguard
+    ```
+
+=== "VS Code"
+
+    Install the *Dev Containers extension* and open the `irislab-compose-project` root folder. In the Command Palette, run **Dev Containers: Reopen in Container**. When the workspace opens, start an integrated terminal and move into the pAIguard project:
+
+    ```bash
+    cd /workspace/libs/paiguard
+    ```
+
+The shared Dev Container provides `uv` and the archive inspection tools. Run the package build from `/workspace/libs/paiguard`; `uv build` prepares its own isolated build environment.
 
 ### Create the Package
 
-The published PyPI release is `0.0.2`. For this student exercise, update the project version to `0.0.3` before building; published version files cannot be overwritten.
-
-| File | Version change |
-|------|----------------|
-| [`pyproject.toml`](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/projects/proj1_paiguard/pyproject.toml) | Set `[project].version` to `0.0.3` for this exercise. |
+For this exercise, set `[project].version` in `pyproject.toml` to `0.0.3` before building. This is a local exercise build; the consumer example can also use the published `0.0.2` release.
 
 Modern Python builds split responsibilities between a **build frontend** and a **build backend**. The frontend is the command-line tool you run, while the backend is the project-specific implementation that produces the wheel (`.whl`) and source distribution (`.tar.gz`). PEP 517 defines the interface between both sides, and PEP 518 defines the `[build-system]` table in `pyproject.toml` where the backend and its requirements are declared.
 
@@ -361,7 +410,7 @@ In this project, the build backend is `uv_build`. It is declared in `pyproject.t
 
 ```toml
 [build-system]
-requires = ["uv_build>=0.11.8,<0.12"]
+requires = ["uv_build>=0.13.3,<0.14"]
 build-backend = "uv_build"
 ```
 
@@ -371,7 +420,7 @@ In this project, the build frontend is `uv build`. It creates the isolated build
 uv build --no-sources
 ```
 
-List the generated distribution files in the `dist/` directory.
+List the generated distribution files in `dist/`. The repository is mounted at `/workspace`, so the files also appear in `libs/paiguard/dist/` in your host checkout.
 
 ```bash
 ls dist/
@@ -408,9 +457,9 @@ tar -tzf dist/paiguard-0.0.3.tar.gz
 ### Publish the Package (Do not Reproduce)
 
 !!! warning "Do not reproduce this upload"
-    Uploading the wheel is shown to demonstrate a complete packaging workflow; students should not reproduce the upload. Typically, a CI pipeline with comprehensive quality gates, version bumps, and release checks is responsible for uploading a package to its target registry. You can build and inspect the artifacts locally. The project's `Dockerfile.devEnv` provides the tools needed for that workflow.
+    Uploading the wheel is shown to demonstrate a complete packaging workflow; students should not reproduce the upload. In practice, CI pipelines typically automate package publishing and run extensive quality gates before release, including tests, linting, and integration checks.
 
-PyPI publishing requires an account with permission to release this project and a PyPI API token. Enter the token in the development container; it is hidden while you type:
+For a manual release, PyPI requires permission to publish the project and a PyPI API token. Enter the token in the development container; it is hidden while you type:
 
 ```bash
 read -rsp "PyPI API token: " UV_PUBLISH_TOKEN
@@ -434,22 +483,21 @@ curl -fsSL https://pypi.org/pypi/paiguard/0.0.3/json
 
 ### Install the Package
 
-Create a consumer project after the release is published:
+In the Dev Container, create a separate example consumer project in your home directory:
 
 ```bash
-mkdir paiguard-consumer
+mkdir -p "$HOME/paiguard-consumer"
 ```
 
 Move into the project directory:
 
 ```bash
-cd paiguard-consumer
+cd "$HOME/paiguard-consumer"
 ```
 
 === "`pyproject.toml`"
 
-    Add pAIguard and the server dependencies to `pyproject.toml`; route PyTorch
-    to its CPU index:
+    Create this consumer `pyproject.toml` with the published pAIguard release and the server dependencies. Route PyTorch to its CPU index:
 
     ```toml
     [project]
@@ -457,7 +505,7 @@ cd paiguard-consumer
     version = "0.1.0"
     requires-python = ">=3.14"
     dependencies = [
-        "paiguard[models]==0.0.3",
+        "paiguard[models]==0.0.2",
         "fastapi",
         "uvicorn",
         "python-multipart",
@@ -513,15 +561,15 @@ cd paiguard-consumer
                         result = request.app.state.moderation_guard.inspect(
                             image.convert("RGB")
                         )
-            except OSError:
-                return JSONResponse(
-                    status_code=415,
-                    content={"detail": "Upload must be a readable image"},
-                )
             except FileNotFoundError:
                 return JSONResponse(
                     status_code=503,
                     content={"detail": "pAIguard models are unavailable"},
+                )
+            except OSError:
+                return JSONResponse(
+                    status_code=415,
+                    content={"detail": "Upload must be a readable image"},
                 )
             finally:
                 await form.close()
@@ -545,10 +593,16 @@ cd paiguard-consumer
         return {"filename": image.filename, "decision": "allow"}
     ```
 
-Install the project dependencies:
+To install the published release, synchronize the consumer environment:
 
 ```bash
 uv sync
+```
+
+To try the wheel built in the packaging exercise instead, replace the published dependency with the local wheel, keeping the `models` extra:
+
+```bash
+uv add '/workspace/libs/paiguard/dist/paiguard-0.0.3-py3-none-any.whl[models]'
 ```
 
 Set the directory where pAIguard will read its local models:
@@ -593,7 +647,7 @@ Start the moderation server:
 .venv/bin/uvicorn server:app
 ```
 
-Submit an image from another terminal:
+From a second terminal in the same Dev Container, submit an image, replacing `portrait.png` with its path:
 
 ```bash
 curl -F 'image=@portrait.png' http://127.0.0.1:8000/moderations

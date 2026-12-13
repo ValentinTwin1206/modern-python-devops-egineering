@@ -4,7 +4,7 @@ This page covers Conda as both a package manager and an environment manager. Con
 
 ## Applied Project
 
-The applied project is `IrisLab`, a small image-based iris color analysis application. It uses MediaPipe Face Landmarker with a **local machine-learning model** to locate the irises in real photos, then analyzes the extracted pixels with NumPy and CIELAB color space to determine perceptual color features and classify the eye color. The resulting color profile is compared with reference colors using a native C++ library that calculates CIE ΔE color distances and is exposed to Python through `pybind11`. This makes `IrisLab` a good fit for Conda because a single environment manages Python packages, native libraries, compiled C++ code, and local machine-learning dependencies together.
+The applied project is [IrisLab Tools](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/libs/irislab-tools/README.md), a library and command-line tool in `libs/irislab-tools` in the [IrisLab monorepo](https://github.com/ValentinTwin1206/irislab-compose-project/tree/main). It uses MediaPipe Face Landmarker with a local model to locate irises in photos, then analyzes the extracted pixels with NumPy and the CIELAB color space. A native C++ library calculates CIE ΔE color distances to compare the resulting color profile with reference colors and is exposed to Python through `pybind11`. Conda is a good fit because the same environment provides the Python packages, native libraries, and build tools.
 
 ## Conda Environment Model
 
@@ -157,7 +157,7 @@ A user installation typically lives under `~/miniconda3` on Linux and macOS.
 
 #### Environment Definition
 
-The dedicated `projects/proj2_irislab/environment.yml` file defines the `irislab` Conda environment. It records the channels and dependencies needed by the project, including Python, scientific and machine-learning packages, native libraries, and development tools. A Conda environment can be created via `conda env create --file environment.yml`; Conda uses this file to create the environment consistently on a new machine.
+The project's [`environment.yml`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/libs/irislab-tools/environment.yml) defines the `irislab` Conda environment. It records the channels and dependencies needed by the project, including Python, scientific and machine-learning packages, native libraries, and development tools. From `libs/irislab-tools`, use `conda env create --file environment.yml` to create the environment from this definition.
 
 ```yaml
 name: irislab
@@ -177,10 +177,12 @@ dependencies:
   - libgl
   - libegl
   - libgles
+  - portaudio
   - pybind11
   - cmake
   - ninja
   - pytest
+  - mypy
   - python-ruff
   - ruff
   - pip
@@ -190,14 +192,15 @@ dependencies:
 
 - `name`: Sets the Conda environment name to `irislab`.
 - `channels`: Tells Conda where to resolve Conda-managed packages.
+    - `https://prefix.dev/valentintwin1206/irislab`: The project's channel for its published Conda packages.
     - `conda-forge`: The community channel explicitly selected here for the project's scientific, machine-learning, and native packages.
-    - `nodefaults`: Prevents Conda from adding the Anaconda `defaults` channels from its global configuration. This keeps dependency resolution on `conda-forge` and avoids requiring Anaconda channel Terms of Service acceptance.
+    - `nodefaults`: Prevents Conda from adding the Anaconda `defaults` channels.
 - `dependencies`: Lists the packages that Conda should install. Version constraints can pin an exact version or define a range, using operators such as `=`, `==`, `<`, `<=`, `>`, and `>=`. For example, `python=3.14` requests Python 3.14, while leaving a package unpinned lets Conda resolve a compatible version from the selected channels.
     - `pip`: Installs `mediapipe` from PyPI, as it is not installed from Conda dependencies in this environment definition.
 
 #### Key Directories and Files
 
-After creating the environment described in [Environment Definition](#environment-definition), its directory layout looks like this:
+The examples below show the common layout after installing the published packages into a named Conda environment. Creating the source-development environment from `environment.yml` installs the dependencies and tools; it does not install the published `irislab` command or `libirislab`. Conda can also keep named environments and package caches outside its installation prefix, as the shared Dev Container does.
 
 === "Linux (Debian-based)"
 
@@ -257,173 +260,108 @@ After creating the environment described in [Environment Definition](#environmen
 
 ## Development Workflow
 
-The `Dockerfile.devEnv` image installs pinned Miniconda as well as pinned Python 3, configures `conda-forge` as its only system package channel, and includes the compiler toolchain, MediaPipe model, and project files.
-Choose the workflow that matches the state of the local `mpe/proj2_irislab` image:
-
-=== "Image does not exist"
-
-    From the repository's `projects/` directory, use `build.sh` to build the image and open 
-    the dedicated IrisLab development container. The container uses Miniconda with Python 3 to build packages and includes Pixi to publish built packages to prefix.dev:
-
-    ```bash
-    ./build.sh build \
-        --path proj2_irislab/Dockerfile.devEnv \
-        --gpus all
-    ```
-
-=== "Image already exists"
-
-    From the repository's `projects/` directory, run the existing image
-    directly:
-
-    ```bash
-    docker run -it \
-        -v "$PWD/proj2_irislab:/app" \
-        -v "$PWD/proj2_irislab/.build:/build" \
-        mpe/proj2_irislab \
-        /bin/bash
-    ```
-
-!!! info "Local ML Inference"
-    `IrisLab` uses **MediaPipe Face and Iris Landmark models** to locate the eyes and irises in a portrait. Inference runs **locally inside the container** on the CPU, so GPU-enabled containers are optional and no image data is sent to a cloud service.
-
-    The detected iris landmarks are used to isolate the actual iris pixels. `IrisLab` then analyzes their color distribution with Python and NumPy before passing the resulting color information to the native C++ harmony algorithm.
-
 ### Create the Environment
 
-The `irislab` sample project uses Conda to create and manage a complete development environment, including the Python interpreter, Python packages, native libraries, and build tools listed in `environment.yml`. CMake then uses the installed compiler and pybind11 tools to build the project's native extension. The project is distributed using Conda recipes rather than `pyproject.toml`.
-    
+Before starting the Dev Container, open a host terminal at the root of your local checkout of the IrisLab Stack. On first setup, copy the [`.env.example`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/.env.example) and [`secrets.toml.example`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/services/frontend/.streamlit/secrets.toml.example) to their local filenames. Keep any local configuration files you already have.
+
+```bash
+cp .env.example .env
+cp services/frontend/.streamlit/secrets.toml.example services/frontend/.streamlit/secrets.toml
+```
+
+With the local configuration in place, the Dev Container is ready to start. Choose one of the following options: use the Dev Containers CLI from a host terminal or start it from VS Code.
+
+=== "Dev Containers CLI"
+
+    !!! info "Install the CLI"
+        If the `devcontainer` command is unavailable, see [Install Dev Containers](section-04.md#install-dev-containers).
+
+    From the repository root on the host, start the stack and open a shell:
+
+    ```bash
+    devcontainer up --workspace-folder .
+    devcontainer exec --workspace-folder . bash
+    ```
+
+    In the container shell, move into the IrisLab Tools project:
+
+    ```bash
+    cd /workspace/libs/irislab-tools
+    ```
+
+=== "VS Code"
+
+    Install the *Dev Containers extension* and open the `irislab-compose-project` root folder. In the Command Palette, run **Dev Containers: Reopen in Container**. When the workspace opens, start an integrated terminal and move into the IrisLab Tools project:
+
+    ```bash
+    cd /workspace/libs/irislab-tools
+    ```
+
+From that directory, choose one way to create the `irislab` environment: use `environment.yml` for the project setup, or enter the dependencies at the command line to see the individual steps.
+
 === "Create from `environment.yml`"
 
-    From the project root, create the `irislab` environment in the container's writable Conda prefix at `/opt/conda/envs/irislab` and install the dependencies listed in `environment.yml`:
+    Create the named environment from the checked-in definition. The shared Dev Container places it under `$CONDA_ENVS_PATH` in the `vscode` user's home directory:
 
     ```bash
     conda env create --file environment.yml
     ```
 
-    After the environment has been created, activate it for the current shell:
-
-    ```bash
-    conda activate irislab
-    ```
-
 === "Create from scratch"
 
-    Create the `irislab` environment and install its dependencies directly
-    from the Conda command line:
+    Create the `irislab` environment and install its Conda dependencies directly from the Conda command line:
 
     ```bash
-    conda create -y \
-        -n irislab \
-        -c conda-forge \
-            python=3.14 \
-            rdkit \
-            pillow \
-            rich \
-            click \
-            numpy \
-            glib \
-            libgl \
-            libegl \
-            libgles \
-            pybind11 \
-            cmake \
-            ninja \
-            pytest \
-            python-ruff \
-            ruff \
-            pip
+    conda create --yes --name irislab --override-channels \
+        --channel https://prefix.dev/valentintwin1206/irislab \
+        --channel conda-forge \
+        python=3.14 click rich pillow numpy glib libgl libegl libgles \
+        portaudio pybind11 cmake ninja pytest mypy python-ruff ruff pip
     ```
 
-    After the environment has been created, activate it for the current shell:
+    Install MediaPipe from PyPI into the new environment:
 
     ```bash
-    conda activate irislab
+    conda run --name irislab python -m pip install 'mediapipe==1.3.0'
     ```
 
-    And finally install the "pip-only" dependencies:
-
-    ```bash
-    python -m pip install mediapipe
-    ```
-
-After the first activation, configure `irislab` as the default environment for
-future interactive Bash shells. This setting applies to `alice`, the development
-user created by the Dockerfile.
+For either option, load the Conda shell function and activate the environment in the current Bash shell. Keep it active for the remaining commands:
 
 ```bash
-conda config --set default_activation_env irislab
-conda config --set auto_activate true
+source /opt/conda/etc/profile.d/conda.sh
+conda activate irislab
+```
+
+Download MediaPipe's Face Landmarker float16 model, `face_landmarker.task`, for IrisLab. It detects facial landmarks that the CLI uses to locate irises in images:
+
+```bash
+bash ../../.devcontainer/scripts/download-models.sh irislab
 ```
 
 ### Add Additional Packages
 
-Use the tab that matches the dependency change you want to make:
+The checked-in environment already includes `mypy`. The commands below show how to add it to a Conda environment that does not declare it yet.
 
 === "Update from `environment.yml`"
 
-    Ensure that `irislab` is active before synchronizing the environment:
-
-    ```bash
-    conda activate irislab
-    ```
-
-    To add an additional Conda package like `mypy` to the environment, include it in the `dependencies` entry:
-
-    ```yaml
-    dependencies:
-      - ...
-      - mypy
-    ```
-
-    To synchronize an existing environment with the definition file, update it from the project root:
+    Add `- mypy` to the `dependencies` list in `environment.yml`, alongside `pytest` in the checked-in example above. Then synchronize the active environment from the project directory:
 
     ```bash
     conda env update --file environment.yml --prune
     ```
 
-    Inspect the installed package records after the update:
-
-    ```bash
-    conda list
-    ```
-
 === "Install an additional package"
 
-    Ensure that `irislab` is active before installing a package:
+    With `irislab` active, add `mypy` from `conda-forge` directly to the environment. This does not update `environment.yml`:
 
     ```bash
-    conda activate irislab
+    conda install --override-channels --channel conda-forge mypy
     ```
 
-    Add an additional development tool, such as `mypy` from the `conda-forge` channel when type checking is needed:
-
-    ```bash
-    conda install -c conda-forge mypy
-    ```
-
-    Inspect the installed package records:
-
-    ```bash
-    conda list
-    ```
-
-    `ruff` and `python-ruff` are already installed when the project environment
-    is created from `environment.yml`.
 
 ### Run the Project
 
-With the `irislab` environment active, remove any previous CMake cache before
-configuring the native extension:
-
-Remove any previous development build and re-create it:
-
-```bash
-rm -rf build-dev && mkdir -p build-dev
-```
-
-Configure the `IrisLab` native extension with the installed CMake and Ninja toolchain and
-build it:
+With `irislab` active, use CMake and Ninja to build the native extension:
 
 ```bash
 cmake -S cpp -B build-dev -G Ninja -DIRISLAB_BUILD_BINDINGS=ON
@@ -436,20 +374,17 @@ Copy the compiled extension into the Python package:
 cp build-dev/_native*.so src/irislab/
 ```
 
-During the development loop, run the CLI module directly from the source tree
-so that changes can be tested without reinstalling the package:
+Point the CLI to the Face Landmarker model downloaded above. Run the module directly from `src/` so changes can be tried without reinstalling the package. Inference runs locally on the CPU by default:
 
 ```bash
-PYTHONPATH=src python -m irislab.cli --image samples/blue-eyes.png
-```
-
-```bash
-PYTHONPATH=src python -m irislab.cli --image samples/blue-eyes.png --gpu
+export IRISLAB_MODEL_PATH=/workspace/.devcontainer/models/face_landmarker.task
+PYTHONPATH=src LD_LIBRARY_PATH="$CONDA_PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+    python -m irislab.cli --image samples/blue-eyes.png
 ```
 
 !!! info "Package Integration Testing"
     For package-level integration testing, build and install the `irislab-tools`
-    Conda package from `meta.yaml`. Conda-build automatically builds `libirislab`
+    Conda package from [`recipe/meta.yaml`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/libs/irislab-tools/recipe/meta.yaml). Conda-build automatically builds `libirislab`
     and the `_native` extension; manual CMake is only needed for the local
     development loop. Its generated console entry point then becomes available
     in the active environment (see [Conda Packages](../chapter-02/section-03.md)).
@@ -467,20 +402,22 @@ python -c "import sys; print(sys.prefix)"
 
 ### Quality Gates
 
-Run the IrisLab test suite against the current source tree:
+Run the IrisLab Tools test suite from `/workspace/libs/irislab-tools` after building the native extension. These commands use the same tools as the [CI quality gates](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/.github/workflows/scripts/quality-gates.sh). CI uses `conda run --name irislab`; in the shell where you already ran `conda activate irislab`, you can run the commands directly. For pytest, add `src/` to the Python import path and the Conda library directory to the native library search path:
 
 ```bash
-pytest tests/
+PYTHONPATH="$PWD/src${PYTHONPATH:+:$PYTHONPATH}" \
+LD_LIBRARY_PATH="$CONDA_PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+    python -m pytest tests/
 ```
 
 Lint the project with Ruff:
 
 ```bash
-ruff check .
+python -m ruff check .
 ```
 
-Typecheck the Python package with mypy:
+Type-check the IrisLab Tools source with mypy, using the source paths configured in `mypy.ini`:
 
 ```bash
-mypy src/irislab
+python -m mypy
 ```

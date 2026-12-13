@@ -4,7 +4,7 @@ Debian packages distribute applications as `.deb` archives that APT can discover
 
 ## Applied Project
 
-The applied project is `IrisLab CLI`, an interactive client built with [Click](https://click.palletsprojects.com/) and [Requests](https://requests.readthedocs.io/) that authenticates through a Keycloak OpenID Connect (OIDC) issuer and calls the IrisLab API. The Dev Container provides a repeatable Ubuntu environment for editing, testing, and packaging the CLI.
+The applied project is [IrisLab CLI](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/clients/cli/README.md), an interactive client in `clients/cli` in the [IrisLab monorepo](https://github.com/ValentinTwin1206/irislab-compose-project/tree/main). It uses [Click](https://click.palletsprojects.com/) and [Requests](https://requests.readthedocs.io/), authenticates through Keycloak using OpenID Connect (OIDC), and calls the IrisLab API. The shared Dev Container provides the Ubuntu tools used to build the Debian packages.
 
 ## Building Blocks
 
@@ -24,10 +24,7 @@ Debian packages are AR-based `.deb` artifacts used by Debian, Ubuntu, and relate
 The project keeps Debian maintainer files and distribution build scripts next to the Python source:
 
 ```text
-proj4_irislab_cli/
-├── .devcontainer/
-│   ├── devcontainer.json
-│   └── Dockerfile
+clients/cli/
 ├── debian/
 │   ├── patches/
 │   │   ├── 0001-support-container-oidc-callback.patch
@@ -43,7 +40,9 @@ proj4_irislab_cli/
 │   ├── scripts/
 │   └── wix/
 ├── scripts/
-│   └── build-source.sh            # Debian workflow
+│   ├── build-source.sh
+│   ├── build-deb.sh
+│   └── stamp-debian-changelog.sh
 ├── src/irislab_cli/
 ├── tests/
 ├── pyproject.toml
@@ -64,7 +63,7 @@ proj4_irislab_cli/
 
 ### Application Interfaces
 
-A terminal application typically provides a *Command-line Interface (CLI)* that allows users to interact with the application by entering commands and options in a terminal. A Python package can define an installed command in `pyproject.toml` using the `[project.scripts]` table. Each entry maps the command name to a Python function using the `package.module:function` format; installers create a launcher for that function in the environment's scripts directory. For example, this project can expose a command named `irislab-cli` that calls the `main` function in `irislab_cli.cli`:
+A terminal application typically provides a *Command-line Interface (CLI)* for entering commands and options in a terminal. The project's [`pyproject.toml`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/clients/cli/pyproject.toml) uses `[project.scripts]` to map `irislab-cli` to the `main` function in `irislab_cli.cli`. Python installers create a launcher from this entry point; the Debian package provides its own launcher in `debian/irislab-cli.wrapper`.
 
 ```toml
 [project.scripts]
@@ -79,24 +78,22 @@ irislab-cli --help
 
 ### Package Manifest
 
-The `debian/control` file defines the package identity, build requirements, runtime dependencies, and description:
+The [`debian/control`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/clients/cli/debian/control) file defines the package identity, build requirements, runtime dependencies, and description:
 
 ```text
 Source: irislab-cli
 Section: utils
 Priority: optional
 Maintainer: Valentin Pravtchev <vpravtchev@gmail.com>
-Build-Depends: debhelper-compat (= 13)
+Build-Depends:
+ debhelper-compat (= 13)
 Standards-Version: 4.7.0
 Rules-Requires-Root: no
 Homepage: https://github.com/ValentinTwin1206/modern-python-devops-egineering
 
 Package: irislab-cli
 Architecture: all
-Depends:
- ${misc:Depends},
- python3 (>= 3.12),
- python3-click (>= 8.1.6),
+Depends: ${misc:Depends}, python3 (>= 3.12), python3-click (>= 8.1.6),
  python3-requests (>= 2.31.0)
 Description: interactive command-line client for the IrisLab API
  irislab-cli is a Click-based interactive client for the IrisLab API. It logs
@@ -105,7 +102,7 @@ Description: interactive command-line client for the IrisLab API
 ```
 
 - `Source`: Names the Debian source package.
-- `Section`; Categorizes the package; `utils` places this CLI in the utilities section.
+- `Section`: Categorizes the package; `utils` places this CLI in the utilities section.
 - `Priority`: Indicates the package's importance to the system; `optional` is appropriate for this standalone application.
 - `Build-Depends`: Selects the Debhelper build tools and compatibility level; here, `debhelper-compat (= 13)` selects compatibility level 13.
 - `Package`: Names the installable binary package, which is the name users pass to `apt install`.
@@ -202,49 +199,63 @@ Debian packages can be published in two forms. A ***Source Distribution*** conta
 
 ### Create the Environment
 
-!!! info "Development Environment"
-    The development environment is provided inside a fully-equipped *Dev Container*. The `devcontainer` CLI is required on the Linux host to create and manage the development environment. Check whether the command is available, otherwise follow the [installation guide](./../chapter-01/section-04.md#install-dev-containers).
-
-From the `projects/` directory, start the project Dev Container:
+Before starting the Dev Container, open a host terminal at the root of your local checkout of the IrisLab Stack. On first setup, copy the [`.env.example`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/.env.example) and [`secrets.toml.example`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/services/frontend/.streamlit/secrets.toml.example) to their local filenames. Keep any local configuration files you already have.
 
 ```bash
-devcontainer up --workspace-folder proj4_irislab_cli
+cp .env.example .env
+cp services/frontend/.streamlit/secrets.toml.example services/frontend/.streamlit/secrets.toml
 ```
 
-This Dev Container uses `.devcontainer/compose.yml` to start the CLI, Keycloak, MongoDB, and the published `docker.io/pravilicious89/irislab-api:0.0.2` image. Keycloak imports a development realm, and the CLI waits for the API and identity provider to become healthy. Verify the services:
+With the local configuration in place, the Dev Container is ready to start. Choose one of the following options: use the Dev Containers CLI from a host terminal or start it from VS Code.
 
-```bash
-docker compose -f proj4_irislab_cli/.devcontainer/compose.yml ps
-```
+=== "Dev Containers CLI"
 
-Open a shell in the container:
+    !!! info "Install the CLI"
+        If the `devcontainer` command is unavailable, see [Install Dev Containers](../chapter-01/section-04.md#install-dev-containers).
 
-```bash
-devcontainer exec --workspace-folder proj4_irislab_cli bash
-```
+    From the repository root on the host, start the stack and open a shell:
 
-The Dev Container uses `mcr.microsoft.com/devcontainers/base:ubuntu-26.04`, runs project commands as `alice`, and installs Python 3 plus `uv`. Docker-outside-of-Docker provides the host Docker CLI/socket without a nested daemon. The image includes Debian package-building tools such as `debhelper` and `dpkg-dev`. When the container is created, `postCreateCommand` creates a fresh Python 3 virtual environment and installs the development dependencies. The CLI connects to the API over the Compose network at `http://irislab-api:8080`; the API connects to MongoDB at `mongodb:27017`. Keycloak's browser login URL remains available on host port 8081, and the CLI callback is exposed on host port 8765.
+    ```bash
+    devcontainer up --workspace-folder .
+    devcontainer exec --workspace-folder . bash
+    ```
+
+    In the container shell, move into the CLI project:
+
+    ```bash
+    cd /workspace/clients/cli
+    ```
+
+=== "VS Code"
+
+    Install the *Dev Containers extension* and open the `irislab-compose-project` root folder. In the Command Palette, run **Dev Containers: Reopen in Container**. When the workspace opens, start an integrated terminal and move into the CLI project:
+
+    ```bash
+    cd /workspace/clients/cli
+    ```
+
+The shared Dev Container provides `debhelper`, `dpkg-dev`, and the other tools needed to package the CLI. Run the package build from `/workspace/clients/cli`; the Debian build uses system Python and does not require the project's `.venv`.
 
 ### Create the Package
 
 #### Update the Project and Package Versions
 
-For this exercise, release the next upstream version, `0.0.2`, from the project directory inside the Dev Container. Update the version in `pyproject.toml` and `__init__.py`, then add a matching `debian/changelog` entry for the Ubuntu series you are building. The changelog sets the package version and target Ubuntu series; `debian/control` contains package metadata but does not set the version. Create a new `.orig.tar.xz` archive for `0.0.2` and leave the existing `0.0.1` archive unchanged.
+For this exercise, build upstream version `0.0.2` locally from the project directory inside the Dev Container. Update the project and module versions, then stamp the Debian changelog for both supported Ubuntu series. The changelog sets the Debian version and target series; `debian/control` does not set the version.
 
 | File | Version change |
 |------|----------------|
-| [`pyproject.toml`](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/projects/proj4_irislab_cli/pyproject.toml) | Set `[project].version` to `0.0.2`. |
-| [`__init__.py`](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/projects/proj4_irislab_cli/src/irislab_cli/__init__.py) | Set `__version__` to `0.0.2`. |
-| [`debian/changelog`](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/projects/proj4_irislab_cli/debian/changelog) | Use `0.0.2-0ubuntu1~resolute1` targeting `resolute`. Add a separate entry with the matching series suffix for each other Ubuntu release. |
-| [`debian/control`](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/projects/proj4_irislab_cli/debian/control) | No version change; this file contains package metadata. |
+| `pyproject.toml` | Set `[project].version` to `0.0.2`. |
+| [`src/irislab_cli/__init__.py`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/clients/cli/src/irislab_cli/__init__.py) | Set `__version__` to `0.0.2`. |
+| [`debian/changelog`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/clients/cli/debian/changelog) | Add `0.0.2-0ubuntu1~resolute1` and `0.0.2-0ubuntu1~noble1` using the script below. |
 
-The upstream `.orig.tar.xz` is immutable once uploaded. Debian-specific changes must be authored as patches in `debian/patches/` and listed in `debian/patches/series`; the `3.0 (quilt)` build applies them automatically but does not create them. For example, the project’s OIDC patch adds `host.docker.internal` as an allowed callback host. Patch files use unified diff notation: `-` marks removed lines, and `+` marks added lines.
+```bash
+uv lock
+./scripts/stamp-debian-changelog.sh 0.0.2
+```
+
+Keep the upstream `.orig.tar.xz` unchanged while building Debian revisions of the same upstream release. Debian-specific changes live in `debian/patches/`; `3.0 (quilt)` applies the patches listed in `debian/patches/series`. The excerpt below shows how the [historical OIDC patch](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/clients/cli/debian/patches/0001-support-container-oidc-callback.patch) allowed a local issuer at `host.docker.internal`. In a unified diff, `-` marks removed lines and `+` marks added lines.
 
 ```diff
-Description: Allow the CLI OIDC flow to reach Keycloak from a dev container.
-
---- a/src/irislab_cli/auth.py
-+++ b/src/irislab_cli/auth.py
 @@ -81,7 +86,8 @@
      # Accept HTTPS everywhere and HTTP only for localhost development.
      hostname = parsed.hostname
@@ -257,9 +268,11 @@ Description: Allow the CLI OIDC flow to reach Keycloak from a dev container.
      is_local_http = parsed.scheme == "http" and is_local
 ```
 
+The current upstream `src/irislab_cli/auth.py` already includes this patch, so remove its entry from `debian/patches/series` before building a new source archive from `main`. Retain the patch file itself for reference.
+
 #### Build the Source Distribution
 
-A *Debian Source Distribution* contains the upstream source and Debian packaging instructions used to build an installable package. For IrisLab CLI, `build-source.sh` script uses the requested `--distribution` value to select the matching entry from [`debian/changelog`](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/projects/proj4_irislab_cli/debian/changelog), prepares or reuses the upstream source archive, and builds the source package:
+A *Debian Source Distribution* contains the upstream source and Debian packaging instructions used to build an installable package. The [`build-source.sh`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/clients/cli/scripts/build-source.sh) script selects the matching `debian/changelog` entry using `--distribution`. It creates or reuses `irislab-cli_0.0.2.orig.tar.xz` and writes the source package files to `.build_deb/`:
 
 === "`noble` (Ubuntu 24.04)"
 
@@ -275,7 +288,7 @@ A *Debian Source Distribution* contains the upstream source and Debian packaging
 
 #### Build the Binary Distribution
 
-A *Debian Binary Distribution* is an installable `.deb` file containing a filesystem payload and metadata such as its version, architecture, and dependencies; APT uses the metadata to resolve dependencies. After creating the *Source Distributio*, you can execute `build-deb.sh` to build an additional binary package locally:
+A *Debian Binary Distribution* is an installable `.deb` file containing the application files and the metadata APT uses to resolve dependencies. After creating the source package, run [`build-deb.sh`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/clients/cli/scripts/build-deb.sh) for the same Ubuntu series. The local build runs on the Dev Container's Ubuntu version; Launchpad builds published packages on the target series.
 
 === "`noble` (Ubuntu 24.04)"
 
@@ -328,7 +341,7 @@ dpkg-deb --contents .build_deb/irislab-cli_0.0.2-0ubuntu1~resolute1_all.deb
 ### Publish the Package (Do not Reproduce)
 
 !!! warning "Do not reproduce this upload"
-    Uploading the package is shown to demonstrate a complete packaging workflow; students should not reproduce the upload. Typically, a CI pipeline with comprehensive quality gates, version bumps, and release checks is responsible for uploading a package to its target registry. You can build and inspect the artifacts locally.
+    Uploading the Debian source package is shown to demonstrate a complete packaging workflow; students should not reproduce the upload. In practice, CI pipelines typically automate package publishing and run extensive quality gates before release, including tests, linting, and integration checks.
 
 Publishing the built *Source Distribution* to the Launchpad PPA `ppa:valentintwin1206/ppa` requires upload permissions, a [private OpenPGP key](https://documentation.ubuntu.com/launchpad/user/how-to/import-openpgp-key/) registered with Launchpad, and the key's passphrase. Install the signing and upload tools on the host with `sudo apt install devscripts dput`, then list your secret keys and set the terminal for GPG from the project directory:
 
@@ -384,19 +397,18 @@ On Windows, install Python 3.12+, then download and run the latest
 
 ### Configure and Use the Package
 
-Configure a public Keycloak client for authorization-code flow with PKCE S256
-and allow `http://127.0.0.1:8765/callback`.
+For the local IrisLab stack, run the CLI inside the shared Dev Container. Compose already supplies the CLI settings and publishes port `8765` for the browser callback, so you can skip the exports below and start `irislab-cli`.
 
-Set the issuer and client ID:
+For a separate deployment, configure a public Keycloak client for authorization-code flow with PKCE S256 and allow `http://127.0.0.1:8765/callback`. Replace the example issuer and API URLs below with that deployment's URLs. The callback port must be free on the machine running the CLI.
 
 ```bash
-export IRIS_OIDC_ISSUER="http://host.docker.internal:8081/realms/iris-analysis" IRIS_CLI_CLIENT_ID="iris-analysis-cli"
+export IRIS_OIDC_ISSUER="https://login.example.org/realms/iris-analysis" IRIS_CLI_CLIENT_ID="iris-analysis-cli"
 ```
 
 Set the API URL, callback port, and timeout:
 
 ```bash
-export IRIS_API_URL="http://localhost:8080" IRIS_CLI_CALLBACK_PORT="8765" IRIS_API_TIMEOUT="60"
+export IRIS_API_URL="https://api.example.org" IRIS_CLI_CALLBACK_PORT="8765" IRIS_API_TIMEOUT="60"
 ```
 
 Start the CLI:
