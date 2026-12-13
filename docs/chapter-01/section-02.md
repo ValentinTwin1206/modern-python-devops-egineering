@@ -4,7 +4,7 @@ This page covers Python's standard-library `venv` module.
 
 ## Applied Project
 
-The applied project is a packaged Python library called `pAIguard` *[pie guard]*. It runs local image classifiers to screen uploaded images for NSFW ("*not safe for work*") content and violence; the *IrisLab-API* uses these checks to moderate uploads before iris analysis. pAIguard adapts the `src`-layout structure typical for "packaged-typed" projects, keeping its importable package separate from tests and project configuration. As pAIguard's own code is pure Python and does not require separately managed system libraries or a cross-language build toolchain, it is a good fit for `venv`. Its Python dependencies and development tools can be isolated in a project-local environment. PyTorch is installed from its CPU index, and model weights are downloaded separately.
+The applied project is [pAIguard](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/libs/paiguard/README.md) *[pie guard]*, a Python library in `libs/paiguard` in the [IrisLab monorepo](https://github.com/ValentinTwin1206/irislab-compose-project/tree/main). It runs local image classifiers to screen uploaded images for NSFW ("*not safe for work*") content and violence; the IrisLab API uses these checks to moderate uploads before iris analysis. The library uses a `src` layout, keeping importable code separate from tests and project configuration. Its own code is pure Python, so the project's Python dependencies and development tools can be isolated in a project-local `venv`. With the optional `models` extra, PyTorch is installed from its CPU index and model weights are downloaded separately.
 
 !!! info "Interactive Jupyter Notebook"
     For a hands-on introduction to the environment itself, see [The Isolation Awakens](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/notebooks/nb2_python_venv_lab/python_venv_lab.ipynb) and its [setup instructions](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/notebooks/nb2_python_venv_lab/README.md).
@@ -35,7 +35,7 @@ Because it is built in, lightweight, and close to standard Python packaging, `ve
 
 ### Install `venv`
 
-`venv` is bundled with Python, so there is no separate PyPI package to install.
+`venv` is bundled with Python, so there is no separate PyPI package to install. If you do not have a Python interpreter yet, see [Install Python](section-01.md#install-python).
 
 === "Linux (Debian-based)"
 
@@ -47,30 +47,26 @@ Because it is built in, lightweight, and close to standard Python packaging, `ve
 
 === "Windows"
 
-    If Python is not installed yet, follow [Install Python](section-01.md#install-python).
+    The standard Python installation includes `venv`.
     
 === "macOS"
 
-    If Python is not installed yet, follow [Install Python](section-01.md#install-python).
+    The standard Python installation includes `venv`.
 
 ### Environment Layout
 
 #### Environment Definition
 
-The project declares its package metadata and development dependencies in its 
-`pyproject.toml`. The file is the source of truth for the package name, supported 
-Python versions, build backend, runtime dependencies, and development dependency 
-group. Creating `.venv/` supplies the isolated interpreter, while `pip` or `uv` 
-reads this file when the project is installed.
+The project's [`pyproject.toml`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/libs/paiguard/pyproject.toml) declares the package name, supported Python versions, build backend, and runtime and development dependencies. Creating `.venv/` provides an isolated interpreter; `pip` or `uv` reads the manifest when installing the project.
 
 ```toml
 [build-system]
-requires = ["uv_build>=0.11.8,<0.12"]
+requires = ["uv_build>=0.13.3,<0.14"]
 build-backend = "uv_build"
 
 [project]
 name = "paiguard"
-version = "0.0.2"
+version = "0.0.0"
 description = "Lightweight local AI image content moderation for Python applications."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -102,31 +98,35 @@ classifiers = [
     "Topic :: Security",
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
+dependencies = [
+    "pydantic>=2.0", 
+    "pillow>=10.0"
+]
+
+[project.optional-dependencies]
+models = [
+    "numpy>=1.26", 
+    "onnxruntime>=1.17", 
+    "torch>=2.2", 
+    "transformers>=4.49"
+]
+
 
 [project.urls]
 Documentation = "https://valentintwin1206.github.io/modern-python-devops-egineering/"
 Repository = "https://github.com/ValentinTwin1206/modern-python-devops-egineering"
 Issues = "https://github.com/ValentinTwin1206/modern-python-devops-egineering/issues"
 
-dependencies = [
-    "pydantic>=2.0",
-    "pillow>=10.0",
-]
-
-[project.optional-dependencies]
-models = [
-    "numpy>=1.26",
-    "onnxruntime>=1.17",
-    "torch>=2.2",
-    "transformers>=4.49",
-]
-
 [dependency-groups]
 dev = [
-    "karva>=0.0.1a5",
+    "mypy>=1.13,<3",
     "pytest>=8",
     "ruff>=0.15.12",
 ]
+
+[tool.mypy]
+files = ["src"]
+check_untyped_defs = true
 
 # Install the CPU-only build of PyTorch. Only `torch` uses this index.
 [tool.uv.sources]
@@ -138,16 +138,43 @@ url = "https://download.pytorch.org/whl/cpu"
 explicit = true
 
 [tool.ruff]
-target-version = "py311"
 line-length = 88
+target-version = "py314"
+output-format = "github"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+
+[tool.uv.build-backend]
+module-root = "src"
+
+# Releases are cut by python-semantic-release from Conventional Commits that
+# touch this directory. Run it from here; see CONTRIBUTING.md.
+[tool.semantic_release]
+commit_parser = "conventional-monorepo"
+tag_format = "paiguard-v{version}"
+commit_message = """chore(release): paiguard@{version}
+
+Automatically generated by python-semantic-release"""
+version_toml = ["pyproject.toml:project.version"]
+allow_zero_version = true
+major_on_zero = false
+build_command = """
+    set -e
+    uv lock --upgrade-package "$PACKAGE_NAME"
+    git add uv.lock
+    uv build
+"""
+
+[tool.semantic_release.commit_parser_options]
+path_filters = ["."]
 ```
 
 - `requires-python`: Declares that PaiGuard supports Python 3.11 and newer. Since `venv` does not install or select Python, create the environment with a compatible interpreter.
 - `dependencies`: Lists the packages PaiGuard needs at runtime; `uv sync` installs them into the project environment.
 - `[project.optional-dependencies].models`: Lists optional runtime dependencies in the `models` extra; `uv sync --extra models` installs them into the project environment.
-- `[dependency-groups].dev`: Separates development tools, such as `pytest` and `ruff`, from runtime requirements.
-- `[tool.uv.sources]`: Routes `torch` to the `pytorch-cpu` index.
-- `[[tool.uv.index]]`: Defines the PyTorch CPU package index. Setting `explicit = true` ensures this index is used only for packages explicitly mapped to it.
+- `[dependency-groups].dev`: Separates mypy, pytest, and Ruff from runtime requirements.
+- `[tool.*]`: Holds tool-specific settings in tables such as `[tool.uv]`, `[tool.ruff]`, etc. When a tool supports it, keeping its configuration here avoids separate tool-specific `.ini` or `.toml` files and helps make `pyproject.toml` the single source of truth for project and tool settings.
 
 #### Key Directories and Files
 
@@ -256,7 +283,7 @@ The exact directory names vary by operating system, but each `venv` still contai
     include-system-site-packages = false
     version = 3.14.4
     executable = /usr/bin/python3.14
-    command = /usr/bin/python3 -m venv /path/to/projects/proj1_paiguard/.venv
+    command = /usr/bin/python3 -m venv /workspace/libs/paiguard/.venv
     ```
 
 #### Activation and Import Path
@@ -287,48 +314,54 @@ The exact directory names vary by operating system, but each `venv` still contai
 
 ## Development Workflow
 
-The `Dockerfile.devEnv` image uses Ubuntu 26.04 with Python 3.14, `python3-venv`, `unzip`, and `uv` 0.13.13, then copies the project into `/app`. Choose the workflow that matches the state of the local `mpe/proj1_paiguard` image:
-
-=== "Image does not exist"
-
-    From the repository's `projects/` directory, use `build.sh` to build and
-    open the dedicated pAIguard development container. The script mounts the
-    project at `/app` and its `.build/` directory at `/build` for build
-    artifacts:
-
-    ```bash
-    ./build.sh build \
-        --path proj1_paiguard/Dockerfile.devEnv
-    ```
-
-=== "Image already exists"
-
-    From the repository's `projects/` directory, run the existing image
-    directly:
-
-    ```bash
-    docker run -it \
-        -v "$PWD/proj1_paiguard:/app" \
-        -v "$PWD/proj1_paiguard/.build:/build" \
-        mpe/proj1_paiguard \
-        /bin/bash
-    ```
-
 ### Create the Environment
 
-Create the project environment from the project root. Choose `uv` for the
-recommended workflow or `venv + pip` for the traditional workflow.
+Before starting the Dev Container, open a host terminal at the root of your local checkout of the IrisLab Stack. On first setup, copy the [`.env.example`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/.env.example) and [`secrets.toml.example`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/services/frontend/.streamlit/secrets.toml.example) to their local filenames. Keep any local configuration files you already have.
+
+```bash
+cp .env.example .env
+cp services/frontend/.streamlit/secrets.toml.example services/frontend/.streamlit/secrets.toml
+```
+
+With the local configuration in place, the Dev Container is ready to start. Choose one of the following options: use the Dev Containers CLI from a host terminal or start it from VS Code.
+
+=== "Dev Containers CLI"
+
+    !!! info "Install the CLI"
+        If the `devcontainer` command is unavailable, see [Install Dev Containers](section-04.md#install-dev-containers).
+
+    From the repository root on the host, start the stack and open a shell:
+
+    ```bash
+    devcontainer up --workspace-folder .
+    devcontainer exec --workspace-folder . bash
+    ```
+
+    In the container shell, move into the pAIguard project:
+
+    ```bash
+    cd /workspace/libs/paiguard
+    ```
+
+=== "VS Code"
+
+    Install the *Dev Containers extension* and open the `irislab-compose-project` root folder. In the Command Palette, run **Dev Containers: Reopen in Container**. When the workspace opens, start an integrated terminal and move into the pAIguard project:
+
+    ```bash
+    cd /workspace/libs/paiguard
+    ```
+
+From that directory, choose one way to create `.venv`: use `uv` for a locked installation like CI, or use `venv` and `pip` to see the individual steps.
 
 === "uv"
 
-    The following commands creates an *in-project* `.venv`, installs the project and 
-    all of its depencencies defined in the `pyproject.toml`:
+    Create or synchronize the project-local `.venv` using the checked-in lockfile. This installs the project, the development group, and the optional model dependencies:
 
     ```bash
-    uv sync --all-groups
+    uv sync --locked --all-extras
     ```
 
-    > On later runs, `uv sync` updates the `.venv` and only creates it if missing.
+    Use `uv run --no-sync` to run a command in the synchronized environment without activating it.
 
 === "venv + pip"
 
@@ -338,98 +371,83 @@ recommended workflow or `venv + pip` for the traditional workflow.
     python3 -m venv .venv
     ```
 
-    Activate the environment, upgrade `pip`, install the CPU-only PyTorch
-    build, and then install the project from `pyproject.toml`:
+    Activate the environment, upgrade `pip`, and install PyTorch from the CPU index before installing the project with its model extra and development group. Plain `pip` does not use uv's index mapping or lockfile:
 
     ```bash
     source .venv/bin/activate
     python -m pip install --upgrade pip
     python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.2"
-    python -m pip install .
+    python -m pip install --editable '.[models]' --group dev
     ```
+
+From `/workspace/libs/paiguard`, download the Falconsai NSFW classifier and the SigLIP2 model with its violence-detection head. pAIguard uses these models to screen uploaded images for NSFW content and violence before iris analysis:
+
+```bash
+bash ../../.devcontainer/scripts/download-models.sh paiguard
+```
 
 ### Add Additional Packages
 
-Add packages to the project environment and record them in `pyproject.toml`
-when using `uv`:
+The checked-in `dev` group already includes `mypy`. The commands below show how to add it to a project that does not declare it yet.
 
-=== "Update from `pyproject.toml`"
+=== "uv"
 
-    Add the respective package to `dependencies` entry in the `[project]` table:
-
-    ```toml
-    dependencies = [
-        "pydantic>=2.0",
-        "pillow>=10.0",
-        "requests",
-    ]
-    ```
-
-    To synchronize an existing virtual environment with the definition file, update it from project root:
-
-    ```bash
-    uv sync --all-groups
-    ```
-
-=== "Install an additional package"
-
-    Add a runtime package:
-
-    ```bash
-    uv add requests
-    ```
-
-    Add `mypy` to the development dependency group when type checking is needed; this records the tool in `pyproject.toml` without adding it to runtime dependencies:
+    To add `mypy` to a uv project that does not already declare it, run the following in that project's directory. `--dev` records it as a development tool rather than a runtime dependency, and uv updates the lockfile and environment.
 
     ```bash
     uv add --dev mypy
     ```
 
+=== "venv + pip"
+
+    In an activated virtual environment, install `mypy` for that environment:
+
+    ```bash
+    python -m pip install mypy
+    ```
+
+    To make the installation repeatable for other developers, also add `"mypy>=1.13,<3"` to the `dev` list in `[dependency-groups]` so `pip install --group dev` picks it up next time.
+
 ### Run the Project
 
-pAIguard is a library rather than a standalone command-line application. Use
-the [project README](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/projects/proj1_paiguard/README.md) for the usage examples. After installation, verify that the package can be imported from the active environment:
+pAIguard is a library. After installation, verify that you can import it before trying the inference examples in the project README. This check does not need the model weights:
 
 ```bash
-python -c "import paiguard; print(paiguard.__file__)"
+uv run --no-sync python -c 'import paiguard; print(paiguard.__file__)'
 ```
+
+If you chose `venv + pip`, omit `uv run --no-sync` here and in the remaining commands, keeping `.venv` active in the current shell.
 
 ### Inspect the Environment
 
 Show the active prefixes:
 
 ```bash
-python3 -c "import sys; print(sys.prefix); print(sys.base_prefix)"
+uv run --no-sync python -c 'import sys; print(sys.prefix); print(sys.base_prefix)'
 ```
 
-Show where installed packages live:
+Show the directories Python searches for imports:
 
 ```bash
-python3 -c "import paiguard; print(paiguard.__file__)"
-```
-
-Show the folders where the interpreter imports the packages from
-
-```bash
-python3 -c "import sys; print(sys.path)"
+uv run --no-sync python -c 'import sys; print(*sys.path, sep="\n")'
 ```
 
 ### Quality Gates
 
-Run the pAIguard test suite from the project root:
+Run the pAIguard test suite from `/workspace/libs/paiguard` after syncing the environment. These commands use the same tools as the [CI quality gates](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/.github/workflows/scripts/quality-gates.sh):
 
 ```bash
-uv run pytest tests/
+uv run --no-sync python -m pytest
 ```
 
 Lint the project with Ruff:
 
 ```bash
-uv run ruff check .
+uv run --no-sync python -m ruff check .
 ```
 
-Typecheck the pAIguard source with mypy:
+Type-check the pAIguard source with mypy, using the source paths configured in `pyproject.toml`:
 
 ```bash
-uv run mypy src/paiguard
+uv run --no-sync python -m mypy
 ```
