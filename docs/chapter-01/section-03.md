@@ -273,15 +273,15 @@ With the local configuration in place, the Dev Container is ready to start. Choo
 
 === "Dev Containers CLI"
 
-    !!! info "Install the CLI"
-        If the `devcontainer` command is unavailable, see [Install Dev Containers](section-04.md#install-dev-containers).
-
     From the repository root on the host, start the stack and open a shell:
 
     ```bash
     devcontainer up --workspace-folder .
     devcontainer exec --workspace-folder . bash
     ```
+
+    !!! warning "Install the CLI"
+        If the `devcontainer` command is unavailable, see [Install Dev Containers](section-04.md#install-dev-containers).
 
     In the container shell, move into the IrisLab Tools project:
 
@@ -340,11 +340,11 @@ bash ../../.devcontainer/scripts/download-models.sh irislab
 
 ### Add Additional Packages
 
-The checked-in environment already includes `mypy`. The commands below show how to add it to a Conda environment that does not declare it yet.
+In case you add a package that is not declared in the project, use one of these Conda workflows:
 
 === "Update from `environment.yml`"
 
-    Add `- mypy` to the `dependencies` list in `environment.yml`, alongside `pytest` in the checked-in example above. Then synchronize the active environment from the project directory:
+    To add an additional package to the project, add it to the `dependencies` list such as `- mypy` in `environment.yml`. Then run this command from the project directory to update the active Conda environment from the file:
 
     ```bash
     conda env update --file environment.yml --prune
@@ -352,7 +352,7 @@ The checked-in environment already includes `mypy`. The commands below show how 
 
 === "Install an additional package"
 
-    With `irislab` active, add `mypy` from `conda-forge` directly to the environment. This does not update `environment.yml`:
+    To add an additional package such as `mypy` directly to the active `irislab` environment, run this command. It installs the package from `conda-forge` without changing `environment.yml`:
 
     ```bash
     conda install --override-channels --channel conda-forge mypy

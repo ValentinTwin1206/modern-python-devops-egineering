@@ -420,7 +420,7 @@ uv sync --locked --all-extras
 
 === "Python dependencies"
 
-    To add `mypy` to a uv project that does not already declare it, run the following in that project's directory. `--dev` records it as a development tool rather than a runtime dependency, and uv updates the lockfile and environment.
+    To add an additional package to an `uv`-managed project, run this command from the project directory. It records `mypy` in the `dev` dependency group and updates the lockfile and environment:
 
     ```bash
     uv add --dev mypy

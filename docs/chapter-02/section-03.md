@@ -324,15 +324,15 @@ With the local configuration in place, the Dev Container is ready to start. Choo
 
 === "Dev Containers CLI"
 
-    !!! info "Install the CLI"
-        If the `devcontainer` command is unavailable, see [Install Dev Containers](../chapter-01/section-04.md#install-dev-containers).
-
     From the repository root on the host, start the stack and open a shell:
 
     ```bash
     devcontainer up --workspace-folder .
     devcontainer exec --workspace-folder . bash
     ```
+
+    !!! warning "Install the CLI"
+        If the `devcontainer` command is unavailable, see [Install Dev Containers](../chapter-01/section-04.md#install-dev-containers).
 
     In the container shell, move into the IrisLab Tools project:
 

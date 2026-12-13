@@ -327,15 +327,15 @@ With the local configuration in place, the Dev Container is ready to start. Choo
 
 === "Dev Containers CLI"
 
-    !!! info "Install the CLI"
-        If the `devcontainer` command is unavailable, see [Install Dev Containers](section-04.md#install-dev-containers).
-
     From the repository root on the host, start the stack and open a shell:
 
     ```bash
     devcontainer up --workspace-folder .
     devcontainer exec --workspace-folder . bash
     ```
+
+    !!! warning "Install the CLI"
+        If the `devcontainer` command is unavailable, see [Install Dev Containers](section-04.md#install-dev-containers).
 
     In the container shell, move into the pAIguard project:
 
@@ -388,25 +388,11 @@ bash ../../.devcontainer/scripts/download-models.sh paiguard
 
 ### Add Additional Packages
 
-The checked-in `dev` group already includes `mypy`. The commands below show how to add it to a project that does not declare it yet.
+To add an additional package to an `uv`-managed project, run this command from the project directory. It records `mypy` in the `dev` dependency group and updates the lockfile and environment:
 
-=== "uv"
-
-    To add `mypy` to a uv project that does not already declare it, run the following in that project's directory. `--dev` records it as a development tool rather than a runtime dependency, and uv updates the lockfile and environment.
-
-    ```bash
-    uv add --dev mypy
-    ```
-
-=== "venv + pip"
-
-    In an activated virtual environment, install `mypy` for that environment:
-
-    ```bash
-    python -m pip install mypy
-    ```
-
-    To make the installation repeatable for other developers, also add `"mypy>=1.13,<3"` to the `dev` list in `[dependency-groups]` so `pip install --group dev` picks it up next time.
+```bash
+uv add --dev mypy
+```
 
 ### Run the Project
 
@@ -415,8 +401,6 @@ pAIguard is a library. After installation, verify that you can import it before 
 ```bash
 uv run --no-sync python -c 'import paiguard; print(paiguard.__file__)'
 ```
-
-If you chose `venv + pip`, omit `uv run --no-sync` here and in the remaining commands, keeping `.venv` active in the current shell.
 
 ### Inspect the Environment
 
