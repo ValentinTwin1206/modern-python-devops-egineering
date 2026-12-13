@@ -6,7 +6,7 @@ The Conda ecosystem covers dependency management, package building, distribution
 
 ## Applied Project
 
-The applied project is `IrisLab`, a small image-based iris color analysis application. It uses MediaPipe Face Landmarker with a **local machine-learning model** to locate the irises in real photos, then analyzes the extracted pixels with NumPy and CIELAB color space to determine perceptual color features and classify the eye color. The resulting color profile is compared with reference colors using a native C++ library that calculates CIE ΔE color distances and is exposed to Python through `pybind11`. This makes `IrisLab` a good fit for Conda because a single environment manages Python packages, native libraries, compiled C++ code, and local machine-learning dependencies together.
+The applied project is [IrisLab Tools](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/libs/irislab-tools/README.md), a library and command-line tool in `libs/irislab-tools` in the [IrisLab monorepo](https://github.com/ValentinTwin1206/irislab-compose-project/tree/main). It uses MediaPipe Face Landmarker to locate irises in photos and compares the extracted colors against reference colors using a native C++ library exposed to Python through `pybind11`. Conda distributes the Python package and native library together with compatible dependencies.
 
 The recipe produces two Conda packages:
 
@@ -35,7 +35,7 @@ Conda distribution has four primary building blocks. A **package format** stores
 A Conda package is built with a dedicated recipe directory alongside the project source code.
 
 ```text
-{project_root}/
+libs/irislab-tools/
 ├── cpp/
 │   ├── CMakeLists.txt
 │   ├── bindings.cpp
@@ -65,20 +65,16 @@ A Conda package is built with a dedicated recipe directory alongside the project
 
 ### Application Interfaces
 
-The `irislab-tools` Conda package provides both a **Python API** and a **command-line interface (CLI)**. Its Python API exposes functions within its `__init__.py` module, which can be leveraged by services such as the *IrisLab API* and described in more detail in the below [consumer workflow](#consumer-workflow).
+The `irislab-tools` Conda package provides both a **Python API** and a **command-line interface (CLI)**. Its [`__init__.py`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/libs/irislab-tools/src/irislab/__init__.py) defines the public Python interface used by consumers such as the IrisLab API. The `consumer.py` tab shows a standalone example using a sample image from the project directory.
 
 === "`__init__.py`"
 
     ```python
     """IrisLab: iris-color analysis from portrait images."""
 
-    from .analyze import EyeColorDetectionError, ColorAnalysisResult, analyze
+    from .analyze import ColorAnalysisResult, EyeColorDetectionError, analyze
 
-    __all__ = [
-      "EyeColorDetectionError",
-      "ColorAnalysisResult",
-      "analyze"
-    ]
+    __all__ = ["ColorAnalysisResult", "EyeColorDetectionError", "analyze"]
     ```
 
 === "`consumer.py`"
@@ -102,10 +98,10 @@ irislab --image samples/blue-eyes.png
 
 ### Package Recipe
 
-A Conda package is defined by a YAML recipe that declares package identity, source, build behavior, dependencies, tests, and descriptive metadata. `IrisLab` uses a multi-output recipe so the standalone native library and Python package remain separately reusable.
+A Conda recipe declares package identity, source, build steps, dependencies, and tests. The project's [`recipe/meta.yaml`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/libs/irislab-tools/recipe/meta.yaml) uses two outputs so the standalone native library and Python package remain separately reusable.
 
 ```yaml
-{% set version = "0.0.2" %}
+{% set version = "0.0.0" %}
 
 package:
   name: irislab-split
@@ -208,7 +204,6 @@ outputs:
         - pytest
         - python-ruff
         - ruff
-        - mypy
 
       commands:
         - python -m pip install mediapipe==1.3.0
@@ -318,35 +313,45 @@ A `.conda` file is a ZIP container with separate compressed metadata and payload
 
 ### Create the Environment
 
-For the Conda environment and C++ extension build, see [Python Conda Environments](../chapter-01/section-03.md). Its `Dockerfile.devEnv` installs Miniconda with Python 3.x and the compiler toolchain, configures `conda-forge`, and includes the MediaPipe model and project files. Choose the workflow that matches the local `mpe/proj2_irislab` image:
-
-=== "Build and package locally"
-
-    From the `projects/` directory, use `build.sh` to build the packaging image and open a shell:
-
-    ```bash
-    ./build.sh build \
-      --path proj2_irislab/Dockerfile.devEnv
-    ```
-
-=== "Reuse an existing image"
-
-    From the `projects/` directory, create the host directory for package
-    artifacts and run the existing image:
-
-    ```bash
-    mkdir -p proj2_irislab/.build
-    docker run -it \
-      -v "$PWD/proj2_irislab:/app" \
-      -v "$PWD/proj2_irislab/.build:/opt/conda/conda-bld" \
-      mpe/proj2_irislab \
-      /bin/bash
-    ```
-
-Create a separate, named Conda environment `packaging` for the packaging tools, that is stored in Alice's home directory. This separation keeps the *Packaging Workflow* independent from the project's `irislab` environment.
+Before starting the Dev Container, open a host terminal at the root of your local checkout of the IrisLab Stack. On first setup, copy the [`.env.example`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/.env.example) and [`secrets.toml.example`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/services/frontend/.streamlit/secrets.toml.example) to their local filenames. Keep any local configuration files you already have.
 
 ```bash
-conda create --name packaging --channel conda-forge \
+cp .env.example .env
+cp services/frontend/.streamlit/secrets.toml.example services/frontend/.streamlit/secrets.toml
+```
+
+With the local configuration in place, the Dev Container is ready to start. Choose one of the following options: use the Dev Containers CLI from a host terminal or start it from VS Code.
+
+=== "Dev Containers CLI"
+
+    !!! info "Install the CLI"
+        If the `devcontainer` command is unavailable, see [Install Dev Containers](../chapter-01/section-04.md#install-dev-containers).
+
+    From the repository root on the host, start the stack and open a shell:
+
+    ```bash
+    devcontainer up --workspace-folder .
+    devcontainer exec --workspace-folder . bash
+    ```
+
+    In the container shell, move into the IrisLab Tools project:
+
+    ```bash
+    cd /workspace/libs/irislab-tools
+    ```
+
+=== "VS Code"
+
+    Install the *Dev Containers extension* and open the `irislab-compose-project` root folder. In the Command Palette, run **Dev Containers: Reopen in Container**. When the workspace opens, start an integrated terminal and move into the IrisLab Tools project:
+
+    ```bash
+    cd /workspace/libs/irislab-tools
+    ```
+
+Create a separate Conda environment named `packaging` for the packaging tools. This keeps them separate from the `irislab` development environment described in [Python Conda Environments](../chapter-01/section-03.md).
+
+```bash
+conda create --name packaging --override-channels --channel conda-forge \
   pixi=0.85.0 \
   conda-build \
   conda-package-handling
@@ -358,51 +363,43 @@ conda create --name packaging --channel conda-forge \
 
 ### Create the Package
 
-The current recipe and CMake project versions are `0.0.2`. For this practice workflow, the next version is `0.0.3`; update both version sources in this table before building. The recipe applies its version to both Conda outputs, while CMake uses its project version for the native library.
+The recipe and CMake project both declare `0.0.0` on `main`. For this local exercise, set both versions to `0.0.3`. The recipe applies its version to both Conda outputs, while CMake uses its project version for the native library.
 
 | File | Version change |
 |------|----------------|
-| [`recipe/meta.yaml`](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/projects/proj2_irislab/recipe/meta.yaml) | Set the shared `version` variable to `0.0.3` for both Conda outputs. |
-| [`cpp/CMakeLists.txt`](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/projects/proj2_irislab/cpp/CMakeLists.txt) | Set the CMake project version to `0.0.3`. |
+| `recipe/meta.yaml` | Set the shared `version` variable to `0.0.3` for both Conda outputs. |
+| [`cpp/CMakeLists.txt`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/libs/irislab-tools/cpp/CMakeLists.txt) | Set the CMake project version to `0.0.3`. |
 
 Activate the `packaging` environment before running the packaging command:
 
 ```bash
+source /opt/conda/etc/profile.d/conda.sh
 conda activate packaging
 ```
 
-Clear previous Conda build work files from `/tmp/conda-bld`. Any previous
-`0.0.3` package archives are stored in `/opt/conda/conda-bld/0.0.3` (the
-bind-mounted project `.build/0.0.3` folder on the host). The commands clear
-the temporary build root and old archives for this version before rebuilding:
+Use a temporary directory for the build work and a fresh output directory under `.build/` for the package archives:
 
 ```bash
-mkdir -p /tmp/conda-bld /opt/conda/conda-bld/0.0.3
-find "/tmp/conda-bld" -mindepth 1 -delete
-find "/opt/conda/conda-bld" -type f \( \
-  -name 'libirislab-0.0.3-*.conda' -o -name 'irislab-tools-0.0.3-*.conda' \
-\) -delete
+BUILD_ROOT=$(mktemp -d /tmp/irislab-conda-build.XXXXXX)
+mkdir -p "$PWD/.build"
+PACKAGE_DIR=$(mktemp -d "$PWD/.build/0.0.3.XXXXXX")
 ```
 
-From the project root, run the standalone `conda-build` command to read `recipe/meta.yaml`. It builds `libirislab` first, then builds `irislab-tools`, which contains the Python package and the `_native` extension compiled with CMake and linked against `libirislab`. The `--channel conda-forge` option supplies the build dependencies. The recipe targets Python 3.x to match the [IrisLab API](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/projects/proj3_irislab_api).
+From `/workspace/libs/irislab-tools`, run `conda-build` to read `recipe/meta.yaml`. It builds `libirislab` first, then builds `irislab-tools` and links its `_native` extension against that library. The recipe targets Python 3.14 to match the [IrisLab API](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/services/api/README.md).
 
 ```bash
 conda-build recipe/ \
+  --override-channels \
   --channel conda-forge \
-  --croot /tmp/conda-bld \
-  --output-folder /opt/conda/conda-bld/0.0.3
+  --croot "$BUILD_ROOT" \
+  --output-folder "$PACKAGE_DIR"
 ```
 
-Conda-build keeps its temporary work files under `/tmp/conda-bld` and writes
-the finished archives to `/opt/conda/conda-bld/0.0.3`. Because that directory
-is inside the bind mount, the host can access the archives under
-`projects/proj2_irislab/.build/0.0.3/` without an extra copy step.
+Conda-build writes the finished archives under `$PACKAGE_DIR`. Because it is inside the mounted workspace, the host can also find the archives under `libs/irislab-tools/.build/` in its checkout. Keep the same shell for the commands below so `$PACKAGE_DIR` remains set.
 
 ```bash
-find /opt/conda/conda-bld/0.0.3 -type f -name '*.conda' -print
+find "$PACKAGE_DIR" -type f -name '*.conda' -print
 ```
-
-The host can then access them under `projects/proj2_irislab/.build/0.0.3/`.
 
 - `libirislab`: Provides the standalone native C++ library and public header.
 - `irislab-tools`: Provides the Python package, CLI, and pybind11 extension.
@@ -416,7 +413,7 @@ The two archives have different payloads and dependency metadata, so inspect the
     Resolve the native package created in the previous step:
 
     ```bash
-    LIBIRISLAB_PKG="$(find "/opt/conda/conda-bld/0.0.3" -type f -name 'libirislab-0.0.3-*.conda' -print -quit)"
+    LIBIRISLAB_PKG="$(find "$PACKAGE_DIR" -type f -name 'libirislab-0.0.3-*.conda' -print -quit)"
     ```
 
     List the package contents:
@@ -437,7 +434,7 @@ The two archives have different payloads and dependency metadata, so inspect the
     Resolve the Python package created in the previous step:
 
     ```bash
-    IRISLAB_TOOLS_PKG="$(find "/opt/conda/conda-bld/0.0.3" -type f -name 'irislab-tools-0.0.3-*.conda' -print -quit)"
+    IRISLAB_TOOLS_PKG="$(find "$PACKAGE_DIR" -type f -name 'irislab-tools-0.0.3-*.conda' -print -quit)"
     ```
 
     List the package contents:
@@ -456,16 +453,7 @@ The two archives have different payloads and dependency metadata, so inspect the
 ### Publish the Package (Do not Reproduce)
 
 !!! warning "Do not reproduce this upload"
-    Uploading the package is shown to demonstrate a complete packaging workflow; students should not reproduce the upload. Typically, a CI pipeline with comprehensive quality gates, version bumps, and release checks is responsible for uploading a package to its target registry. You can build and inspect the artifacts locally. The project's `Dockerfile.devEnv` provides the tools needed for that workflow.
-
-The two Conda packages `libirislab-*.conda` and `irislab-tools-*.conda` are published to the public Conda channel `valentintwin1206/irislab` hosted at `https://prefix.dev`. Inside the development container, verify that both built packages are present:
-
-```bash
-LIBIRISLAB_PKG="$(find /opt/conda/conda-bld/0.0.3 -type f -name 'libirislab-0.0.3-*.conda' -print -quit)"
-IRISLAB_TOOLS_PKG="$(find /opt/conda/conda-bld/0.0.3 -type f -name 'irislab-tools-0.0.3-*.conda' -print -quit)"
-test -n "$LIBIRISLAB_PKG" && test -n "$IRISLAB_TOOLS_PKG"
-printf 'Built packages:\n%s\n%s\n' "$LIBIRISLAB_PKG" "$IRISLAB_TOOLS_PKG"
-```
+    Uploading the Conda packages is shown to demonstrate a complete packaging workflow; students should not reproduce the upload. In practice, CI pipelines typically automate package publishing and run extensive quality gates before release, including tests, linting, and integration checks.
 
 The package upload is handled via `pixi`, a package and environment manager in the Conda ecosystem. Pixi requires an API key for `prefix.dev` to authenticate uploads and reads it from `PREFIX_API_KEY`. Enter the channel-scoped token without echoing it, then export it to the local environment:
 
@@ -475,40 +463,64 @@ printf '\n'
 export PREFIX_API_KEY
 ```
 
-Upload both package artifacts together so consumers can resolve the native library dependency:
+Upload `libirislab` before `irislab-tools` because the tools package depends on the native library. In each tab, first verify the built artifact, then upload it to the public `valentintwin1206/irislab` channel on `https://prefix.dev`:
 
-```bash
-LIBIRISLAB_PKG="$(find /opt/conda/conda-bld/0.0.3 -type f -name 'libirislab-0.0.3-*.conda' -print -quit)"
-IRISLAB_TOOLS_PKG="$(find /opt/conda/conda-bld/0.0.3 -type f -name 'irislab-tools-0.0.3-*.conda' -print -quit)"
-test -n "$LIBIRISLAB_PKG" && test -n "$IRISLAB_TOOLS_PKG"
-pixi upload prefix --channel valentintwin1206/irislab \
-    "$LIBIRISLAB_PKG" \
-    "$IRISLAB_TOOLS_PKG"
-```
+=== "libirislab"
+
+    Find and verify the built native-library package:
+
+    ```bash
+    LIBIRISLAB_PKG="$(find "$PACKAGE_DIR" -type f -name 'libirislab-0.0.3-*.conda' -print -quit)"
+    test -n "$LIBIRISLAB_PKG"
+    printf 'Built package:\n%s\n' "$LIBIRISLAB_PKG"
+    ```
+
+    Upload the package:
+
+    ```bash
+    pixi upload prefix --channel valentintwin1206/irislab "$LIBIRISLAB_PKG"
+    ```
+
+=== "irislab-tools"
+
+    Find and verify the built tools package:
+
+    ```bash
+    IRISLAB_TOOLS_PKG="$(find "$PACKAGE_DIR" -type f -name 'irislab-tools-0.0.3-*.conda' -print -quit)"
+    test -n "$IRISLAB_TOOLS_PKG"
+    printf 'Built package:\n%s\n' "$IRISLAB_TOOLS_PKG"
+    ```
+
+    After uploading `libirislab`, upload the tools package:
+
+    ```bash
+    pixi upload prefix --channel valentintwin1206/irislab "$IRISLAB_TOOLS_PKG"
+    ```
 
 Verify that both practice packages are indexed with version `0.0.3` in the public Conda channel by running the following:
 
 ```bash
-curl -fsSL https://prefix.dev/valentintwin1206/irislab/linux-64/repodata.json | jq
+conda search --override-channels --channel https://prefix.dev/valentintwin1206/irislab 'libirislab=0.0.3'
+conda search --override-channels --channel https://prefix.dev/valentintwin1206/irislab 'irislab-tools=0.0.3'
 ```
 
 ## Consumer Workflow
 
 ### Install the Package
 
-Create a consumer project directory:
+In the Dev Container, create a separate example consumer project in your home directory:
 
 ```bash
-mkdir irislab-consumer
+mkdir -p "$HOME/irislab-consumer"
 ```
 
 Move into the consumer project:
 
 ```bash
-cd irislab-consumer
+cd "$HOME/irislab-consumer"
 ```
 
-Define the project environment in `environment.yml`:
+Create this consumer `environment.yml` to install the published release:
 
 ```yaml
 name: irislab-consumer
@@ -520,32 +532,40 @@ channels:
 
 dependencies:
   - python=3.14
-  - irislab-tools=0.0.3
+  - irislab-tools=0.0.2
   - pip
   - pip:
       - mediapipe==1.3.0
 ```
 
-Create the environment:
+To install the published release, create the environment from that file:
 
 ```bash
 conda env create --file environment.yml
 ```
 
+To try the two packages from the local exercise instead, use the same shell in which you built them, with `packaging` still active and `$PACKAGE_DIR` set. Index the build output as a local channel, replace its public channel URL with `file://$PACKAGE_DIR` in the consumer `environment.yml` (using the expanded absolute path), and change the `irislab-tools` pin to `0.0.3`. Then run `conda env create --file environment.yml` instead of creating the published-release environment:
+
+```bash
+mkdir -p "$PACKAGE_DIR/noarch"
+conda index "$PACKAGE_DIR"
+printf 'file://%s\n' "$PACKAGE_DIR"
+```
+
 Activate the environment:
 
 ```bash
+source /opt/conda/etc/profile.d/conda.sh
 conda activate irislab-consumer
 ```
 
-Download the model and set its path:
+Download the model with the shared [model download script](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/.devcontainer/scripts/download-models.sh) and copy a sample image into the consumer project:
 
 ```bash
-mkdir -p models && \
-  curl -fL \
-    https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task \
-    -o models/face_landmarker.task && \
-  export IRISLAB_MODEL_PATH="$PWD/models/face_landmarker.task"
+bash /workspace/.devcontainer/scripts/download-models.sh irislab
+export IRISLAB_MODEL_PATH=/workspace/.devcontainer/models/face_landmarker.task
+mkdir -p samples
+cp /workspace/libs/irislab-tools/samples/blue-eyes.png samples/
 ```
 
 ### Use the Package

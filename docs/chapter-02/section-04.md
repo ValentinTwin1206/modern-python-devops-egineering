@@ -4,7 +4,7 @@ Python containers package an application with its code, dependencies, and the op
 
 ## Applied Project
 
-The applied project is the `IrisLab API`, a FastAPI service that integrates [`irislab`](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/projects/proj2_irislab/README.md) iris-color analysis with [`paiguard`](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/projects/proj1_paiguard/README.md) image moderation and exposes the combined workflow over HTTP. It screens each uploaded image with `paiguard` before passing it to `irislab`, making the functionality available as a web service rather than a command-line-only workflow. Since it serves HTTP requests and depends on a consistent runtime, the API is a good fit for OCI-container deployment. Its container image packages the API with Python, the scientific libraries, the native extension, and the local model files used by `irislab` and `paiguard`.
+The applied project is the [IrisLab API](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/services/api/README.md), a FastAPI service in `services/api` in the [IrisLab monorepo](https://github.com/ValentinTwin1206/irislab-compose-project/tree/main). It moderates uploaded images with [pAIguard](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/libs/paiguard/README.md) before passing them to [IrisLab Tools](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/libs/irislab-tools/README.md) for color analysis. The OCI image packages the API with Python, the scientific libraries, the native extension, and the local model files.
 
 ## Building Blocks
 
@@ -33,8 +33,9 @@ At a high level, container distribution is built around the following **building
 The API layout separates HTTP routes, response schemas, application services, and container configuration:
 
 ```text
-proj3_irislab_api/
+services/api/
 ├── Dockerfile
+├── Dockerfile.local
 ├── pyproject.toml
 ├── uv.lock
 ├── src/irislab_api/
@@ -53,24 +54,20 @@ proj3_irislab_api/
 
 ### Application Interfaces
 
-A web API exposes an application's functionality over HTTP so other programs can call it across a network. It defines endpoints, HTTP methods, request data, and responses. In this project, FastAPI route decorators map Python functions to endpoints; for example, `@router.get` defines a read operation and `@router.post` defines an image-analysis operation. This network-facing interface complements a Python package API.
+A web API exposes an application's functionality over HTTP. FastAPI route decorators map Python functions to endpoints. This excerpt from [`analysis.py`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/services/api/src/irislab_api/api/routes/analysis.py) shows the route that returns the library's reference colors:
 
 ```python
-from fastapi import APIRouter
-
-router = APIRouter()
-
-
-@router.get("/reference-colors")
-def reference_colors():
-    return [{"name": "blue", "lab": [32.3, 10.1, -45.2]}]
+@router.get("/reference-colors", response_model=list[ReferenceColor])
+def reference_colors() -> tuple:
+    return REFERENCE_COLORS
 ```
 
-After the API is running, consumers can call its endpoints from a terminal. The health endpoint checks that the service responds, while the analysis endpoint accepts an image as multipart form data and requires an access token:
+After the API is running, consumers can check its health without a token. The reference-colors and analysis endpoints require a bearer token. Replace `<access-token>` with a valid token from the configured OIDC provider:
 
 ```bash
 curl -f http://127.0.0.1:8080/health/live
-curl -f http://127.0.0.1:8080/api/v1/reference-colors
+curl -f -H "Authorization: Bearer <access-token>" \
+  http://127.0.0.1:8080/api/v1/reference-colors
 curl -f \
   -H "Authorization: Bearer <access-token>" \
   -F 'image=@portrait.png' \
@@ -81,7 +78,7 @@ curl -f \
 
 An OCI image is assembled from a build recipe, commonly called a `Dockerfile` or `Containerfile`, whose instructions the container manager uses to create filesystem layers and image configuration. 
 
-The IrisLab API `Dockerfile` builds a **multi-stage image** around a Conda `irislab` environment and a uv-managed `irislab-api` environment. Both stages use `mambaorg/micromamba:2.10.0`; the build stage also uses uv 0.13.3. The current dependencies are Python 3.14, `irislab-tools=0.0.2` (which brings in `libirislab=0.0.2`), and MediaPipe 1.3.0. The API virtual environment shares Conda's Python and system packages. The separate Dev Container uses `mcr.microsoft.com/devcontainers/base:ubuntu-26.04`, runs as `alice`, and uses Docker-outside-of-Docker to forward the host Docker socket. The listing below shows the completed package installation, model verification, and uv environment setup.
+The API's [`Dockerfile`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/services/api/Dockerfile) builds a **multi-stage image** using `mambaorg/micromamba:2.10.0`. It installs the published IrisLab Tools Conda package and uses `uv` to install the API's locked Python dependencies. The virtual environment uses Conda's Python and can import its packages. Compose uses this recipe by default; [`Dockerfile.local`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/services/api/Dockerfile.local) builds the libraries from the checkout when testing unreleased changes.
 
 ```dockerfile
 # 
@@ -102,37 +99,47 @@ RUN micromamba config prepend channels conda-forge \
     && micromamba config set channel_priority strict
 
 # Install IrisLab and MediaPipe:
-#   - installs IrisLab 0.0.2 from the configured prefix.dev channel
 #   - creates a Conda environment for IrisLab and MediaPipe
+#   - installs irislab-tools and its native C++ dependency
 #   - includes libglib for MediaPipe's PyPI OpenCV wheel
 #   - installs MediaPipe and resolves its Python dependencies with pip
+ARG PYTHON_VERSION=3.14
+ARG IRISLAB_TOOLS_VERSION=0.0.2
 RUN micromamba create \
     --yes \
     --prefix /opt/conda/envs/irislab \
-        python=3.14 \
-        irislab-tools=0.0.2 \
+        python=${PYTHON_VERSION} \
+        irislab-tools=${IRISLAB_TOOLS_VERSION} \
         libglib \
         pip \
     && /opt/conda/envs/irislab/bin/python -m pip install \
         mediapipe==1.3.0 \
-    && micromamba clean --all --yes
+        && micromamba clean --all --yes
 
-# Install curl via conda to download the runtime models.
+# Install curl via conda:
+#   - adds curl to the build stage's base Conda environment
+#   - downloads and verifies the Face Landmarker model for the runtime image
 RUN micromamba install \
     --yes \
     --name base \
     --channel conda-forge curl \
     && micromamba clean --all --yes
 
-# Download and verify the MediaPipe Face Landmarker model.
+#
+# Download the MediaPipe Face Landmarker model used by iris.py.
+#
 ARG MEDIAPIPE_FACE_LANDMARKER_URL=https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
 RUN mkdir -p /opt/irislab \
-    && /opt/conda/bin/curl -fsSL "${MEDIAPIPE_FACE_LANDMARKER_URL}" \
-        -o /opt/irislab/face_landmarker.task \
-    && echo '64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff  /opt/irislab/face_landmarker.task' \
-        | sha256sum -c -
+  && /opt/conda/bin/curl -fsSL "${MEDIAPIPE_FACE_LANDMARKER_URL}" \
+    -o /opt/irislab/face_landmarker.task \
+  && echo '64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff  /opt/irislab/face_landmarker.task' | sha256sum -c -
 
-# Download and verify pAIguard's pinned model files.
+#
+# Download the Falconsai NSFW classifier used by pAIguard.
+#
+# The model is stored outside the Python source tree and inference runs
+# locally inside the container.
+#
 RUN mkdir -p /opt/irislab/paiguard/falconsai-nsfw \
   && /opt/conda/bin/curl -fsSL \
     https://huggingface.co/Falconsai/nsfw_image_detection/resolve/96cb0d0342c7afb80cab76ecc58b265fa44da256/config.json \
@@ -147,6 +154,12 @@ RUN mkdir -p /opt/irislab/paiguard/falconsai-nsfw \
     -o /opt/irislab/paiguard/falconsai-nsfw/model.safetensors \
   && echo '97b2ce64ec146884b37f98ee7944ca4891aa72f6827dc0cb10684a1cbecd5830  /opt/irislab/paiguard/falconsai-nsfw/model.safetensors' | sha256sum -c -
 
+#
+# Download the SigLIP2 image encoder used by pAIguard.
+#
+# The model is stored outside the Python source tree and inference runs
+# locally inside the container.
+#
 RUN mkdir -p /opt/irislab/paiguard/siglip2-base \
   && /opt/conda/bin/curl -fsSL \
     https://huggingface.co/google/siglip2-base-patch16-256/resolve/3f9f96cb90da5dbc758b01813f2f6f1aee24c1ab/config.json \
@@ -161,6 +174,12 @@ RUN mkdir -p /opt/irislab/paiguard/siglip2-base \
     -o /opt/irislab/paiguard/siglip2-base/model.safetensors \
   && echo '6125cacc01fa93bdc98a0c5101cefcd69b2ed1f8ab4f38d86f4ad5984f5dc863  /opt/irislab/paiguard/siglip2-base/model.safetensors' | sha256sum -c -
 
+#
+# Download the SigLIP2 violence head used by pAIguard.
+#
+# The model is stored outside the Python source tree and inference runs
+# locally inside the container.
+#
 RUN mkdir -p /opt/irislab/paiguard/siglip2-heads \
   && /opt/conda/bin/curl -fsSL \
     https://huggingface.co/khasinski/siglip2-moderation-heads/resolve/b88fe03369e3dc6aa9887cd3b4cd3e9b7cf76ee5/violence_head.onnx \
@@ -171,8 +190,14 @@ RUN mkdir -p /opt/irislab/paiguard/siglip2-heads \
     -o /opt/irislab/paiguard/siglip2-heads/violence_head.onnx.data \
   && echo '433df42d2b884d598a65f41d1cb16e2c44b60000f0f46da6b7c380f3851ce2ef  /opt/irislab/paiguard/siglip2-heads/violence_head.onnx.data' | sha256sum -c -
 
+# Use /app as the project directory so later relative paths, such as src, resolve
+# from this location.
 WORKDIR /app
 
+# Configure uv:
+#   - keeps uv-managed packages separate from Conda
+#   - uses Conda's Python instead of downloading another interpreter
+#   - copies packages into the environment
 ENV UV_PROJECT_ENVIRONMENT=/opt/irislab-api-venv \
     UV_PYTHON_DOWNLOADS=never \
     UV_LINK_MODE=copy
@@ -180,12 +205,14 @@ ENV UV_PROJECT_ENVIRONMENT=/opt/irislab-api-venv \
 COPY pyproject.toml uv.lock ./
 COPY src ./src
 
-# Use Conda's Python and expose IrisLab and MediaPipe to the API environment.
 RUN uv venv "${UV_PROJECT_ENVIRONMENT}" \
     --python /opt/conda/envs/irislab/bin/python \
     --system-site-packages
 
-# Install the API and locked production dependencies, including pAIguard from PyPI.
+# Install 'irislab-api':
+#   - installs the production dependencies recorded in uv.lock
+#   - leaves the lockfile unchanged and skips development dependencies
+#   - checks that installed package requirements are compatible
 RUN uv sync \
     --locked \
     --no-dev \
@@ -197,8 +224,10 @@ RUN uv sync \
 # # # # # #
 FROM mambaorg/micromamba:2.10.0 AS runtime
 
+# Root is needed to copy the environment and model into system-owned paths.
 USER root
 
+# Use the prepared Conda environment and configure the application runtime.
 ENV PATH="/opt/irislab-api-venv/bin:/opt/conda/envs/irislab/bin:${PATH}" \
     LD_LIBRARY_PATH=/opt/conda/envs/irislab/lib \
     PYTHONUNBUFFERED=1 \
@@ -206,11 +235,17 @@ ENV PATH="/opt/irislab-api-venv/bin:/opt/conda/envs/irislab/bin:${PATH}" \
     IRISLAB_MODEL_PATH=/opt/irislab/face_landmarker.task \
     PAIGUARD_MODEL_DIR=/opt/irislab/paiguard
 
+# Copy the runtime components from the build stage:
+#   - the Conda environment
+#   - the uv environment containing the installed API
+#   - the Face Landmarker model
+#   - the PaiGuard moderation models
 COPY --from=build /opt/conda/envs/irislab /opt/conda/envs/irislab
 COPY --from=build /opt/irislab-api-venv /opt/irislab-api-venv
 COPY --from=build /opt/irislab/face_landmarker.task /opt/irislab/face_landmarker.task
 COPY --from=build /opt/irislab/paiguard /opt/irislab/paiguard
 
+# Run the API as the unprivileged user provided by the base image.
 USER $MAMBA_USER
 WORKDIR /app
 EXPOSE 8080
@@ -230,7 +265,7 @@ CMD ["uvicorn", "irislab_api.main:app", "--host", "0.0.0.0", "--port", "8080"]
 
 OCI container images follow the [OCI Image Format Specification](https://github.com/opencontainers/image-spec/blob/main/spec.md), which defines how image manifests, metadata, configuration, and filesystem layers are structured and exchanged. Because they follow an open standard, OCI images can be created, stored, and consumed by different container tools such as *Docker*, *Podman*, etc.
 
-On a host machine, an OCI image is not stored as one ordinary project file. It is persisted through the container manager's internal storage logic, which manages image metadata, shared filesystem layers, and writable container layers. To inspect or move that content as a file, use a dedicated export format such as the [**OCI image-layout TAR archive**](#inspect-the-package), [**Docker image TAR archive**](#inspect-the-package) or as a flat filesystem archive from a container (`docker export`).
+On a host machine, Docker stores images as metadata and shared filesystem layers. To inspect or move an image as a file, use an [OCI image-layout TAR archive](#inspect-the-package) or a Docker image TAR archive. A flat filesystem archive from `docker export` contains a container's files, not its image metadata.
 
 ## Tradeoffs
 
@@ -252,22 +287,42 @@ On a host machine, an OCI image is not stored as one ordinary project file. It i
 
 ### Create the Environment
 
-!!! info "Development Environment"
-    The development environment is provided inside a fully-equipped *Dev Container*. The `devcontainer` command is required on the Linux host to create and manage the development environment. Check whether the command is available, otherwise follow the [installation guide](./../chapter-01/section-04.md#install-dev-containers).
-
-From the repository's `projects/` directory, start the project Dev Container:
+Before starting the Dev Container, open a host terminal at the root of your local checkout of the IrisLab Stack. On first setup, copy the [`.env.example`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/.env.example) and [`secrets.toml.example`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/services/frontend/.streamlit/secrets.toml.example) to their local filenames. Keep any local configuration files you already have.
 
 ```bash
-devcontainer up --workspace-folder proj3_irislab_api
+cp .env.example .env
+cp services/frontend/.streamlit/secrets.toml.example services/frontend/.streamlit/secrets.toml
 ```
 
-Open a shell in the container:
+With the local configuration in place, the Dev Container is ready to start. Choose one of the following options: use the Dev Containers CLI from a host terminal or start it from VS Code.
 
-```bash
-devcontainer exec --workspace-folder proj3_irislab_api bash
-```
+=== "Dev Containers CLI"
 
-The Dev Container runs as `alice`. Its *Docker-outside-of-Docker (DooD)* feature mounts the host Docker socket and provides the Docker CLI, so builds run on the host daemon and do not require a nested daemon or `--privileged`. Verify Docker access:
+    !!! info "Install the CLI"
+        If the `devcontainer` command is unavailable, see [Install Dev Containers](../chapter-01/section-04.md#install-dev-containers).
+
+    From the repository root on the host, start the stack and open a shell:
+
+    ```bash
+    devcontainer up --workspace-folder .
+    devcontainer exec --workspace-folder . bash
+    ```
+
+    In the container shell, move into the IrisLab API project:
+
+    ```bash
+    cd /workspace/services/api
+    ```
+
+=== "VS Code"
+
+    Install the *Dev Containers extension* and open the `irislab-compose-project` root folder. In the Command Palette, run **Dev Containers: Reopen in Container**. When the workspace opens, start an integrated terminal and move into the IrisLab API project:
+
+    ```bash
+    cd /workspace/services/api
+    ```
+
+Use the Dev Container to inspect or edit the API sources. For the image build, use a separate terminal at the repository root on the host and verify Docker access there:
 
 ```bash
 docker version
@@ -275,25 +330,29 @@ docker version
 
 ### Create the Package
 
-Build the API image with tag `0.0.3`, then publish that same image as both `0.0.3` and `latest`. The API package version and dependency versions are independent: pAIguard is pinned to `0.0.2`, and the IrisLab Conda packages are pinned to `0.0.2`.
-
-| File | Version change |
-|------|----------------|
-| [`pyproject.toml`](../../projects/proj3_irislab_api/pyproject.toml) | API package version is `0.0.2`. |
-| [`src/irislab_api/main.py`](../../projects/proj3_irislab_api/src/irislab_api/main.py) | Set FastAPI application version to `0.0.3`. |
-| [`uv.lock`](../../projects/proj3_irislab_api/uv.lock) | Lock dependencies; pAIguard `0.0.2` resolves through PyPI. |
-
-The same `Dockerfile` can produce different output formats depending on the build command. The first workflow creates a normal local image managed by Docker, while the second creates a portable OCI image archive as a file on disk.
+Build the API image with the local exercise tag `0.0.3`. The tag is independent of the Python package version. The Dockerfile uses the checked-in [`pyproject.toml`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/services/api/pyproject.toml) and [`uv.lock`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/services/api/uv.lock) to install the API and pAIguard `0.0.2`; the default IrisLab Tools version is also `0.0.2`. To make the exercise version appear in OpenAPI metadata, set the FastAPI application version in [`src/irislab_api/main.py`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/services/api/src/irislab_api/main.py) to `0.0.3` before building. This is optional for building the image.
 
 === "Classical container image"
 
-    This command builds the image from the API `Dockerfile`, stores the resulting image layers and metadata in Docker's local image store, and assigns the tag `irislab-api:0.0.3`.
+    Build the API image from the `Dockerfile` and store it in Docker's local image store.
 
-    ```bash
-    docker build -t irislab-api:0.0.3 .
-    docker tag irislab-api:0.0.3 irislab-api:latest
-    ```
-    
+    === "amd64"
+
+        The AMD64 build uses the `irislab-api:0.0.3` tag and also tags it as `irislab-api:latest`.
+
+        ```bash
+        docker build --platform linux/amd64 -t irislab-api:0.0.3 services/api
+        docker tag irislab-api:0.0.3 irislab-api:latest
+        ```
+
+    === "arm64"
+
+        The ARM64 build uses the planned `irislab-api:0.0.3-arm64` tag.
+
+        ```bash
+        docker build --platform linux/arm64 -t irislab-api:0.0.3-arm64 services/api
+        ```
+
     List local container images to confirm that the build produced the tagged image:
 
     ```bash
@@ -302,13 +361,25 @@ The same `Dockerfile` can produce different output formats depending on the buil
 
 === "OCI image archive"
 
-    This command uses BuildKit through `docker buildx` to write the image as an OCI image layout archive. The archive contains OCI metadata and content-addressed blobs, but it is not loaded into Docker's local image store unless you import it later.
+    Use BuildKit through `docker buildx` to write an OCI image-layout archive. Use a Buildx builder that supports the OCI exporter (for example, one using the `docker-container` driver). The output filename identifies the target platform.
 
-    ```bash
-    docker buildx build \
-      --output type=oci,dest=irislab-api-0.0.3.tar \
-      .
-    ```
+    === "amd64"
+
+        ```bash
+        docker buildx build \
+          --platform linux/amd64 \
+          --output type=oci,dest=irislab-api-0.0.3-amd64.tar \
+          services/api
+        ```
+
+    === "arm64"
+
+        ```bash
+        docker buildx build \
+          --platform linux/arm64 \
+          --output type=oci,dest=irislab-api-0.0.3-arm64.tar \
+          services/api
+        ```
 
 ### Inspect the Package
 
@@ -318,30 +389,54 @@ The inspection command depends on the output format created in the previous step
 
     Inspect the metadata that Docker stores for the local image tag:
 
-    ```bash
-    docker inspect irislab-api:0.0.3
-    ```
+    === "amd64"
+
+        ```bash
+        docker inspect irislab-api:0.0.3
+        ```
+
+    === "arm64"
+
+        ```bash
+        docker inspect irislab-api:0.0.3-arm64
+        ```
 
     The output includes the image ID, content digests, environment variables, entry point, exposed ports, platform, and layer metadata that Docker uses to create containers from the image.
 
-    Show the image layer history and the Dockerfile instruction associated with each layer:
+    Additionally, you can show the image layer history and the Dockerfile instruction associated with each layer:
 
-    ```bash
-    docker history irislab-api:0.0.3
-    ```
+    === "amd64"
+
+        ```bash
+        docker history irislab-api:0.0.3
+        ```
+
+    === "arm64"
+
+        ```bash
+        docker history irislab-api:0.0.3-arm64
+        ```
 
 === "OCI image archive"
 
     Inspect the archive created by `docker buildx build --output type=oci` by listing the files inside the TAR archive:
 
-    ```bash
-    tar -tf irislab-api-0.0.3.tar
-    ```
+    === "amd64"
 
-    The exported OCI archive has a structure similar to this:
+        ```bash
+        tar -tf irislab-api-0.0.3-amd64.tar
+        ```
+
+    === "arm64"
+
+        ```bash
+        tar -tf irislab-api-0.0.3-arm64.tar
+        ```
+
+    Either OCI archive has a structure similar to this:
 
     ```text
-    irislab-api-0.0.3.tar
+    irislab-api-0.0.3-<platform>.tar
     ├── blobs/
     │   └── sha256/
     │       ├── <digest> (manifest JSON)
@@ -359,9 +454,9 @@ The inspection command depends on the output format created in the previous step
 ### Publish the Package (Do not Reproduce)
 
 !!! warning "Do not reproduce this upload"
-    Uploading the image is shown to demonstrate a complete packaging workflow; students should not reproduce the upload. Typically, a CI pipeline with comprehensive quality gates, version bumps, and release checks is responsible for uploading a package or image to its target registry. You can build and inspect the artifacts locally.
+    Uploading the image is shown to demonstrate a complete packaging workflow; students should not reproduce the upload. In practice, CI pipelines typically automate package publishing and run extensive quality gates before release, including tests, linting, and integration checks.
 
-The `irislab-api` OCI image is published to the public Docker Hub repository [`pravilicious89/irislab-api`](https://hub.docker.com/r/pravilicious89/irislab-api) with the tags `0.0.3` and `latest`. Inside the development container, verify that the local image and both tags are present before uploading:
+The following example demonstrates publishing to the public Docker Hub repository [`pravilicious89/irislab-api`](https://hub.docker.com/r/pravilicious89/irislab-api). On the host, verify that the local Docker image is present before uploading:
 
 ```bash
 docker image ls irislab-api
@@ -381,26 +476,57 @@ Published images are addressed by a repository and tag, such as `python:3.12-sli
 
 Tag the local image with the Docker Hub repository path:
 
-```bash
-docker tag irislab-api:0.0.3 docker.io/pravilicious89/irislab-api:0.0.3
-docker tag irislab-api:0.0.3 docker.io/pravilicious89/irislab-api:latest
-```
+=== "amd64"
 
-Then upload the tagged image:
+    The AMD64 image uses the `0.0.3` and `latest` tags.
 
-```bash
-docker push docker.io/pravilicious89/irislab-api:0.0.3
-```
+    ```bash
+    docker tag irislab-api:0.0.3 docker.io/pravilicious89/irislab-api:0.0.3
+    docker tag irislab-api:0.0.3 docker.io/pravilicious89/irislab-api:latest
+    ```
+
+    Then upload the selected platform's tags:
+
+    ```bash
+    docker push docker.io/pravilicious89/irislab-api:0.0.3
+    docker push docker.io/pravilicious89/irislab-api:latest
+    ```
+
+=== "arm64"
+
+    The ARM64 image uses the planned `0.0.3-arm64` tag.
+
+    ```bash
+    docker tag irislab-api:0.0.3-arm64 docker.io/pravilicious89/irislab-api:0.0.3-arm64
+    ```
+
+    Then upload the selected platform's tags:
+
+    ```bash
+    docker push docker.io/pravilicious89/irislab-api:0.0.3-arm64
+    ```
 
 ## Consumer Workflow
 
 ### Install the Container
 
-Pull the published API image:
+From a host terminal, pull the published API image and select it for the run command. The registry currently has no ARM64 image; `0.0.2-arm64` is a planned tag and is not pullable yet.
 
-```bash
-docker pull docker.io/pravilicious89/irislab-api:0.0.2
-```
+=== "amd64"
+
+    ```bash
+    API_IMAGE=docker.io/pravilicious89/irislab-api:0.0.2
+    docker pull --platform linux/amd64 "$API_IMAGE"
+    ```
+
+=== "arm64"
+
+    ```bash
+    API_IMAGE=docker.io/pravilicious89/irislab-api:0.0.2-arm64
+    docker pull --platform linux/arm64 "$API_IMAGE"
+    ```
+
+To try a locally built image instead, set `API_IMAGE` to `irislab-api:0.0.3` for AMD64 or `irislab-api:0.0.3-arm64` for the planned ARM64 image, then skip the pull. For either image, use an external MongoDB server and OIDC provider reachable from the container. Replace the example connection settings below with your deployment's values.
 
 Set the MongoDB connection:
 
@@ -411,7 +537,8 @@ export MONGODB_URI="mongodb://..." MONGODB_DATABASE="irislab"
 Set the OIDC issuer and JWKS URL:
 
 ```bash
-export OIDC_ISSUER_URL="https://..." OIDC_JWKS_URL="https://.../.well-known/jwks.json"
+export OIDC_ISSUER_URL="https://login.example.org/realms/iris-analysis"
+export OIDC_JWKS_URL="https://login.example.org/realms/iris-analysis/protocol/openid-connect/certs"
 ```
 
 Set audience and role when required by your identity provider:
@@ -428,33 +555,47 @@ export IRISLAB_API_NSFW_THRESHOLD="0.70" IRISLAB_API_VIOLENCE_THRESHOLD="0.75"
 
 ### Run the Container
 
-Start the API with the configured environment:
+Start the API with the configured environment. This example uses host port `8082` so it can run alongside the Compose API on `8080`. Choose the same platform as the image selected above:
 
-```bash
-docker run --rm -p 8080:8080 \
-  -e MONGODB_URI -e MONGODB_DATABASE \
-  -e OIDC_ISSUER_URL -e OIDC_JWKS_URL \
-  -e OIDC_AUDIENCE -e OIDC_REQUIRED_ROLE \
-  -e IRISLAB_API_NSFW_THRESHOLD -e IRISLAB_API_VIOLENCE_THRESHOLD \
-  docker.io/pravilicious89/irislab-api:0.0.2
-```
+=== "amd64"
+
+    ```bash
+    docker run --rm --platform linux/amd64 -p 127.0.0.1:8082:8080 \
+      -e MONGODB_URI -e MONGODB_DATABASE \
+      -e OIDC_ISSUER_URL -e OIDC_JWKS_URL \
+      -e OIDC_AUDIENCE -e OIDC_REQUIRED_ROLE \
+      -e IRISLAB_API_NSFW_THRESHOLD -e IRISLAB_API_VIOLENCE_THRESHOLD \
+      "$API_IMAGE"
+    ```
+
+=== "arm64"
+
+    ```bash
+    docker run --rm --platform linux/arm64 -p 127.0.0.1:8082:8080 \
+      -e MONGODB_URI -e MONGODB_DATABASE \
+      -e OIDC_ISSUER_URL -e OIDC_JWKS_URL \
+      -e OIDC_AUDIENCE -e OIDC_REQUIRED_ROLE \
+      -e IRISLAB_API_NSFW_THRESHOLD -e IRISLAB_API_VIOLENCE_THRESHOLD \
+      "$API_IMAGE"
+    ```
 
 Check API liveness:
 
 ```bash
-curl -f http://127.0.0.1:8080/health/live
+curl -f http://127.0.0.1:8082/health/live
 ```
 
 Check API readiness:
 
 ```bash
-curl -f http://127.0.0.1:8080/health/ready
+curl -f http://127.0.0.1:8082/health/ready
 ```
 
-List reference colors:
+List reference colors with a valid access token:
 
 ```bash
-curl -f http://127.0.0.1:8080/api/v1/reference-colors
+curl -f -H "Authorization: Bearer <access-token>" \
+  http://127.0.0.1:8082/api/v1/reference-colors
 ```
 
 Analyze a PNG or JPEG with an access token:
@@ -463,34 +604,28 @@ Analyze a PNG or JPEG with an access token:
 curl -f \
   -H "Authorization: Bearer <access-token>" \
   -F 'image=@portrait.png' \
-  http://127.0.0.1:8080/api/v1/analyses
+  http://127.0.0.1:8082/api/v1/analyses
 ```
 
 List the authenticated user's analyses:
 
 ```bash
 curl -f -H "Authorization: Bearer <access-token>" \
-  http://127.0.0.1:8080/api/v1/analyses
+  http://127.0.0.1:8082/api/v1/analyses
 ```
 
-Retrieve an analysis by its ID:
+Retrieve an analysis by its ID, replacing `<analysis-id>` with the returned ID:
 
 ```bash
 curl -f -H "Authorization: Bearer <access-token>" \
-  http://127.0.0.1:8080/api/v1/analyses/<analysis-id>
+  'http://127.0.0.1:8082/api/v1/analyses/<analysis-id>'
 ```
 
 Delete an analysis and its stored image:
 
 ```bash
 curl -f -X DELETE -H "Authorization: Bearer <access-token>" \
-  http://127.0.0.1:8080/api/v1/analyses/<analysis-id>
+  'http://127.0.0.1:8082/api/v1/analyses/<analysis-id>'
 ```
 
-Open the interactive API documentation at [http://127.0.0.1:8080/docs](http://127.0.0.1:8080/docs).
-
-Set `PAIGUARD_MODEL_DIR` before starting the container if models are outside its default directory:
-
-```bash
-export PAIGUARD_MODEL_DIR="/path/to/models"
-```
+Open the interactive API documentation at [http://127.0.0.1:8082/docs](http://127.0.0.1:8082/docs). The image includes the moderation models and sets `PAIGUARD_MODEL_DIR` to their location inside the container.
