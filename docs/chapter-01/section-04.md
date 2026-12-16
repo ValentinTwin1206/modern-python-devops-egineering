@@ -96,20 +96,18 @@ The `devcontainer` CLI offers an IDE-independent way to create and manage Dev Co
 
 The Dev Container environment is defined by a `.devcontainer/devcontainer.json` file and, when needed, a `Dockerfile`, Features, or Templates. The configuration describes how to build the image, mount the workspace, declare editor support, and prepare the development environment. The `devcontainer.json` file is the central configuration file that tells a compatible IDE or CLI how to build and start the development container. The CLI handles the container, Features, and lifecycle commands, while an IDE integration handles IDE-specific customizations such as extensions and plugins.
 
-IrisLab uses one global [`.devcontainer/devcontainer.json`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/.devcontainer/devcontainer.json) at the repository root for all components:
+IrisLab shares one development image across all components. The default [`.devcontainer/devcontainer.json`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/.devcontainer/devcontainer.json) is for local source development. Choose the [full-stack configuration](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/.devcontainer/integration/devcontainer.json) when you also need Compose to start the API and frontend:
 
 ```json
 {
-  "name": "Iris Analysis DevContainer",
+  "name": "IrisLab (local source)",
   "dockerComposeFile": "../compose.yml",
   "service": "devcontainer",
   "workspaceFolder": "/workspace",
-  "postCreateCommand": "sh .devcontainer/scripts/postCreateCommand.sh",
+  "postCreateCommand": "sh .devcontainer/postCreateCmd.sh",
   "runServices": [
     "devcontainer",
-    "backend",
     "mongodb",
-    "frontend",
     "keycloak",
     "keycloak-db",
     "influxdb",
@@ -138,7 +136,7 @@ IrisLab uses one global [`.devcontainer/devcontainer.json`](https://github.com/V
   ],
   "portsAttributes": {
     "8080": {
-      "label": "Backend",
+      "label": "Backend (source)",
       "onAutoForward": "silent"
     },
     "8501": {
@@ -162,6 +160,9 @@ IrisLab uses one global [`.devcontainer/devcontainer.json`](https://github.com/V
       "onAutoForward": "silent"
     }
   },
+  "remoteEnv": {
+    "IRIS_API_URL": "http://localhost:8080"
+  },
   "remoteUser": "vscode",
   "overrideCommand": false
 }
@@ -170,11 +171,12 @@ IrisLab uses one global [`.devcontainer/devcontainer.json`](https://github.com/V
 - `name`: Gives the development environment a display name in compatible tools.
 - `dockerComposeFile`: Points to the root [`compose.yml`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/compose.yml), which defines the development container and the services it works with.
 - `service`: Selects `devcontainer` as the service the CLI and editor connect to.
-- `runServices`: Starts the development container, API, frontend, MongoDB, Keycloak with PostgreSQL, and the monitoring services. Compose builds the API and frontend images from the checkout.
+- `runServices`: Starts the development container, MongoDB, Keycloak with PostgreSQL, and monitoring. The full-stack configuration also builds and starts the API and frontend from the checkout.
 - `workspaceFolder`: Opens the full repository at `/workspace` inside the container.
 - `customizations`: Lists extensions for VS Code to install in the container.
-- `postCreateCommand`: Runs the [post-create script](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/.devcontainer/scripts/postCreateCommand.sh), which installs the Node.js test dependencies and links `node_modules` into `/workspace`.
+- `postCreateCommand`: Runs the [post-create script](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/.devcontainer/postCreateCmd.sh), which installs the Node.js test dependencies and links `node_modules` into `/workspace`.
 - `forwardPorts`: Identifies ports for compatible tools to forward. Compose defines the actual host port bindings for the stack.
+- `remoteEnv`: Points Dev Container sessions at the API when it runs from source in the same container.
 - `remoteUser`: Selects the base image's `vscode` account for terminals, tools, and lifecycle commands.
 
 ##### Container image
@@ -259,15 +261,22 @@ RUN mkdir -p /etc/apt/keyrings \
     && apt-get install -y nodejs \
     && rm -rf /var/lib/apt/lists/*
 
-# Install uv and uvx from the official uv image. An "ARG UV_VERSION" 
+# Install uv and uvx from the official uv image. An "ARG UV_VERSION"
 # cannot be used with the COPY --from instruction.
 COPY --from=ghcr.io/astral-sh/uv:0.13.3 /uv /uvx /usr/local/bin/
 
 # Install the shared Python and Conda workflow tools. Named Conda environments
 # and package caches live in the developer's home directory.
+ARG TARGETARCH
 ARG MINICONDA_VERSION=py314_26.9.4-1
-RUN curl -LsSf -o /tmp/miniconda.sh \
-        "https://repo.anaconda.com/miniconda/Miniconda3-${MINICONDA_VERSION}-Linux-x86_64.sh" \
+
+RUN case "${TARGETARCH}" in \
+        amd64) CONDA_ARCH="x86_64" ;; \
+        arm64) CONDA_ARCH="aarch64" ;; \
+        *) echo "Unsupported architecture: ${TARGETARCH}" && exit 1 ;; \
+    esac \
+    && curl -LsSf -o /tmp/miniconda.sh \
+        "https://repo.anaconda.com/miniconda/Miniconda3-${MINICONDA_VERSION}-Linux-${CONDA_ARCH}.sh" \
     && bash /tmp/miniconda.sh -b -p /opt/conda \
     && rm /tmp/miniconda.sh
 
@@ -278,10 +287,15 @@ ENV PATH=/opt/conda/bin:$PATH \
     CONDA_PKGS_DIRS=/home/${USERNAME}/.cache/conda/pkgs \
     UV_LINK_MODE=copy
 
-# Move Conda environments and package caches to the
-# developer's home directory.
-RUN mkdir -p /home/${USERNAME}/.local/share/conda/envs /home/${USERNAME}/.cache/conda/pkgs \
-    && chown -R ${USERNAME}:${USERNAME} /home/${USERNAME}/.local/share/conda /home/${USERNAME}/.cache/conda
+# Create writable directories for Conda, uv and developer tools.
+RUN mkdir -p \
+        /home/${USERNAME}/.local/share/conda/envs \
+        /home/${USERNAME}/.cache/conda/pkgs \
+        /home/${USERNAME}/.cache/uv \
+        /home/${USERNAME}/.local/bin \
+    && chown -R ${USERNAME}:${USERNAME} \
+        /home/${USERNAME}/.local \
+        /home/${USERNAME}/.cache
 
 # Install Playwright and Artillery globally. Match the Playwright
 # version in package-lock.json so the local workspace can use the
@@ -355,7 +369,8 @@ irislab-compose-project/
 ├── .devcontainer/
 │   ├── devcontainer.json
 │   ├── Dockerfile
-│   └── scripts/postCreateCommand.sh
+│   ├── integration/devcontainer.json
+│   └── postCreateCmd.sh
 ├── clients/
 │   └── cli/
 │       ├── debian/
@@ -370,9 +385,10 @@ irislab-compose-project/
 
 - `.devcontainer/`: Defines the shared development workspace.
     - `devcontainer.json`: Configures the Dev Container.
+    - `integration/devcontainer.json`: Starts the full stack for integration work.
     - `Dockerfile`: Defines its Linux-based development image.
 - `clients/cli/`: Contains the CLI sources, unit tests, uv environment files, and Debian packaging metadata.
-- `compose.yml`: Defines the full development stack including the Dev Container, IrisLab API (`backend`), Keycloak, etc. For CLI work, it sets the API URL to `http://backend:8080` inside the Compose network and publishes the browser callback at `127.0.0.1:8765` on the host.
+- `compose.yml`: Defines the development stack and publishes the CLI's browser callback at `127.0.0.1:8765` on the host. In full-stack mode, the CLI reaches the API at `http://backend:8080` inside the Compose network.
 
 ## Development Workflow
 
@@ -389,11 +405,11 @@ With the local configuration in place, the Dev Container is ready to start. Choo
 
 === "Dev Containers CLI"
 
-    From the repository root on the host, start the stack and open a shell:
+    From the repository root on the host, start the full stack and open a shell:
 
     ```bash
-    devcontainer up --workspace-folder .
-    devcontainer exec --workspace-folder . bash
+    devcontainer up --workspace-folder . --config .devcontainer/integration/devcontainer.json
+    devcontainer exec --workspace-folder . --config .devcontainer/integration/devcontainer.json bash
     ```
 
     In the container shell, move into the CLI project:
@@ -404,7 +420,7 @@ With the local configuration in place, the Dev Container is ready to start. Choo
 
 === "VS Code"
 
-    Install the *Dev Containers extension* and open the `irislab-compose-project` root folder. In the Command Palette, run **Dev Containers: Reopen in Container**. When the workspace opens, start an integrated terminal and move into the CLI project:
+    Install the *Dev Containers extension* and open the `irislab-compose-project` root folder. Run **Dev Containers: Reopen in Container** and select **IrisLab (full stack)**. When the workspace opens, start an integrated terminal and move into the CLI project:
 
     ```bash
     cd /workspace/clients/cli
@@ -478,20 +494,52 @@ cat /workspace/.devcontainer/devcontainer.json
 
 ### Quality Gates
 
-Run the IrisLab CLI test suite from `/workspace/clients/cli` after syncing the environment. These commands use the same tools as the [CI quality gates](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/.github/workflows/scripts/quality-gates.sh):
+After syncing the CLI environment, lint with Ruff, type-check with mypy, run the tests, and verify that the package builds. The [CI quality gates](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/scripts/quality-gates.sh) run the same checks. You can use either Dev Container configuration for these checks.
 
-```bash
-uv run --no-sync python -m pytest
-```
+=== "Via Terminal"
 
-Lint the project with Ruff:
+    Activate the CLI environment from the component directory:
 
-```bash
-uv run --no-sync python -m ruff check .
-```
+    ```bash
+    cd /workspace/clients/cli
+    source .venv/bin/activate
+    ```
 
-Type-check the CLI source with mypy, using the source paths configured in `pyproject.toml`:
+    Lint the CLI code with Ruff to catch common Python errors:
 
-```bash
-uv run --no-sync python -m mypy
-```
+    ```bash
+    ruff check .
+    ```
+
+    Check that the CLI source uses types consistently with mypy:
+
+    ```bash
+    mypy
+    ```
+
+    Run the CLI test suite with pytest:
+
+    ```bash
+    pytest
+    ```
+
+    Verify that the Python distribution for the CLI builds successfully:
+
+    ```bash
+    uv build
+    ```
+
+=== "Via Poe"
+
+    From the repository root, activate the CLI environment:
+
+    ```bash
+    cd /workspace
+    source clients/cli/.venv/bin/activate
+    ```
+
+    Run linting, type checking, tests, and the Python package build together with the task defined in the root `pyproject.toml`:
+
+    ```bash
+    uvx --from poethepoet==0.49.0 poe -e simple gates-cli
+    ```

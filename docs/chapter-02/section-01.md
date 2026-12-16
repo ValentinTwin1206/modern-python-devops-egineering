@@ -209,7 +209,7 @@ build-backend = "uv_build"
 
 [project]
 name = "paiguard"
-version = "0.0.0"
+version = "0.1.1"
 description = "Lightweight local AI image content moderation for Python applications."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -242,15 +242,15 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
-    "pydantic>=2.0", 
+    "pydantic>=2.0",
     "pillow>=10.0"
 ]
 
 [project.optional-dependencies]
 models = [
-    "numpy>=1.26", 
-    "onnxruntime>=1.17", 
-    "torch>=2.2", 
+    "numpy>=1.26",
+    "onnxruntime>=1.17",
+    "torch>=2.2",
     "transformers>=4.49"
 ]
 
@@ -267,10 +267,6 @@ dev = [
     "ruff>=0.15.12",
 ]
 
-[tool.mypy]
-files = ["src"]
-check_untyped_defs = true
-
 # Install the CPU-only build of PyTorch. Only `torch` uses this index.
 [tool.uv.sources]
 torch = { index = "pytorch-cpu" }
@@ -279,14 +275,6 @@ torch = { index = "pytorch-cpu" }
 name = "pytorch-cpu"
 url = "https://download.pytorch.org/whl/cpu"
 explicit = true
-
-[tool.ruff]
-line-length = 88
-target-version = "py314"
-output-format = "github"
-
-[tool.ruff.lint]
-select = ["E4", "E7", "E9", "F"]
 
 [tool.uv.build-backend]
 module-root = "src"
@@ -315,7 +303,7 @@ path_filters = ["."]
 
 - `[build-system]`: Selects the build backend and the packages needed to run it.
 - `[project.name]`: Defines the distribution name used in package indexes and wheel filenames.
-- `[project.version]`: Identifies the distribution being built. The checked-in value is `0.0.0`; the release workflow sets the version for published builds.
+- `[project].version`: Sets the version recorded in both the wheel and source distribution.
 - `[project.requires-python]`: Declares compatible Python versions.
 - `[project.dependencies]`: Lists packages required when the wheel is installed. pAIguard's heavier inference libraries are available through the optional `models` extra.
 - `[project.urls]`, `keywords`, and `classifiers`: Add useful links and searchable metadata to the package page on PyPI.
@@ -374,7 +362,7 @@ With the local configuration in place, the Dev Container is ready to start. Choo
 
 === "Dev Containers CLI"
 
-    From the repository root on the host, start the stack and open a shell:
+    From the repository root on the host, start the default Dev Container and open a shell:
 
     ```bash
     devcontainer up --workspace-folder .
@@ -402,7 +390,14 @@ The shared Dev Container provides `uv` and the archive inspection tools. Run the
 
 ### Create the Package
 
-For this exercise, set `[project].version` in `pyproject.toml` to `0.0.3` before building. This is a local exercise build; the consumer example can also use the published `0.0.2` release.
+#### Update Package Version
+
+Assume pAIguard `1.0.0` is already on PyPI. Set `[project].version` in `libs/paiguard/pyproject.toml` to `1.1.0` so you can distinguish your local build from the published release. The build uses this value in the filenames and metadata of both the wheel and the source distribution.
+
+!!! info "Version updates in CI"
+    In larger software projects, CI often updates versions automatically. IrisLab uses [`python-semantic-release`](https://github.com/python-semantic-release/python-semantic-release) to version each component separately. For pAIguard, the tool uses the latest `paiguard-v*` tag as a starting point. It checks commit messages for changes in `libs/paiguard`: a `fix:` typically bumps the patch version and a `feat:` bumps the minor version. It writes the new version to `pyproject.toml`.
+
+#### Run the Build
 
 Modern Python builds split responsibilities between a **build frontend** and a **build backend**. The frontend is the command-line tool you run, while the backend is the project-specific implementation that produces the wheel (`.whl`) and source distribution (`.tar.gz`). PEP 517 defines the interface between both sides, and PEP 518 defines the `[build-system]` table in `pyproject.toml` where the backend and its requirements are declared.
 
@@ -433,25 +428,25 @@ A wheel (`.whl`) is a **ZIP archive** with Python modules and a `*.dist-info/` m
 List the files inside the wheel archive without extracting it.
 
 ```bash
-zipinfo -1 dist/paiguard-0.0.3-py3-none-any.whl
+zipinfo -1 dist/paiguard-1.1.0-py3-none-any.whl
 ```
 
 Read the wheel metadata that describes the wheel format version, generator, root layout, and compatibility tags.
 
 ```bash
-unzip -p dist/paiguard-0.0.3-py3-none-any.whl paiguard-0.0.3.dist-info/WHEEL
+unzip -p dist/paiguard-1.1.0-py3-none-any.whl paiguard-1.1.0.dist-info/WHEEL
 ```
 
 Read the package metadata that installers and package indexes use for the project name, version, description, and dependency declarations.
 
 ```bash
-unzip -p dist/paiguard-0.0.3-py3-none-any.whl paiguard-0.0.3.dist-info/METADATA
+unzip -p dist/paiguard-1.1.0-py3-none-any.whl paiguard-1.1.0.dist-info/METADATA
 ```
 
 List the files inside the source distribution TAR archive.
 
 ```bash
-tar -tzf dist/paiguard-0.0.3.tar.gz
+tar -tzf dist/paiguard-1.1.0.tar.gz
 ```
 
 ### Publish the Package (Do not Reproduce)
@@ -470,13 +465,13 @@ export UV_PUBLISH_TOKEN
 Upload the inspected wheel and source distribution to PyPI with `uv`:
 
 ```bash
-uv publish dist/paiguard-0.0.3-py3-none-any.whl dist/paiguard-0.0.3.tar.gz
+uv publish dist/paiguard-1.1.0-py3-none-any.whl dist/paiguard-1.1.0.tar.gz
 ```
 
 Verify that PyPI serves the uploaded release:
 
 ```bash
-curl -fsSL https://pypi.org/pypi/paiguard/0.0.3/json
+curl -fsSL https://pypi.org/pypi/paiguard/1.1.0/json
 ```
 
 ## Consumer Workflow
@@ -505,7 +500,7 @@ cd "$HOME/paiguard-consumer"
     version = "0.1.0"
     requires-python = ">=3.14"
     dependencies = [
-        "paiguard[models]==0.0.2",
+        "paiguard[models]==1.0.0",
         "fastapi",
         "uvicorn",
         "python-multipart",
@@ -602,7 +597,7 @@ uv sync
 To try the wheel built in the packaging exercise instead, replace the published dependency with the local wheel, keeping the `models` extra:
 
 ```bash
-uv add '/workspace/libs/paiguard/dist/paiguard-0.0.3-py3-none-any.whl[models]'
+uv add '/workspace/libs/paiguard/dist/paiguard-1.1.0-py3-none-any.whl[models]'
 ```
 
 Set the directory where pAIguard will read its local models:

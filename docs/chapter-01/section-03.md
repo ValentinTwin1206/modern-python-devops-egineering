@@ -273,7 +273,7 @@ With the local configuration in place, the Dev Container is ready to start. Choo
 
 === "Dev Containers CLI"
 
-    From the repository root on the host, start the stack and open a shell:
+    From the repository root on the host, start the default Dev Container and open a shell:
 
     ```bash
     devcontainer up --workspace-folder .
@@ -335,7 +335,7 @@ conda activate irislab
 Download MediaPipe's Face Landmarker float16 model, `face_landmarker.task`, for IrisLab. It detects facial landmarks that the CLI uses to locate irises in images:
 
 ```bash
-bash ../../.devcontainer/scripts/download-models.sh irislab
+bash ../../scripts/download-models.sh irislab
 ```
 
 ### Add Additional Packages
@@ -384,7 +384,7 @@ PYTHONPATH=src LD_LIBRARY_PATH="$CONDA_PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY
 
 !!! info "Package Integration Testing"
     For package-level integration testing, build and install the `irislab-tools`
-    Conda package from [`recipe/meta.yaml`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/libs/irislab-tools/recipe/meta.yaml). Conda-build automatically builds `libirislab`
+    Conda package from [`recipe/recipe.yml`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/libs/irislab-tools/recipe/recipe.yml). Rattler Build automatically builds `libirislab`
     and the `_native` extension; manual CMake is only needed for the local
     development loop. Its generated console entry point then becomes available
     in the active environment (see [Conda Packages](../chapter-02/section-03.md)).
@@ -402,22 +402,57 @@ python -c "import sys; print(sys.prefix)"
 
 ### Quality Gates
 
-Run the IrisLab Tools test suite from `/workspace/libs/irislab-tools` after building the native extension. These commands use the same tools as the [CI quality gates](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/.github/workflows/scripts/quality-gates.sh). CI uses `conda run --name irislab`; in the shell where you already ran `conda activate irislab`, you can run the commands directly. For pytest, add `src/` to the Python import path and the Conda library directory to the native library search path:
+Use the `irislab` Conda environment to build the native extension and run Ruff, mypy, and pytest. The [CI quality gates](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/scripts/quality-gates.sh) run these steps together.
 
-```bash
-PYTHONPATH="$PWD/src${PYTHONPATH:+:$PYTHONPATH}" \
-LD_LIBRARY_PATH="$CONDA_PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
-    python -m pytest tests/
-```
+=== "Via Terminal"
 
-Lint the project with Ruff:
+    Activate the `irislab` Conda environment from the component directory:
 
-```bash
-python -m ruff check .
-```
+    ```bash
+    cd /workspace/libs/irislab-tools
+    source /opt/conda/etc/profile.d/conda.sh
+    conda activate irislab
+    ```
 
-Type-check the IrisLab Tools source with mypy, using the source paths configured in `mypy.ini`:
+    Build the native extension and copy it into the Python package so the tests can import it:
 
-```bash
-python -m mypy
-```
+    ```bash
+    cmake -S cpp -B build-dev -G Ninja -DIRISLAB_BUILD_BINDINGS=ON
+    cmake --build build-dev
+    cp build-dev/_native*.so src/irislab/
+    ```
+
+    Lint the code with Ruff to catch common Python errors:
+
+    ```bash
+    ruff check .
+    ```
+
+    Check the Python types with mypy and add `src/` to the import path:
+
+    ```bash
+    PYTHONPATH="$PWD/src${PYTHONPATH:+:$PYTHONPATH}" mypy
+    ```
+
+    Run pytest with access to the Python source and Conda's shared libraries:
+
+    ```bash
+    PYTHONPATH="$PWD/src${PYTHONPATH:+:$PYTHONPATH}" \
+      LD_LIBRARY_PATH="$CONDA_PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" pytest
+    ```
+
+=== "Via Poe"
+
+    From the repository root, activate the `irislab` Conda environment:
+
+    ```bash
+    cd /workspace
+    source /opt/conda/etc/profile.d/conda.sh
+    conda activate irislab
+    ```
+
+    Run the task from the root `pyproject.toml` to build the extension, set the required paths, and run all three checks:
+
+    ```bash
+    uvx --from poethepoet==0.49.0 poe -e simple gates-irislab-tools
+    ```

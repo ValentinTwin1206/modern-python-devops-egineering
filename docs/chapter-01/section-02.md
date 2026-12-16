@@ -66,7 +66,7 @@ build-backend = "uv_build"
 
 [project]
 name = "paiguard"
-version = "0.0.0"
+version = "0.1.1"
 description = "Lightweight local AI image content moderation for Python applications."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -99,15 +99,15 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
-    "pydantic>=2.0", 
+    "pydantic>=2.0",
     "pillow>=10.0"
 ]
 
 [project.optional-dependencies]
 models = [
-    "numpy>=1.26", 
-    "onnxruntime>=1.17", 
-    "torch>=2.2", 
+    "numpy>=1.26",
+    "onnxruntime>=1.17",
+    "torch>=2.2",
     "transformers>=4.49"
 ]
 
@@ -124,10 +124,6 @@ dev = [
     "ruff>=0.15.12",
 ]
 
-[tool.mypy]
-files = ["src"]
-check_untyped_defs = true
-
 # Install the CPU-only build of PyTorch. Only `torch` uses this index.
 [tool.uv.sources]
 torch = { index = "pytorch-cpu" }
@@ -136,14 +132,6 @@ torch = { index = "pytorch-cpu" }
 name = "pytorch-cpu"
 url = "https://download.pytorch.org/whl/cpu"
 explicit = true
-
-[tool.ruff]
-line-length = 88
-target-version = "py314"
-output-format = "github"
-
-[tool.ruff.lint]
-select = ["E4", "E7", "E9", "F"]
 
 [tool.uv.build-backend]
 module-root = "src"
@@ -174,7 +162,7 @@ path_filters = ["."]
 - `dependencies`: Lists the packages PaiGuard needs at runtime; `uv sync` installs them into the project environment.
 - `[project.optional-dependencies].models`: Lists optional runtime dependencies in the `models` extra; `uv sync --extra models` installs them into the project environment.
 - `[dependency-groups].dev`: Separates mypy, pytest, and Ruff from runtime requirements.
-- `[tool.*]`: Holds tool-specific settings in tables such as `[tool.uv]`, `[tool.ruff]`, etc. When a tool supports it, keeping its configuration here avoids separate tool-specific `.ini` or `.toml` files and helps make `pyproject.toml` the single source of truth for project and tool settings.
+- `[tool.*]`: Configures the CPU-only PyTorch index, the build backend, and releases. Ruff and mypy share settings in the [root `pyproject.toml`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/pyproject.toml).
 
 #### Key Directories and Files
 
@@ -327,7 +315,7 @@ With the local configuration in place, the Dev Container is ready to start. Choo
 
 === "Dev Containers CLI"
 
-    From the repository root on the host, start the stack and open a shell:
+    From the repository root on the host, start the default Dev Container and open a shell:
 
     ```bash
     devcontainer up --workspace-folder .
@@ -383,7 +371,7 @@ From that directory, choose one way to create `.venv`: use `uv` for a locked ins
 From `/workspace/libs/paiguard`, download the Falconsai NSFW classifier and the SigLIP2 model with its violence-detection head. pAIguard uses these models to screen uploaded images for NSFW content and violence before iris analysis:
 
 ```bash
-bash ../../.devcontainer/scripts/download-models.sh paiguard
+bash ../../scripts/download-models.sh paiguard
 ```
 
 ### Add Additional Packages
@@ -418,20 +406,52 @@ uv run --no-sync python -c 'import sys; print(*sys.path, sep="\n")'
 
 ### Quality Gates
 
-Run the pAIguard test suite from `/workspace/libs/paiguard` after syncing the environment. These commands use the same tools as the [CI quality gates](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/.github/workflows/scripts/quality-gates.sh):
+After creating the component environment, lint with Ruff, type-check with mypy, run the tests, and verify that the package builds. The [CI quality gates](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/scripts/quality-gates.sh) run the same checks.
 
-```bash
-uv run --no-sync python -m pytest
-```
+=== "Via Terminal"
 
-Lint the project with Ruff:
+    Activate the pAIguard environment from the component directory:
 
-```bash
-uv run --no-sync python -m ruff check .
-```
+    ```bash
+    cd /workspace/libs/paiguard
+    source .venv/bin/activate
+    ```
 
-Type-check the pAIguard source with mypy, using the source paths configured in `pyproject.toml`:
+    Lint the code with Ruff to catch common Python errors:
 
-```bash
-uv run --no-sync python -m mypy
-```
+    ```bash
+    ruff check .
+    ```
+
+    Check that the source code uses types consistently with mypy:
+
+    ```bash
+    mypy
+    ```
+
+    Run the pAIguard test suite with pytest:
+
+    ```bash
+    pytest
+    ```
+
+    Verify that the wheel and source distribution build successfully:
+
+    ```bash
+    uv build
+    ```
+
+=== "Via Poe"
+
+    From the repository root, activate the pAIguard environment:
+
+    ```bash
+    cd /workspace
+    source libs/paiguard/.venv/bin/activate
+    ```
+
+    Run linting, type checking, tests, and the package build together with the task defined in the root `pyproject.toml`:
+
+    ```bash
+    uvx --from poethepoet==0.49.0 poe -e simple gates-paiguard
+    ```

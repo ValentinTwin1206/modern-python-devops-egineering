@@ -117,7 +117,7 @@ Debian packages can be published in two forms. A ***Source Distribution*** conta
 === "Binary Distribution"
 
     ```text
-    irislab-cli_0.0.1-0ubuntu2~resolute1_all.deb
+    irislab-cli_1.1.0-0ubuntu1~resolute1_all.deb
     ├── debian-binary
     ├── control.tar.*
     │   ├── control
@@ -127,26 +127,28 @@ Debian packages can be published in two forms. A ***Source Distribution*** conta
             ├── bin/
             │   └── irislab-cli
             ├── lib/
-            │   └── irislab-cli/src/irislab_cli/
-            │       ├── __init__.py
-            │       ├── cli.py
-            │       ├── api.py
-            │       └── auth.py
+            │   └── irislab-cli/
+            │       ├── pyproject.toml
+            │       └── src/irislab_cli/
+            │           ├── __init__.py
+            │           ├── cli.py
+            │           ├── api.py
+            │           └── auth.py
             └── share/doc/irislab-cli/
                 ├── changelog.Debian.gz
                 └── copyright
     ```
 
     - `control.tar.*`: Contains package metadata, including `control` and checksums for the installed files.
-    - `data.tar.*`: Contains the installed files, including the launcher and Python modules. APT installs Python and the libraries as separate Ubuntu packages.
+    - `data.tar.*`: Contains the launcher, Python modules, and `pyproject.toml`, which the CLI uses to read its version. APT installs Python and the libraries as separate Ubuntu packages.
 
 === "Source Distribution"
 
     The upstream `.orig.tar.xz` archive contains the application source, tests, and Python project and lock files. Including tests in a source distribution is common because downstream packagers can run them to verify the package; tests are not necessarily installed with the binary package.
 
     ```text
-    irislab-cli_0.0.1.orig.tar.xz
-    └── irislab-cli-0.0.1/
+    irislab-cli_1.1.0.orig.tar.xz
+    └── irislab-cli-1.1.0/
         ├── LICENSE
         ├── pyproject.toml
         ├── src/
@@ -165,7 +167,7 @@ Debian packages can be published in two forms. A ***Source Distribution*** conta
     The Debian `.debian.tar.xz` archive contains the packaging metadata and build instructions:
 
     ```text
-    irislab-cli_0.0.1-0ubuntu2~resolute1.debian.tar.xz
+    irislab-cli_1.1.0-0ubuntu1~resolute1.debian.tar.xz
     └── debian/
         ├── changelog
         ├── control
@@ -210,7 +212,7 @@ With the local configuration in place, the Dev Container is ready to start. Choo
 
 === "Dev Containers CLI"
 
-    From the repository root on the host, start the stack and open a shell:
+    From the repository root on the host, start the default Dev Container and open a shell:
 
     ```bash
     devcontainer up --workspace-folder .
@@ -238,20 +240,21 @@ The shared Dev Container provides `debhelper`, `dpkg-dev`, and the other tools n
 
 ### Create the Package
 
-#### Update the Project and Package Versions
+#### Update Package Version
 
-For this exercise, build upstream version `0.0.2` locally from the project directory inside the Dev Container. Update the project and module versions, then stamp the Debian changelog for both supported Ubuntu series. The changelog sets the Debian version and target series; `debian/control` does not set the version.
+Assume CLI version `1.0.0` is already published to `ppa:valentintwin1206/ppa`. In `/workspace/clients/cli`, set `[project].version` in `pyproject.toml` to `1.1.0`. This is the upstream version the CLI reports at runtime.
 
-| File | Version change |
-|------|----------------|
-| `pyproject.toml` | Set `[project].version` to `0.0.2`. |
-| [`src/irislab_cli/__init__.py`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/clients/cli/src/irislab_cli/__init__.py) | Set `__version__` to `0.0.2`. |
-| [`debian/changelog`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/clients/cli/debian/changelog) | Add `0.0.2-0ubuntu1~resolute1` and `0.0.2-0ubuntu1~noble1` using the script below. |
+Debian also needs a package version for each target Ubuntu release. Refresh `uv.lock`, then run the script below to add `1.1.0-0ubuntu1~resolute1` and `1.1.0-0ubuntu1~noble1` to [`debian/changelog`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/clients/cli/debian/changelog). Both entries build the same CLI version; the suffix identifies the Ubuntu series. The Debian build reads the version from the changelog. `debian/control` describes the package and its dependencies.
 
 ```bash
 uv lock
-./scripts/stamp-debian-changelog.sh 0.0.2
+./scripts/stamp-debian-changelog.sh 1.1.0
 ```
+
+!!! info "Version updates in CI"
+    In larger software projects, CI often updates versions automatically. IrisLab uses [`python-semantic-release`](https://github.com/python-semantic-release/python-semantic-release) to version each component separately. For the CLI, the tool starts from the latest `cli-v*` tag and checks the commit messages for changes in `clients/cli` to decide how much to bump the version. It updates `pyproject.toml` and runs the script that adds the Debian changelog entries for both Ubuntu releases.
+
+#### Build the Source Distribution
 
 Keep the upstream `.orig.tar.xz` unchanged while building Debian revisions of the same upstream release. Debian-specific changes live in `debian/patches/`; `3.0 (quilt)` applies the patches listed in `debian/patches/series`. The excerpt below shows how the [historical OIDC patch](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/clients/cli/debian/patches/0001-support-container-oidc-callback.patch) allowed a local issuer at `host.docker.internal`. In a unified diff, `-` marks removed lines and `+` marks added lines.
 
@@ -270,9 +273,7 @@ Keep the upstream `.orig.tar.xz` unchanged while building Debian revisions of th
 
 The current upstream `src/irislab_cli/auth.py` already includes this patch, so remove its entry from `debian/patches/series` before building a new source archive from `main`. Retain the patch file itself for reference.
 
-#### Build the Source Distribution
-
-A *Debian Source Distribution* contains the upstream source and Debian packaging instructions used to build an installable package. The [`build-source.sh`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/clients/cli/scripts/build-source.sh) script selects the matching `debian/changelog` entry using `--distribution`. It creates or reuses `irislab-cli_0.0.2.orig.tar.xz` and writes the source package files to `.build_deb/`:
+A *Debian Source Distribution* contains the upstream source and Debian packaging instructions used to build an installable package. The [`build-source.sh`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/clients/cli/scripts/build-source.sh) script selects the matching `debian/changelog` entry using `--distribution`. It creates or reuses `irislab-cli_1.1.0.orig.tar.xz` and writes the source package files to `.build_deb/`:
 
 === "`noble` (Ubuntu 24.04)"
 
@@ -306,7 +307,7 @@ A *Debian Binary Distribution* is an installable `.deb` file containing the appl
     Run the install command inside the Dev Container to test the packaged launcher and installed files. APT resolves runtime dependencies from the configured Ubuntu repositories:
 
     ```bash
-    sudo apt install .build_deb/irislab-cli_0.0.2-0ubuntu1~resolute1_all.deb
+    sudo apt install .build_deb/irislab-cli_1.1.0-0ubuntu1~resolute1_all.deb
     irislab-cli --version
     ```
 
@@ -315,27 +316,27 @@ A *Debian Binary Distribution* is an installable `.deb` file containing the appl
 To inspect the built *Source Distribution*, run the following commands. Its `.dsc` descriptor contains package metadata and checksums for the upstream source and Debian packaging archives; `tar -tJf` lists the files inside each archive:
 
 ```bash
-cat .build_deb/irislab-cli_0.0.2-0ubuntu1~resolute1.dsc
-tar -tJf .build_deb/irislab-cli_0.0.2.orig.tar.xz
-tar -tJf .build_deb/irislab-cli_0.0.2-0ubuntu1~resolute1.debian.tar.xz
+cat .build_deb/irislab-cli_1.1.0-0ubuntu1~resolute1.dsc
+tar -tJf .build_deb/irislab-cli_1.1.0.orig.tar.xz
+tar -tJf .build_deb/irislab-cli_1.1.0-0ubuntu1~resolute1.debian.tar.xz
 ```
 
 To inspect the built *Binary Distribution*, run the following commands. First, use `ar t` to list the archive members:
 
 ```bash
-ar t .build_deb/irislab-cli_0.0.2-0ubuntu1~resolute1_all.deb
+ar t .build_deb/irislab-cli_1.1.0-0ubuntu1~resolute1_all.deb
 ```
 
 The `dpkg-deb --info` command displays the package metadata, including its version, architecture, and dependencies:
 
 ```bash
-dpkg-deb --info .build_deb/irislab-cli_0.0.2-0ubuntu1~resolute1_all.deb
+dpkg-deb --info .build_deb/irislab-cli_1.1.0-0ubuntu1~resolute1_all.deb
 ```
 
 The `dpkg-deb --contents` command lists the filesystem paths the package installs:
 
 ```bash
-dpkg-deb --contents .build_deb/irislab-cli_0.0.2-0ubuntu1~resolute1_all.deb
+dpkg-deb --contents .build_deb/irislab-cli_1.1.0-0ubuntu1~resolute1_all.deb
 ```
 
 ### Publish the Package (Do not Reproduce)
@@ -350,12 +351,12 @@ gpg --list-secret-keys --keyid-format long
 export GPG_TTY="$(tty)"
 ```
 
-Before signing, confirm that the `debian/changelog` entry contains the intended Ubuntu release. Use version `0.0.2-0ubuntu1~resolute1` for Ubuntu 26.04 (`resolute`) or `0.0.2-0ubuntu1~noble1` for Ubuntu 24.04 (`noble`). Then sign the *Debian Source Distribution* with the OpenPGP key registered with Launchpad using `debsign`, and upload it to the PPA with `dput`.
+Before signing, confirm that the `debian/changelog` entry contains the intended Ubuntu release. Use version `1.1.0-0ubuntu1~resolute1` for Ubuntu 26.04 (`resolute`) or `1.1.0-0ubuntu1~noble1` for Ubuntu 24.04 (`noble`). Then sign the *Debian Source Distribution* with the OpenPGP key registered with Launchpad using `debsign`, and upload it to the PPA with `dput`.
 
 === "`noble` (Ubuntu 24.04)"
 
     ```bash
-    changes=.build_deb/irislab-cli_0.0.2-0ubuntu1~noble1_source.changes
+    changes=.build_deb/irislab-cli_1.1.0-0ubuntu1~noble1_source.changes
     debsign -k"<key-fingerprint>" "$changes" &&
         dput ppa:valentintwin1206/ppa "$changes"
     ```
@@ -365,7 +366,7 @@ Before signing, confirm that the `debian/changelog` entry contains the intended 
 === "`resolute` (Ubuntu 26.04)"
 
     ```bash
-    changes=.build_deb/irislab-cli_0.0.2-0ubuntu1~resolute1_source.changes
+    changes=.build_deb/irislab-cli_1.1.0-0ubuntu1~resolute1_source.changes
     debsign -k"<key-fingerprint>" "$changes" &&
         dput ppa:valentintwin1206/ppa "$changes"
     ```
@@ -386,18 +387,17 @@ On Ubuntu, add the Launchpad PPA:
 sudo add-apt-repository ppa:valentintwin1206/ppa
 ```
 
-Refresh APT and install IrisLab CLI:
+Refresh APT and install the assumed `1.0.0` release. On Ubuntu 26.04, use:
 
 ```bash
-sudo apt update && sudo apt install irislab-cli
+sudo apt update && sudo apt install 'irislab-cli=1.0.0-0ubuntu1~resolute1'
 ```
 
-On Windows, install Python 3.12+, then download and run the latest
-`irislab-cli-<version>.msi` from the project releases.
+On Ubuntu 24.04, use `1.0.0-0ubuntu1~noble1` instead. To try your local `1.1.0` build, install the `.deb` as shown above. On Windows, install Python 3.12+, then download and run `irislab-cli-1.0.0.msi` from the project releases.
 
 ### Configure and Use the Package
 
-For the local IrisLab stack, run the CLI inside the shared Dev Container. Compose already supplies the CLI settings and publishes port `8765` for the browser callback, so you can skip the exports below and start `irislab-cli`.
+For the local IrisLab stack, select the [full-stack Dev Container](../chapter-01/section-04.md#create-the-environment). It starts the API and Keycloak, supplies the CLI settings, and publishes port `8765` for the browser callback. In this setup, skip the exports below and start `irislab-cli`.
 
 For a separate deployment, configure a public Keycloak client for authorization-code flow with PKCE S256 and allow `http://127.0.0.1:8765/callback`. Replace the example issuer and API URLs below with that deployment's URLs. The callback port must be free on the machine running the CLI.
 

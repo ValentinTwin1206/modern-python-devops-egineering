@@ -104,7 +104,7 @@ RUN micromamba config prepend channels conda-forge \
 #   - includes libglib for MediaPipe's PyPI OpenCV wheel
 #   - installs MediaPipe and resolves its Python dependencies with pip
 ARG PYTHON_VERSION=3.14
-ARG IRISLAB_TOOLS_VERSION=0.0.2
+ARG IRISLAB_TOOLS_VERSION=0.2.0
 RUN micromamba create \
     --yes \
     --prefix /opt/conda/envs/irislab \
@@ -238,10 +238,12 @@ ENV PATH="/opt/irislab-api-venv/bin:/opt/conda/envs/irislab/bin:${PATH}" \
 # Copy the runtime components from the build stage:
 #   - the Conda environment
 #   - the uv environment containing the installed API
+#   - the project metadata used for the API version
 #   - the Face Landmarker model
 #   - the PaiGuard moderation models
 COPY --from=build /opt/conda/envs/irislab /opt/conda/envs/irislab
 COPY --from=build /opt/irislab-api-venv /opt/irislab-api-venv
+COPY --from=build /app/pyproject.toml /app/pyproject.toml
 COPY --from=build /opt/irislab/face_landmarker.task /opt/irislab/face_landmarker.task
 COPY --from=build /opt/irislab/paiguard /opt/irislab/paiguard
 
@@ -254,12 +256,20 @@ CMD ["uvicorn", "irislab_api.main:app", "--host", "0.0.0.0", "--port", "8080"]
 ```
 
 - `RUN micromamba config prepend channels ...`: Adds the public IrisLab channel on prefix.dev and conda-forge, then enables strict channel priority.
-- `RUN micromamba create ...`: Adds IrisLab Tools 0.0.2 and its matching `libirislab=0.0.2` dependency to the Python 3.14 Conda environment. MediaPipe 1.3.0 is installed with pip.
+- `RUN micromamba create ...`: Installs the pinned IrisLab Tools `0.2.0` and its matching `libirislab` build in the Python 3.14 Conda environment. MediaPipe `1.3.0` is installed with pip.
 - `RUN ... curl ... sha256sum -c -`: Adds the pinned Face Landmarker model to the image and verifies its checksum before it is copied into the runtime stage.
 - `RUN uv venv ...`: Uses Conda's Python and `--system-site-packages` so the API can import IrisLab and MediaPipe.
-- `RUN uv sync --locked --no-dev --no-editable ...`: Installs the API and its locked production dependencies, including `paiguard[models]==0.0.2` from PyPI, without modifying the lockfile or installing development dependencies.
+- `RUN uv sync --locked --no-dev --no-editable ...`: Installs the API and its locked production dependencies, including `paiguard[models]==0.1.0` from PyPI.
 - `RUN ... curl ... sha256sum -c -`: Downloads pAIguard's pinned moderation models, verifies their SHA-256 checksums, and makes them available to the runtime image.
+- `COPY --from=build /app/pyproject.toml ...`: Supplies the package metadata FastAPI uses to report the API version.
 - `CMD ["uvicorn", ...]`: Starts the IrisLab API with Uvicorn, listening on `0.0.0.0:8080` inside the container.
+
+To test unreleased library changes, build `Dockerfile.local` from the repository root. The named `libs` build context supplies the sources. The Dockerfile uses Rattler Build and `rattler-index` to create a local Conda channel, and `uv build` to create the pAIguard wheel:
+
+```bash
+docker buildx build --load --file services/api/Dockerfile.local \
+  --build-context libs=libs --tag irislab-api:local services/api
+```
 
 ### Package Layout
 
@@ -298,7 +308,7 @@ With the local configuration in place, the Dev Container is ready to start. Choo
 
 === "Dev Containers CLI"
 
-    From the repository root on the host, start the stack and open a shell:
+    From the repository root on the host, start the default Dev Container and open a shell:
 
     ```bash
     devcontainer up --workspace-folder .
@@ -330,7 +340,22 @@ docker version
 
 ### Create the Package
 
-Build the API image with the local exercise tag `0.0.3`. The tag is independent of the Python package version. The Dockerfile uses the checked-in [`pyproject.toml`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/services/api/pyproject.toml) and [`uv.lock`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/services/api/uv.lock) to install the API and pAIguard `0.0.2`; the default IrisLab Tools version is also `0.0.2`. To make the exercise version appear in OpenAPI metadata, set the FastAPI application version in [`src/irislab_api/main.py`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/services/api/src/irislab_api/main.py) to `0.0.3` before building. This is optional for building the image.
+#### Update Package Version
+
+Assume API image `1.0.0` is already published. In `services/api`, set `[project].version` in [`pyproject.toml`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/services/api/pyproject.toml) to `1.1.0`. FastAPI uses this value in the OpenAPI metadata. Use the same version in the image tag so users can identify the API version before running the container.
+
+Refresh `uv.lock` so it matches the updated project metadata. The Dockerfile installs from this lockfile, and the dependency pins stay as shown above:
+
+```bash
+uv lock
+```
+
+!!! info "Version updates in CI"
+    In larger software projects, CI often updates versions automatically. IrisLab uses [`python-semantic-release`](https://github.com/python-semantic-release/python-semantic-release) to version each component separately. For the API, the tool starts from the latest `api-v*` tag and checks the commit messages for changes in `services/api`. The release step updates `pyproject.toml` and refreshes `uv.lock`. CI then tags the image with the new version.
+
+#### Run the Build
+
+From the repository root on the host, build the image with a `1.1.0` tag that includes its architecture:
 
 === "Classical container image"
 
@@ -338,19 +363,18 @@ Build the API image with the local exercise tag `0.0.3`. The tag is independent 
 
     === "amd64"
 
-        The AMD64 build uses the `irislab-api:0.0.3` tag and also tags it as `irislab-api:latest`.
+        The AMD64 build uses the `irislab-api:1.1.0-amd64` tag.
 
         ```bash
-        docker build --platform linux/amd64 -t irislab-api:0.0.3 services/api
-        docker tag irislab-api:0.0.3 irislab-api:latest
+        docker buildx build --platform linux/amd64 --load -t irislab-api:1.1.0-amd64 services/api
         ```
 
     === "arm64"
 
-        The ARM64 build uses the planned `irislab-api:0.0.3-arm64` tag.
+        The ARM64 build uses the `irislab-api:1.1.0-arm64` tag.
 
         ```bash
-        docker build --platform linux/arm64 -t irislab-api:0.0.3-arm64 services/api
+        docker buildx build --platform linux/arm64 --load -t irislab-api:1.1.0-arm64 services/api
         ```
 
     List local container images to confirm that the build produced the tagged image:
@@ -368,7 +392,7 @@ Build the API image with the local exercise tag `0.0.3`. The tag is independent 
         ```bash
         docker buildx build \
           --platform linux/amd64 \
-          --output type=oci,dest=irislab-api-0.0.3-amd64.tar \
+          --output type=oci,dest=irislab-api-1.1.0-amd64.tar \
           services/api
         ```
 
@@ -377,7 +401,7 @@ Build the API image with the local exercise tag `0.0.3`. The tag is independent 
         ```bash
         docker buildx build \
           --platform linux/arm64 \
-          --output type=oci,dest=irislab-api-0.0.3-arm64.tar \
+          --output type=oci,dest=irislab-api-1.1.0-arm64.tar \
           services/api
         ```
 
@@ -392,13 +416,13 @@ The inspection command depends on the output format created in the previous step
     === "amd64"
 
         ```bash
-        docker inspect irislab-api:0.0.3
+        docker inspect irislab-api:1.1.0-amd64
         ```
 
     === "arm64"
 
         ```bash
-        docker inspect irislab-api:0.0.3-arm64
+        docker inspect irislab-api:1.1.0-arm64
         ```
 
     The output includes the image ID, content digests, environment variables, entry point, exposed ports, platform, and layer metadata that Docker uses to create containers from the image.
@@ -408,13 +432,13 @@ The inspection command depends on the output format created in the previous step
     === "amd64"
 
         ```bash
-        docker history irislab-api:0.0.3
+        docker history irislab-api:1.1.0-amd64
         ```
 
     === "arm64"
 
         ```bash
-        docker history irislab-api:0.0.3-arm64
+        docker history irislab-api:1.1.0-arm64
         ```
 
 === "OCI image archive"
@@ -424,19 +448,19 @@ The inspection command depends on the output format created in the previous step
     === "amd64"
 
         ```bash
-        tar -tf irislab-api-0.0.3-amd64.tar
+        tar -tf irislab-api-1.1.0-amd64.tar
         ```
 
     === "arm64"
 
         ```bash
-        tar -tf irislab-api-0.0.3-arm64.tar
+        tar -tf irislab-api-1.1.0-arm64.tar
         ```
 
     Either OCI archive has a structure similar to this:
 
     ```text
-    irislab-api-0.0.3-<platform>.tar
+    irislab-api-1.1.0-<platform>.tar
     ├── blobs/
     │   └── sha256/
     │       ├── <digest> (manifest JSON)
@@ -474,59 +498,51 @@ printf '%s' "$DOCKERHUB_TOKEN" | docker login docker.io \
 
 Published images are addressed by a repository and tag, such as `python:3.12-slim`, while registries resolve that tag to an immutable digest such as `sha256:<digest>`. Tags are readable and convenient, but they can be reassigned; pulling by digest, for example `docker pull python@sha256:<digest>`, guarantees the same image content across environments.
 
-Tag the local image with the Docker Hub repository path:
+Tag and push each platform image to the Docker Hub repository:
 
 === "amd64"
 
-    The AMD64 image uses the `0.0.3` and `latest` tags.
-
     ```bash
-    docker tag irislab-api:0.0.3 docker.io/pravilicious89/irislab-api:0.0.3
-    docker tag irislab-api:0.0.3 docker.io/pravilicious89/irislab-api:latest
-    ```
-
-    Then upload the selected platform's tags:
-
-    ```bash
-    docker push docker.io/pravilicious89/irislab-api:0.0.3
-    docker push docker.io/pravilicious89/irislab-api:latest
+    docker tag irislab-api:1.1.0-amd64 docker.io/pravilicious89/irislab-api:1.1.0-amd64
+    docker push --platform linux/amd64 docker.io/pravilicious89/irislab-api:1.1.0-amd64
     ```
 
 === "arm64"
 
-    The ARM64 image uses the planned `0.0.3-arm64` tag.
-
     ```bash
-    docker tag irislab-api:0.0.3-arm64 docker.io/pravilicious89/irislab-api:0.0.3-arm64
+    docker tag irislab-api:1.1.0-arm64 docker.io/pravilicious89/irislab-api:1.1.0-arm64
+    docker push --platform linux/arm64 docker.io/pravilicious89/irislab-api:1.1.0-arm64
     ```
 
-    Then upload the selected platform's tags:
+After both pushes, publish and inspect a single `1.1.0` tag that points to both platforms:
 
-    ```bash
-    docker push docker.io/pravilicious89/irislab-api:0.0.3-arm64
-    ```
+```bash
+IMAGE=docker.io/pravilicious89/irislab-api
+docker buildx imagetools create --tag "$IMAGE:1.1.0" "$IMAGE:1.1.0-amd64" "$IMAGE:1.1.0-arm64"
+docker buildx imagetools inspect "$IMAGE:1.1.0"
+```
 
 ## Consumer Workflow
 
 ### Install the Container
 
-From a host terminal, pull the published API image and select it for the run command. The registry currently has no ARM64 image; `0.0.2-arm64` is a planned tag and is not pullable yet.
+From a host terminal, pull the assumed published API image `1.0.0`. The same tag serves both platforms:
 
 === "amd64"
 
     ```bash
-    API_IMAGE=docker.io/pravilicious89/irislab-api:0.0.2
+    API_IMAGE=docker.io/pravilicious89/irislab-api:1.0.0
     docker pull --platform linux/amd64 "$API_IMAGE"
     ```
 
 === "arm64"
 
     ```bash
-    API_IMAGE=docker.io/pravilicious89/irislab-api:0.0.2-arm64
+    API_IMAGE=docker.io/pravilicious89/irislab-api:1.0.0
     docker pull --platform linux/arm64 "$API_IMAGE"
     ```
 
-To try a locally built image instead, set `API_IMAGE` to `irislab-api:0.0.3` for AMD64 or `irislab-api:0.0.3-arm64` for the planned ARM64 image, then skip the pull. For either image, use an external MongoDB server and OIDC provider reachable from the container. Replace the example connection settings below with your deployment's values.
+To try a locally built image instead, set `API_IMAGE` to `irislab-api:1.1.0-amd64` or `irislab-api:1.1.0-arm64` and skip the pull. Use a MongoDB server and OIDC provider reachable from the container. Replace the example connection settings below with your deployment's values.
 
 Set the MongoDB connection:
 

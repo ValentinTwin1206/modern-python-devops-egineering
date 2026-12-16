@@ -2,7 +2,7 @@
 
 Conda packages distribute Python projects together with managed dependencies from the Conda ecosystem. Unlike Python wheels, which primarily distribute Python packages, Conda packages can bundle Python modules, native libraries, command-line tools, and software from multiple language ecosystems.
 
-The Conda ecosystem covers dependency management, package building, distribution, and installation. the YAML-based package recipes (e.g., `meta.yaml`, `recipe.yaml`) define metadata, dependencies, and build instructions through inline commands or external scripts. The resulting packages bundle the required (Conda package) components, (Conda) channels distribute them, and (Conda) environments install them into a single prefix.
+The Conda ecosystem covers dependency management, package building, distribution, and installation. A YAML recipe defines metadata, dependencies, and build instructions. Channels distribute the resulting packages, and a package manager installs them together into a single environment.
 
 ## Applied Project
 
@@ -12,7 +12,7 @@ The recipe produces two Conda packages:
 
 | Conda package | Contents |
 | ------------- | -------- |
-| `libirislab` | Standalone C++ shared library (`libirislab.so`, `.dylib`, or `.dll`) and the public `irislab.hpp` header. |
+| `libirislab` | Standalone C++ shared library (`libirislab.so` on Linux or `irislab.dll` on Windows) and the public `irislab.hpp` header. |
 | `irislab-tools` | Python package, `irislab` CLI, and pybind11 extension. It depends on the matching `libirislab` build. |
 
 ## Building Blocks
@@ -21,12 +21,12 @@ The recipe produces two Conda packages:
 
 Conda packages are built distributions for multi-language software. Modern Conda packages use the `.conda` format, while older releases may use `.tar.bz2`; both contain a pre-built payload and package metadata so installation does not require compiling software on the target machine. Conda is commonly used for data science, scientific computing, native extensions, and environments that combine Python with C, C++, R, CUDA, or other runtimes.
 
-Conda distribution has four primary building blocks. A **package format** stores the payload and generated metadata, a **recipe** describes how the package is built and which dependencies it requires, a **package manager** resolves dependencies and creates isolated environments, and a **channel** stores packages with searchable indexes. Build tools such as `conda-build` transform a recipe into platform-specific Conda packages before they are published to a channel.
+Conda distribution has four primary building blocks. A **package format** stores the payload and generated metadata, a **recipe** describes how the package is built and which dependencies it requires, a **package manager** resolves dependencies and creates isolated environments, and a **channel** stores packages with searchable indexes. Rattler Build turns the recipe into platform-specific Conda packages before they are published to a channel.
 
 | Building Block | Role | Common Examples |
 |----------------|------|-----------------|
 | Package Format | Stores the built payload together with generated package metadata. | `.conda`, `.tar.bz2` |
-| Build Recipe | Defines package metadata, build instructions, dependencies, and tests. | `recipe/meta.yaml`, `recipe/recipe.yaml` |
+| Build Recipe | Defines package metadata, build instructions, dependencies, and tests. | `recipe/recipe.yml`, `recipe/variants.yaml` |
 | Package Manager | Resolves dependencies and creates or updates isolated environments. | `conda`, `mamba`, `micromamba`, `pixi` |
 | Remote Repository | Publishes packages and channel indexes for supported platforms and architectures. | conda-forge, Anaconda.org, prefix.dev |
 
@@ -46,7 +46,8 @@ libs/irislab-tools/
 │   ├── build-irislab-tools.sh
 │   ├── build-libirislab.bat
 │   ├── build-libirislab.sh
-│   └── meta.yaml
+│   ├── recipe.yml
+│   └── variants.yaml
 ├── samples/
 ├── src/
 │   └── irislab/
@@ -56,7 +57,8 @@ libs/irislab-tools/
 ```
 
 - `recipe`:
-    - `meta.yaml`: YAML-based Conda recipe defining package outputs, metadata, dependencies, build steps, entry points, and tests.
+    - `recipe.yml`: Defines package outputs, metadata, dependencies, build steps, entry points, and tests.
+    - `variants.yaml`: Selects platform-specific build dependencies and settings.
     - `*.sh`: Unix build scripts that compile and install the native library and Python extension.
     - `*.bat`: Windows build scripts that perform the equivalent platform-specific builds and installs.
 - `cpp/`: Contains the native C++ scoring library, public header, pybind11 bindings, and CMake configuration.
@@ -98,157 +100,138 @@ irislab --image samples/blue-eyes.png
 
 ### Package Recipe
 
-A Conda recipe declares package identity, source, build steps, dependencies, and tests. The project's [`recipe/meta.yaml`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/libs/irislab-tools/recipe/meta.yaml) uses two outputs so the standalone native library and Python package remain separately reusable.
+A Conda recipe declares package identity, source, build steps, dependencies, and tests. The project's [`recipe/recipe.yml`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/libs/irislab-tools/recipe/recipe.yml) uses the [v1 recipe format](https://rattler-build.prefix.dev/latest/reference/recipe_file/) for modern Conda package managers such as Pixi. Rattler Build reads it and produces two separately installable packages.
 
 ```yaml
-{% set version = "0.0.0" %}
+schema_version: 1
 
-package:
+context:
+  version: "0.2.0"
+
+recipe:
   name: irislab-split
-  version: {{ version }}
+  version: ${{ version }}
 
 source:
   - path: ../cpp
-    folder: cpp
+    target_directory: cpp
   - path: ../src
-    folder: src
+    target_directory: src
 
 build:
   number: 0
-
-requirements:
-  build:
-    - "{{ compiler('cxx') }}"
-    - cmake
-    - ninja
+  skip:
+    - not (linux or win64)
 
 outputs:
-
-  # -------------------------------------------------------------------------
-  # libirislab
-  #
-  # Standalone C++ color-science library implementing perceptual CIELAB
-  # color-distance calculations.
-  # -------------------------------------------------------------------------
-  - name: libirislab
-    version: {{ version }}
-
-    script: build-libirislab.sh  # [unix]
-    script: build-libirislab.bat  # [win]
-
+  - package:
+      name: libirislab
     build:
+      script:
+        - if: win
+          then: build-libirislab.bat
+          else: build-libirislab.sh
+    requirements:
+      build:
+        - ${{ compiler('cxx') }}
+        - ${{ stdlib('c') }}
+        - cmake
+        - ninja
       run_exports:
-        - {{ pin_subpackage('libirislab', max_pin='x.x') }}
+        - ${{ pin_subpackage('libirislab', upper_bound='x.x') }}
+    tests:
+      - if: win
+        then:
+          package_contents:
+            files:
+              - Library/bin/irislab.dll
+              - Library/lib/irislab.lib
+              - Library/include/irislab.hpp
+        else:
+          script:
+            - test -f "$PREFIX/lib/libirislab.so"
+            - test -f "$PREFIX/include/irislab.hpp"
 
-    requirements:
-      build:
-        - "{{ compiler('cxx') }}"
-        - cmake
-        - ninja
-
-      host: []
-
-      run: []
-
-    test:
-      commands:
-        - test -f $PREFIX/lib/libirislab${SHLIB_EXT}              # [unix]
-        - test -f $PREFIX/include/irislab.hpp                     # [unix]
-        - if not exist %LIBRARY_BIN%\\irislab.dll exit 1         # [win]
-        - if not exist %LIBRARY_INC%\\irislab.hpp exit 1         # [win]
-
-  # -------------------------------------------------------------------------
-  # irislab-tools
-  #
-  # Python iris-color analysis package, CLI, and pybind11 extension.
-  #
-  # The Python extension links against libirislab and exposes its native
-  # color-distance implementation through irislab._native.
-  # -------------------------------------------------------------------------
-  - name: irislab-tools
-    version: {{ version }}
-
-    script: build-irislab-tools.sh   # [unix]
-    script: build-irislab-tools.bat  # [win]
-
+  - package:
+      name: irislab-tools
     build:
-      entry_points:
-        - irislab = irislab.cli:main
-
+      script:
+        - if: win
+          then: build-irislab-tools.bat
+          else: build-irislab-tools.sh
+      python:
+        entry_points:
+          - irislab = irislab.cli:main
     requirements:
       build:
-        - "{{ compiler('cxx') }}"
+        - ${{ compiler('cxx') }}
+        - ${{ stdlib('c') }}
         - cmake
         - ninja
-
       host:
         - python 3.14.*
-        - pybind11 >=2.12
-        - {{ pin_subpackage('libirislab', exact=True) }}
-
+        - pybind11 >=3.0.2
+        - ${{ pin_subpackage('libirislab', exact=True) }}
       run:
         - python >=3.14,<3.15
         - click
         - pillow
         - rich
         - numpy
-        - glib  # [linux]
-        - libgl  # [linux]
-        - libegl  # [linux]
-        - libgles  # [linux]
-        - {{ pin_subpackage('libirislab', exact=True) }}
-
-    test:
-      requires:
-        - pip
-        - pytest
-        - python-ruff
-        - ruff
-
-      commands:
-        - python -m pip install mediapipe==1.3.0
-        - python -c "import irislab, irislab._native"
-        - irislab --help
+        - if: linux
+          then:
+            - glib
+            - libgl
+            - libegl
+            - libgles
+        - ${{ pin_subpackage('libirislab', exact=True) }}
+    tests:
+      - requirements:
+          run:
+            - pip
+        script:
+          - python -m pip install mediapipe==1.3.0
+          - python -c "import irislab; from irislab._native import delta_e; assert delta_e(0, 0, 0, 3, 4, 0) == 5"
+          - irislab --help
 
 about:
-  home: https://github.com/ValentinTwin1206/modern-python-engineering
+  homepage: https://github.com/ValentinTwin1206/modern-python-engineering
+  license: Apache-2.0
   summary: Native and Python tools for iris segmentation and perceptual color analysis.
   description: |
-    IrisLab demonstrates a Conda-only Python and C++ application for
-    iris-color analysis.
-
-    It ships as two Conda packages:
-
-      * libirislab
-        A standalone C++ shared library implementing perceptual CIELAB
-        color-distance calculations.
-
-      * irislab-tools
-        The Python API, command-line interface, image-analysis pipeline,
-        and pybind11 bindings that link against libirislab.
-
-    The application extracts iris pigmentation from images, analyzes color
-    characteristics using NumPy, and uses the native C++ library for
-    perceptual color-distance calculations.
-
-  license: Apache-2.0
+    libirislab is a standalone C++ shared library for perceptual CIELAB
+    color-distance calculations. irislab-tools provides the image-analysis
+    pipeline, Python API, CLI, and pybind11 bindings that link against it.
 ```
 
 - Top-level recipe fields:
-    - `package`: Names the parent recipe `irislab-split` and sets its shared version to `0.0.2`.
+    - `schema_version` and `context`: Select v1 and define the shared version. The expression `${{ version }}` inserts the value from `context`.
+    - `recipe`: Names the parent recipe `irislab-split` and reads the shared version from `context`.
     - `source`: Stages the C++ and Python source directories in the build environment.
-    - `build.number`: Sets the build number, while top-level `requirements.build` lists tools shared by the outputs.
+    - `build`: Sets the build number and skips targets other than Linux and 64-bit Windows. The release workflow currently builds Linux packages for AMD64 and ARM64.
     - `outputs`: Defines the two separately installable packages, and `about` supplies their descriptive metadata.
 - `libirislab` output:
-    - `script`: Builds and installs the standalone C++ shared library and public header using the platform-specific build script.
-    - `requirements.build`: Lists the C++ compiler, CMake, and Ninja needed during compilation; the `host` and `run` lists are empty.
-    - `build.run_exports`: Provides downstream consumers with a compatible version pin when they link against this library.
-    - `test.commands`: Checks that the library and header were installed at their expected Unix or Windows paths.
+    - `build.script`: Selects the platform-specific script that builds and installs the C++ library and header.
+    - `requirements.build`: Lists the C++ compiler, standard library, CMake, and Ninja.
+    - `requirements.run_exports`: Gives downstream packages a compatible version pin when they link against this library.
+    - `tests`: Check that the library and header are present at the expected Linux or Windows paths.
 - `irislab-tools` output:
-    - `script`: Uses CMake to compile the pybind11 extension and installs it with the Python modules. `build.entry_points` creates the `irislab` command from `irislab.cli:main`.
-    - `requirements.build`: Supplies the C++ compiler, CMake, and Ninja. `requirements.host` supplies Python 3.x and pybind11 to build the extension, plus the exact `libirislab` output it links against.
+    - `build.script`: Compiles and installs the pybind11 extension with the Python modules. `build.python.entry_points` creates the `irislab` command.
+    - `requirements.host`: Supplies Python 3.14, pybind11, and the exact `libirislab` build the extension links against.
     - `requirements.run`: Lists Python, the Python runtime packages, Linux graphics/runtime libraries, and the exact `libirislab` dependency so the matching native library is installed with the tools package.
-    - `test.requires`: Adds pip for testing. `test.commands` installs the pinned PyPI-only MediaPipe package, checks that the Python package and native extension import, and verifies that the CLI is available.
+    - `tests`: Install MediaPipe with pip, exercise the native extension, and run `irislab --help`.
+
+The adjacent [`variants.yaml`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/libs/irislab-tools/recipe/variants.yaml) selects the Visual Studio standard library on Windows and a sysroot on Linux. On Linux, it sets the glibc baseline to `2.28`:
+
+```yaml
+c_stdlib:
+  - if: win
+    then: vs
+    else: sysroot
+c_stdlib_version:
+  - if: linux
+    then: "2.28"
+```
 
 ### Package Layout
 
@@ -257,13 +240,13 @@ A `.conda` file is a ZIP container with separate compressed metadata and payload
 === "`libirislab` — C/C++ payload"
 
     ```text
-    libirislab-0.0.2-<build>.conda
+    libirislab-1.1.0-<build>.conda
     ├── metadata.json
     ├── info-*.tar.zst
     │   └── info/
     │       ├── about.json
-    │       ├── index.json                 # depends: compiler runtimes and run_exports
-    │       └── recipe/meta.yaml
+    │       ├── index.json                 # package identity and dependencies
+    │       └── run_exports.json          # dependency pins for downstream builds
     └── pkg-*.tar.zst
         ├── include/
         │   └── irislab.hpp
@@ -274,7 +257,7 @@ A `.conda` file is a ZIP container with separate compressed metadata and payload
 === "`irislab-tools` — Python payload"
 
     ```text
-    irislab-tools-0.0.2-<build>.conda
+    irislab-tools-1.1.0-<build>.conda
     ├── metadata.json
     ├── info-*.tar.zst
     │   └── info/index.json              # depends: libirislab, pillow, rich
@@ -324,7 +307,7 @@ With the local configuration in place, the Dev Container is ready to start. Choo
 
 === "Dev Containers CLI"
 
-    From the repository root on the host, start the stack and open a shell:
+    From the repository root on the host, start the default Dev Container and open a shell:
 
     ```bash
     devcontainer up --workspace-folder .
@@ -353,22 +336,24 @@ Create a separate Conda environment named `packaging` for the packaging tools. T
 ```bash
 conda create --name packaging --override-channels --channel conda-forge \
   pixi=0.85.0 \
-  conda-build \
+  rattler-index=0.34.12 \
   conda-package-handling
 ```
 
-- `pixi`: Used to upload the Conda packages to the `valentintwin1206/irislab` channel on `https://prefix.dev`.
-- `conda-build`: Reads the Conda recipe, builds its outputs for the target platform, and runs the package tests.
+- `pixi`: Runs a pinned version of Rattler Build and can upload the packages to prefix.dev.
+- `rattler-index`: Indexes the build output as a local Conda channel.
 - `conda-package-handling`: Provides the `cph` command to list Conda archives and inspect their metadata and packaged files.
 
 ### Create the Package
 
-The recipe and CMake project both declare `0.0.0` on `main`. For this local exercise, set both versions to `0.0.3`. The recipe applies its version to both Conda outputs, while CMake uses its project version for the native library.
+#### Update Package Version
 
-| File | Version change |
-|------|----------------|
-| `recipe/meta.yaml` | Set the shared `version` variable to `0.0.3` for both Conda outputs. |
-| [`cpp/CMakeLists.txt`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/libs/irislab-tools/cpp/CMakeLists.txt) | Set the CMake project version to `0.0.3`. |
+Assume `libirislab` and `irislab-tools` version `1.0.0` are already published. In `libs/irislab-tools/recipe/recipe.yml`, set `context.version` to `"1.1.0"`. Both outputs take their package version from this field. The recipe pins `irislab-tools` to the exact `libirislab` build it links against, so Conda installs a matching pair.
+
+!!! info "Version updates in CI"
+    In larger software projects, CI often updates versions automatically. IrisLab uses [`python-semantic-release`](https://github.com/python-semantic-release/python-semantic-release) to version each component separately. For IrisLab Tools, the tool starts from the latest `irislab-tools-v*` tag and checks the commit messages for changes in `libs/irislab-tools`. It writes one version to `recipe.yml` for both Conda packages. The release step also sets the native library to the same version in `cpp/CMakeLists.txt`.
+
+#### Run the Build
 
 Activate the `packaging` environment before running the packaging command:
 
@@ -377,25 +362,22 @@ source /opt/conda/etc/profile.d/conda.sh
 conda activate packaging
 ```
 
-Use a temporary directory for the build work and a fresh output directory under `.build/` for the package archives:
+Use a fresh output directory under `.build/` for the package archives:
 
 ```bash
-BUILD_ROOT=$(mktemp -d /tmp/irislab-conda-build.XXXXXX)
 mkdir -p "$PWD/.build"
-PACKAGE_DIR=$(mktemp -d "$PWD/.build/0.0.3.XXXXXX")
+PACKAGE_DIR=$(mktemp -d "$PWD/.build/1.1.0.XXXXXX")
 ```
 
-From `/workspace/libs/irislab-tools`, run `conda-build` to read `recipe/meta.yaml`. It builds `libirislab` first, then builds `irislab-tools` and links its `_native` extension against that library. The recipe targets Python 3.14 to match the [IrisLab API](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/services/api/README.md).
+From `/workspace/libs/irislab-tools`, run Rattler Build with the same options as CI. It reads `recipe.yml` and the adjacent `variants.yaml`, builds `libirislab` before `irislab-tools`, and tests both outputs for the current platform. The Python package targets Python 3.14 to match the [IrisLab API](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/services/api/README.md).
 
 ```bash
-conda-build recipe/ \
-  --override-channels \
-  --channel conda-forge \
-  --croot "$BUILD_ROOT" \
-  --output-folder "$PACKAGE_DIR"
+pixi exec --channel conda-forge --spec rattler-build=0.81.0 -- \
+  rattler-build build --recipe recipe/recipe.yml --channel conda-forge \
+  --package-format conda --output-dir "$PACKAGE_DIR" --test native
 ```
 
-Conda-build writes the finished archives under `$PACKAGE_DIR`. Because it is inside the mounted workspace, the host can also find the archives under `libs/irislab-tools/.build/` in its checkout. Keep the same shell for the commands below so `$PACKAGE_DIR` remains set.
+Rattler Build writes the archives to platform subdirectories under `$PACKAGE_DIR`. The host can also find them under `libs/irislab-tools/.build/`. Keep the same shell for the commands below so `$PACKAGE_DIR` remains set.
 
 ```bash
 find "$PACKAGE_DIR" -type f -name '*.conda' -print
@@ -413,7 +395,7 @@ The two archives have different payloads and dependency metadata, so inspect the
     Resolve the native package created in the previous step:
 
     ```bash
-    LIBIRISLAB_PKG="$(find "$PACKAGE_DIR" -type f -name 'libirislab-0.0.3-*.conda' -print -quit)"
+    LIBIRISLAB_PKG="$(find "$PACKAGE_DIR" -type f -name 'libirislab-1.1.0-*.conda' -print -quit)"
     ```
 
     List the package contents:
@@ -434,7 +416,7 @@ The two archives have different payloads and dependency metadata, so inspect the
     Resolve the Python package created in the previous step:
 
     ```bash
-    IRISLAB_TOOLS_PKG="$(find "$PACKAGE_DIR" -type f -name 'irislab-tools-0.0.3-*.conda' -print -quit)"
+    IRISLAB_TOOLS_PKG="$(find "$PACKAGE_DIR" -type f -name 'irislab-tools-1.1.0-*.conda' -print -quit)"
     ```
 
     List the package contents:
@@ -470,7 +452,7 @@ Upload `libirislab` before `irislab-tools` because the tools package depends on 
     Find and verify the built native-library package:
 
     ```bash
-    LIBIRISLAB_PKG="$(find "$PACKAGE_DIR" -type f -name 'libirislab-0.0.3-*.conda' -print -quit)"
+    LIBIRISLAB_PKG="$(find "$PACKAGE_DIR" -type f -name 'libirislab-1.1.0-*.conda' -print -quit)"
     test -n "$LIBIRISLAB_PKG"
     printf 'Built package:\n%s\n' "$LIBIRISLAB_PKG"
     ```
@@ -486,7 +468,7 @@ Upload `libirislab` before `irislab-tools` because the tools package depends on 
     Find and verify the built tools package:
 
     ```bash
-    IRISLAB_TOOLS_PKG="$(find "$PACKAGE_DIR" -type f -name 'irislab-tools-0.0.3-*.conda' -print -quit)"
+    IRISLAB_TOOLS_PKG="$(find "$PACKAGE_DIR" -type f -name 'irislab-tools-1.1.0-*.conda' -print -quit)"
     test -n "$IRISLAB_TOOLS_PKG"
     printf 'Built package:\n%s\n' "$IRISLAB_TOOLS_PKG"
     ```
@@ -497,11 +479,11 @@ Upload `libirislab` before `irislab-tools` because the tools package depends on 
     pixi upload prefix --channel valentintwin1206/irislab "$IRISLAB_TOOLS_PKG"
     ```
 
-Verify that both practice packages are indexed with version `0.0.3` in the public Conda channel by running the following:
+After publishing, check that the channel indexes both `1.1.0` packages:
 
 ```bash
-conda search --override-channels --channel https://prefix.dev/valentintwin1206/irislab 'libirislab=0.0.3'
-conda search --override-channels --channel https://prefix.dev/valentintwin1206/irislab 'irislab-tools=0.0.3'
+conda search --override-channels --channel https://prefix.dev/valentintwin1206/irislab 'libirislab=1.1.0'
+conda search --override-channels --channel https://prefix.dev/valentintwin1206/irislab 'irislab-tools=1.1.0'
 ```
 
 ## Consumer Workflow
@@ -520,7 +502,7 @@ Move into the consumer project:
 cd "$HOME/irislab-consumer"
 ```
 
-Create this consumer `environment.yml` to install the published release:
+Create this consumer `environment.yml` to install the assumed `1.0.0` release. The solver selects the matching `libirislab` build automatically:
 
 ```yaml
 name: irislab-consumer
@@ -532,7 +514,7 @@ channels:
 
 dependencies:
   - python=3.14
-  - irislab-tools=0.0.2
+  - irislab-tools=1.0.0
   - pip
   - pip:
       - mediapipe==1.3.0
@@ -544,11 +526,11 @@ To install the published release, create the environment from that file:
 conda env create --file environment.yml
 ```
 
-To try the two packages from the local exercise instead, use the same shell in which you built them, with `packaging` still active and `$PACKAGE_DIR` set. Index the build output as a local channel, replace its public channel URL with `file://$PACKAGE_DIR` in the consumer `environment.yml` (using the expanded absolute path), and change the `irislab-tools` pin to `0.0.3`. Then run `conda env create --file environment.yml` instead of creating the published-release environment:
+To try your local build instead, keep `packaging` active and `$PACKAGE_DIR` set. Index the build output, replace the public IrisLab channel URL in `environment.yml` with the printed `file://` URL, and change the `irislab-tools` pin to `1.1.0`. Then run `conda env create --file environment.yml` with that configuration:
 
 ```bash
 mkdir -p "$PACKAGE_DIR/noarch"
-conda index "$PACKAGE_DIR"
+rattler-index fs "$PACKAGE_DIR"
 printf 'file://%s\n' "$PACKAGE_DIR"
 ```
 
@@ -559,10 +541,10 @@ source /opt/conda/etc/profile.d/conda.sh
 conda activate irislab-consumer
 ```
 
-Download the model with the shared [model download script](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/.devcontainer/scripts/download-models.sh) and copy a sample image into the consumer project:
+Download the model with the shared [model download script](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/scripts/download-models.sh) and copy a sample image into the consumer project:
 
 ```bash
-bash /workspace/.devcontainer/scripts/download-models.sh irislab
+bash /workspace/scripts/download-models.sh irislab
 export IRISLAB_MODEL_PATH=/workspace/.devcontainer/models/face_landmarker.task
 mkdir -p samples
 cp /workspace/libs/irislab-tools/samples/blue-eyes.png samples/
@@ -596,3 +578,8 @@ Use the Python API or CLI from the consumer environment:
     ```bash
     irislab --image samples/blue-eyes.png
     ```
+
+## Useful Links
+
+- [Conda Enhancement Proposals (CEP) 13](https://github.com/conda/ceps/blob/main/cep-0013.md)
+- [Conda Enhancement Proposals (CEP) 14](https://github.com/conda/ceps/blob/main/cep-0014.md)
