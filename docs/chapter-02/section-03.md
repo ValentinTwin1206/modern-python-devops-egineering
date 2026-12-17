@@ -348,10 +348,10 @@ conda create --name packaging --override-channels --channel conda-forge \
 
 #### Update Package Version
 
-Assume `libirislab` and `irislab-tools` version `1.0.0` are already published. In `libs/irislab-tools/recipe/recipe.yml`, set `context.version` to `"1.1.0"`. Both outputs take their package version from this field. The recipe pins `irislab-tools` to the exact `libirislab` build it links against, so Conda installs a matching pair.
-
-!!! info "Version updates in CI"
+!!! warning "Version updates in CI"
     In larger software projects, CI often updates versions automatically. IrisLab uses [`python-semantic-release`](https://github.com/python-semantic-release/python-semantic-release) to version each component separately. For IrisLab Tools, the tool starts from the latest `irislab-tools-v*` tag and checks the commit messages for changes in `libs/irislab-tools`. It writes one version to `recipe.yml` for both Conda packages. The release step also sets the native library to the same version in `cpp/CMakeLists.txt`.
+
+Assume `libirislab` and `irislab-tools` version `1.0.0` are already published. In `libs/irislab-tools/recipe/recipe.yml`, set `context.version` to `"1.1.0"`. Both outputs take their package version from this field. The recipe pins `irislab-tools` to the exact `libirislab` build it links against, so Conda installs a matching pair.
 
 #### Run the Build
 

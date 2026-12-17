@@ -105,6 +105,7 @@ RUN micromamba config prepend channels conda-forge \
 #   - installs MediaPipe and resolves its Python dependencies with pip
 ARG PYTHON_VERSION=3.14
 ARG IRISLAB_TOOLS_VERSION=0.2.0
+ARG MEDIAPIPE_VERSION=MEDIAPIPE_VERSION
 RUN micromamba create \
     --yes \
     --prefix /opt/conda/envs/irislab \
@@ -113,7 +114,7 @@ RUN micromamba create \
         libglib \
         pip \
     && /opt/conda/envs/irislab/bin/python -m pip install \
-        mediapipe==1.3.0 \
+        mediapipe==${MEDIAPIPE_VERSION} \
         && micromamba clean --all --yes
 
 # Install curl via conda:
@@ -342,6 +343,9 @@ docker version
 
 #### Update Package Version
 
+!!! warning "Version updates in CI"
+    In larger software projects, CI often updates versions automatically. IrisLab uses [`python-semantic-release`](https://github.com/python-semantic-release/python-semantic-release) to version each component separately. For the API, the tool starts from the latest `api-v*` tag and checks the commit messages for changes in `services/api`. The release step updates `pyproject.toml` and refreshes `uv.lock`. CI then tags the image with the new version.
+
 Assume API image `1.0.0` is already published. In `services/api`, set `[project].version` in [`pyproject.toml`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/services/api/pyproject.toml) to `1.1.0`. FastAPI uses this value in the OpenAPI metadata. Use the same version in the image tag so users can identify the API version before running the container.
 
 Refresh `uv.lock` so it matches the updated project metadata. The Dockerfile installs from this lockfile, and the dependency pins stay as shown above:
@@ -349,9 +353,6 @@ Refresh `uv.lock` so it matches the updated project metadata. The Dockerfile ins
 ```bash
 uv lock
 ```
-
-!!! info "Version updates in CI"
-    In larger software projects, CI often updates versions automatically. IrisLab uses [`python-semantic-release`](https://github.com/python-semantic-release/python-semantic-release) to version each component separately. For the API, the tool starts from the latest `api-v*` tag and checks the commit messages for changes in `services/api`. The release step updates `pyproject.toml` and refreshes `uv.lock`. CI then tags the image with the new version.
 
 #### Run the Build
 

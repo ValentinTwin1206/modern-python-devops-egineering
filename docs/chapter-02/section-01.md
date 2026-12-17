@@ -392,10 +392,10 @@ The shared Dev Container provides `uv` and the archive inspection tools. Run the
 
 #### Update Package Version
 
-Assume pAIguard `1.0.0` is already on PyPI. Set `[project].version` in `libs/paiguard/pyproject.toml` to `1.1.0` so you can distinguish your local build from the published release. The build uses this value in the filenames and metadata of both the wheel and the source distribution.
-
-!!! info "Version updates in CI"
+!!! warning "Version updates in CI"
     In larger software projects, CI often updates versions automatically. IrisLab uses [`python-semantic-release`](https://github.com/python-semantic-release/python-semantic-release) to version each component separately. For pAIguard, the tool uses the latest `paiguard-v*` tag as a starting point. It checks commit messages for changes in `libs/paiguard`: a `fix:` typically bumps the patch version and a `feat:` bumps the minor version. It writes the new version to `pyproject.toml`.
+    
+Assume pAIguard `1.0.0` is already on PyPI. Set `[project].version` in `libs/paiguard/pyproject.toml` to `1.1.0` so you can distinguish your local build from the published release. The build uses this value in the filenames and metadata of both the wheel and the source distribution.
 
 #### Run the Build
 

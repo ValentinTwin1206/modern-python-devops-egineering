@@ -242,6 +242,9 @@ The shared Dev Container provides `debhelper`, `dpkg-dev`, and the other tools n
 
 #### Update Package Version
 
+"Version updates in CI"
+    In larger software projects, CI often updates versions automatically. IrisLab uses [`python-semantic-release`](https://github.com/python-semantic-release/python-semantic-release) to version each component separately. For the CLI, the tool starts from the latest `cli-v*` tag and checks the commit messages for changes in `clients/cli` to decide how much to bump the version. Its `version_toml` setting updates `pyproject.toml`; the configured build command also refreshes `uv.lock` and runs the [`stamp-debian-changelog.sh`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/clients/cli/scripts/stamp-debian-changelog.sh), which adds entries for both supported Ubuntu releases to `debian/changelog`.
+
 Assume CLI version `1.0.0` is already published to `ppa:valentintwin1206/ppa`. In `/workspace/clients/cli`, set `[project].version` in `pyproject.toml` to `1.1.0`. This is the upstream version the CLI reports at runtime.
 
 Debian also needs a package version for each target Ubuntu release. Refresh `uv.lock`, then run the script below to add `1.1.0-0ubuntu1~resolute1` and `1.1.0-0ubuntu1~noble1` to [`debian/changelog`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/clients/cli/debian/changelog). Both entries build the same CLI version; the suffix identifies the Ubuntu series. The Debian build reads the version from the changelog. `debian/control` describes the package and its dependencies.
@@ -250,9 +253,6 @@ Debian also needs a package version for each target Ubuntu release. Refresh `uv.
 uv lock
 ./scripts/stamp-debian-changelog.sh 1.1.0
 ```
-
-!!! info "Version updates in CI"
-    In larger software projects, CI often updates versions automatically. IrisLab uses [`python-semantic-release`](https://github.com/python-semantic-release/python-semantic-release) to version each component separately. For the CLI, the tool starts from the latest `cli-v*` tag and checks the commit messages for changes in `clients/cli` to decide how much to bump the version. It updates `pyproject.toml` and runs the script that adds the Debian changelog entries for both Ubuntu releases.
 
 #### Build the Source Distribution
 
