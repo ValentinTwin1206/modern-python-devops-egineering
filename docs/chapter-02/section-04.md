@@ -62,17 +62,32 @@ def reference_colors() -> tuple:
     return REFERENCE_COLORS
 ```
 
-After the API is running, consumers can check its health without a token. The reference-colors and analysis endpoints require a bearer token. Replace `<access-token>` with a valid token from the configured OIDC provider:
+After the API is running, check its health endpoint; this request does not require a token:
 
 ```bash
 curl -f http://127.0.0.1:8080/health/live
-curl -f -H "Authorization: Bearer <access-token>" \
+```
+
+To list the reference colors, use following command:
+
+```bash
+curl -f \
+  -H "Authorization: Bearer <access-token>" \
   http://127.0.0.1:8080/api/v1/reference-colors
+```
+
+> Replace `<access-token>` with your token
+
+To analyze an image (`portrait.png`) in the current directory, use following command:
+
+```bash
 curl -f \
   -H "Authorization: Bearer <access-token>" \
   -F 'image=@portrait.png' \
   http://127.0.0.1:8080/api/v1/analyses
 ```
+
+> Replace `<access-token>` with your token
 
 ### Build Recipe
 
@@ -268,8 +283,12 @@ CMD ["uvicorn", "irislab_api.main:app", "--host", "0.0.0.0", "--port", "8080"]
 To test unreleased library changes, build `Dockerfile.local` from the repository root. The named `libs` build context supplies the sources. The Dockerfile uses Rattler Build and `rattler-index` to create a local Conda channel, and `uv build` to create the pAIguard wheel:
 
 ```bash
-docker buildx build --load --file services/api/Dockerfile.local \
-  --build-context libs=libs --tag irislab-api:local services/api
+docker buildx build \
+  --load \
+  --file services/api/Dockerfile.local \
+  --build-context libs=libs \
+  --tag irislab-api:local \
+  services/api
 ```
 
 ### Package Layout

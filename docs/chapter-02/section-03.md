@@ -334,13 +334,17 @@ With the local configuration in place, the Dev Container is ready to start. Choo
 Create a separate Conda environment named `packaging` for the packaging tools. This keeps them separate from the `irislab` development environment described in [Python Conda Environments](../chapter-01/section-03.md). Use Micromamba to create and activate it:
 
 ```bash
-micromamba create --name packaging --override-channels --channel conda-forge \
+micromamba create --name packaging \
+  --override-channels \
+  --channel conda-forge \
   pixi=0.85.0 \
+  rattler-build=0.81.0 \
   rattler-index=0.34.12 \
   conda-package-handling
 ```
 
-- `pixi`: Runs a pinned version of Rattler Build and can upload the packages to prefix.dev.
+- `pixi`: Uploads the built packages to prefix.dev.
+- `rattler-build`: Builds and tests the Conda packages from the recipe.
 - `rattler-index`: Indexes the build output as a local Conda channel.
 - `conda-package-handling`: Provides the `cph` command to list Conda archives and inspect their metadata and packaged files.
 
@@ -369,12 +373,15 @@ mkdir -p "$PWD/.build"
 PACKAGE_DIR=$(mktemp -d "$PWD/.build/1.1.0.XXXXXX")
 ```
 
-From `/workspace/libs/irislab-tools`, run Rattler Build with the same options as CI. It reads `recipe.yml` and the adjacent `variants.yaml`, builds `libirislab` before `irislab-tools`, and tests both outputs for the current platform. The Python package targets Python 3.14 to match the [IrisLab API](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/services/api/README.md).
+The `packaging` environment includes Rattler Build, which turns the recipe into installable Conda packages. From `/workspace/libs/irislab-tools`, run it with the same options as CI. It reads `recipe.yml` and the adjacent `variants.yaml`, builds `libirislab` before `irislab-tools`, and tests both outputs for the current platform. The Python package targets Python 3.14 to match the [IrisLab API](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/services/api/README.md):
 
 ```bash
-pixi exec --channel conda-forge --spec rattler-build=0.81.0 -- \
-  rattler-build build --recipe recipe/recipe.yml --channel conda-forge \
-  --package-format conda --output-dir "$PACKAGE_DIR" --test native
+rattler-build build \
+  --recipe recipe/recipe.yml \
+  --channel conda-forge \
+  --package-format conda \
+  --output-dir "$PACKAGE_DIR" \
+  --test native
 ```
 
 Rattler Build writes the archives to platform subdirectories under `$PACKAGE_DIR`. The host can also find them under `libs/irislab-tools/.build/`. Keep the same shell for the commands below so `$PACKAGE_DIR` remains set.

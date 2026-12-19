@@ -345,7 +345,7 @@ gpg --list-secret-keys --keyid-format long
 export GPG_TTY="$(tty)"
 ```
 
-Before signing, confirm that the `debian/changelog` entry contains the intended Ubuntu release. Use version `1.1.0-0ubuntu1~resolute1` for Ubuntu 26.04 (`resolute`) or `1.1.0-0ubuntu1~noble1` for Ubuntu 24.04 (`noble`). Then sign the *Debian Source Distribution* with the OpenPGP key registered with Launchpad using `debsign`, and upload it to the PPA with `dput`.
+Confirm that `debian/changelog` contains an entry for the intended Ubuntu release. Use version `1.1.0-0ubuntu1~resolute1` for Ubuntu 26.04 (`resolute`) or `1.1.0-0ubuntu1~noble1` for Ubuntu 24.04 (`noble`). Then sign the *Debian Source Distribution* with the OpenPGP key registered with Launchpad using `debsign`, and upload it to the PPA with `dput`.
 
 === "`noble` (Ubuntu 24.04)"
 
@@ -367,7 +367,6 @@ Before signing, confirm that the `debian/changelog` entry contains the intended 
 
     > Replace `<key-fingerprint>` with your registered Launchpad key
 
-
 !!! info "Launchpad Builds the Binary Package"
     After upload, Launchpad builds a *Debian Binary Package (`.deb`)* from the source distribution and publishes it to the PPA's signed APT index.
 
@@ -381,46 +380,59 @@ On Ubuntu, add the Launchpad PPA:
 sudo add-apt-repository ppa:valentintwin1206/ppa
 ```
 
-Refresh APT and install the assumed `1.0.0` release. On Ubuntu 26.04, use:
+Refresh APT's package lists:
 
 ```bash
-sudo apt update && sudo apt install 'irislab-cli=1.0.0-0ubuntu1~resolute1'
+sudo apt update
 ```
 
-On Ubuntu 24.04, use `1.0.0-0ubuntu1~noble1` instead. To try your local `1.1.0` build, install the `.deb` as shown above. On Windows, install Python 3.12+, then download and run `irislab-cli-1.0.0.msi` from the project releases.
-
-### Configure and Use the Package
-
-For the local IrisLab stack, select the [full-stack Dev Container](../chapter-01/section-04.md#create-the-environment). It starts the API and Keycloak, supplies the CLI settings, and publishes port `8765` for the browser callback. In this setup, skip the exports below and start `irislab-cli`.
-
-For a separate deployment, configure a public Keycloak client for authorization-code flow with PKCE S256 and allow `http://127.0.0.1:8765/callback`. Replace the example issuer and API URLs below with that deployment's URLs. The callback port must be free on the machine running the CLI.
+Install the package without pinning a version. APT selects the candidate available for the Ubuntu release configured in the PPA, so you do not need to provide its series suffix:
 
 ```bash
-export IRIS_OIDC_ISSUER="https://login.example.org/realms/iris-analysis" IRIS_CLI_CLIENT_ID="iris-analysis-cli"
+sudo apt install irislab-cli
 ```
 
-Set the API URL, callback port, and timeout:
+### Use the Package
+
+After `irislab-cli` is installed, ensure that its required environment variables are available to the process. The [full-stack Dev Container](../chapter-01/section-04.md#create-the-environment) provides all the variables needed for a fully working local IrisLab CLI environment; it also starts the `irislab-api` and Keycloak and publishes port `8765` for the browser callback.
+
+!!! info "Required environment variables"
+    For a separate deployment, configure a public Keycloak client for authorization-code flow with PKCE S256 and register the exact redirect URI `http://127.0.0.1:8765/callback`. In the terminal where you will run the CLI, set `IRIS_OIDC_ISSUER` to the full Keycloak realm issuer URL (or use `OIDC_ISSUER_URL` as a fallback) and set `IRIS_CLI_CLIENT_ID` to the public Keycloak client ID configured for the CLI.
+
+    ```bash
+    export IRIS_OIDC_ISSUER="https://login.example.org/realms/iris-analysis"
+    export IRIS_CLI_CLIENT_ID="iris-analysis-cli"
+    ```
+
+Use direct mode to sign in through Keycloak once; the CLI saves your login in the OS keyring for subsequent commands:
 
 ```bash
-export IRIS_API_URL="https://api.example.org" IRIS_CLI_CALLBACK_PORT="8765" IRIS_API_TIMEOUT="60"
+irislab-cli login
 ```
 
-Start the CLI:
+Check whether the saved login is usable:
 
 ```bash
-irislab-cli
+irislab-cli status
 ```
 
-Log in in the browser, then enter commands at the `iris>` prompt:
+Analyze an image and save the result as JSON:
 
-```text
-iris> analyze --image ./portrait.jpg --output ./analysis.json
-iris> history --output ./history.json
-iris> reference-colors
-iris> exit
+```bash
+irislab-cli analyze --image ./portrait.jpg --output ./analysis.json
 ```
 
+Save your analysis history:
 
+```bash
+irislab-cli history --output ./history.json
+```
+
+List the available reference colors:
+
+```bash
+irislab-cli reference-colors
+```
 
 ## Useful Links
 
