@@ -1,5 +1,19 @@
 # Introduction to AI-SDLC
 
+## 0.Future plan
+
+**Lernziel:** Die Teilnehmenden unterscheiden KI-gestützte Programmierung vom Einsatz eines Agenten im gesamten Softwareentwicklungsprozess. Sie können erklären, welche Entscheidungen beim Menschen bleiben.
+
+### Inhalte
+
+- Klassischer Software Development Life Cycle (SDLC) und KI-Unterstützung von der Anforderungsanalyse bis zur Abnahme
+- Unterschied zwischen einem Coding Assistant und einem Agenten, der Werkzeuge aufruft
+- Menschliche Freigaben, unbelegte Aussagen und veraltetes Modellwissen
+
+### Praktische Aufgabe
+
+Alice übergibt Bob ein Kunden-Issue. Die Teilnehmenden lassen einen Agenten zunächst ohne Codeänderungen den Weg eines Bildes vom Upload bis zur gespeicherten Analyse beschreiben. Sie vergleichen die Architekturübersicht mit Kapitel 04 und prüfen die genannten Dateien und Funktionen. Welche Aussagen sind belegt, welche Fragen an den Kunden bleiben offen?
+
 ## Applied Project
 
 Alice asks Bob to check a customer's description of IrisLab against the running application before proposing a change.
