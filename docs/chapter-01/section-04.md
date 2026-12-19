@@ -187,8 +187,9 @@ The development [`Dockerfile`](https://github.com/ValentinTwin1206/irislab-compo
 # DEVELOPMENT IMAGE:
 #   - uses the Ubuntu Dev Containers base image
 #   - includes Python, C/C++, and Debian packaging tools
-#   - installs Miniconda, uv, and Node.js with its bundled npm
+#   - installs Micromamba, uv, and Node.js with its bundled npm
 #   - includes uv, Playwright, Artillery, and Bats for project testing
+#   - includes D-Bus and GNOME Keyring tools for Linux Secret Service credentials
 #   - supports `add-apt-repository` so the IrisLab CLI can be installed from Launchpad
 #   - runs editor terminals and workspace commands as vscode
 # # # # # # # # # # #
@@ -229,16 +230,20 @@ RUN apt-get update \
         ca-certificates \
         cmake \
         curl \
+        dbus-daemon \
+        dbus-x11 \
         debhelper \
         devscripts \
         dnsutils \
         dpkg-dev \
         dput \
         git \
+        gnome-keyring \
         gnupg \
         libgl1 \
         libglib2.0-0t64 \
         libportaudio2 \
+        libsecret-tools \
         ninja-build \
         pkg-config \
         python3 \
@@ -261,33 +266,36 @@ RUN mkdir -p /etc/apt/keyrings \
     && apt-get install -y nodejs \
     && rm -rf /var/lib/apt/lists/*
 
-# Install uv and uvx from the official uv image. An "ARG UV_VERSION"
+# Install uv and uvx from the official uv image. An "ARG UV_VERSION" 
 # cannot be used with the COPY --from instruction.
 COPY --from=ghcr.io/astral-sh/uv:0.13.3 /uv /uvx /usr/local/bin/
 
-# Install the shared Python and Conda workflow tools. Named Conda environments
-# and package caches live in the developer's home directory.
+# Install the shared Python and Conda workflow tools. Named environments and
+# package caches live in the developer's home directory.
 ARG TARGETARCH
-ARG MINICONDA_VERSION=py314_26.9.4-1
+ARG MICROMAMBA_VERSION=2.10.0
 
-RUN case "${TARGETARCH}" in \
-        amd64) CONDA_ARCH="x86_64" ;; \
-        arm64) CONDA_ARCH="aarch64" ;; \
-        *) echo "Unsupported architecture: ${TARGETARCH}" && exit 1 ;; \
-    esac \
-    && curl -LsSf -o /tmp/miniconda.sh \
-        "https://repo.anaconda.com/miniconda/Miniconda3-${MINICONDA_VERSION}-Linux-${CONDA_ARCH}.sh" \
-    && bash /tmp/miniconda.sh -b -p /opt/conda \
-    && rm /tmp/miniconda.sh
+RUN if [ "${TARGETARCH}" = "amd64" ]; then \
+        MICROMAMBA_ARCH="linux-64"; \
+    elif [ "${TARGETARCH}" = "arm64" ]; then \
+        MICROMAMBA_ARCH="linux-aarch64"; \
+    else \
+        echo "Unsupported architecture: ${TARGETARCH}" >&2; \
+        exit 1; \
+    fi \
+    && curl -fsSL "https://micro.mamba.pm/api/micromamba/${MICROMAMBA_ARCH}/${MICROMAMBA_VERSION}" \
+        | tar -xvj -C /tmp bin/micromamba \
+    && install -m 0755 /tmp/bin/micromamba /usr/local/bin/micromamba \
+    && rm -rf /tmp/bin
 
-# Configure Conda to use the developer's home directory
+# Configure Micromamba to use the developer's home directory
 # for environments and package caches.
-ENV PATH=/opt/conda/bin:$PATH \
-    CONDA_ENVS_PATH=/home/${USERNAME}/.local/share/conda/envs \
-    CONDA_PKGS_DIRS=/home/${USERNAME}/.cache/conda/pkgs \
+ENV MAMBA_ROOT_PREFIX=/home/${USERNAME}/.local/share/conda \
+    MAMBA_ENVS_DIRS=/home/${USERNAME}/.local/share/conda/envs \
+    MAMBA_PKGS_DIRS=/home/${USERNAME}/.cache/conda/pkgs \
     UV_LINK_MODE=copy
 
-# Create writable directories for Conda, uv and developer tools.
+# Create writable directories for Micromamba, uv and developer tools.
 RUN mkdir -p \
         /home/${USERNAME}/.local/share/conda/envs \
         /home/${USERNAME}/.cache/conda/pkgs \
@@ -323,7 +331,7 @@ ENV PATH=/workspace/node_modules/.bin:/home/${USERNAME}/.local/bin:$PATH
 
 # Confirm the test tools are available in the final image.
 RUN bats --version \
-    && conda --version \
+    && micromamba --version \
     && uv --version \
     && python3 --version \
     && cmake --version \
@@ -332,7 +340,8 @@ RUN bats --version \
     && playwright --version \
     && artillery --version \
     && command -v dpkg-buildpackage debuild dput \
-    && command -v add-apt-repository
+    && command -v add-apt-repository \
+    && command -v dbus-run-session dbus-launch gnome-keyring-daemon secret-tool
 
 EXPOSE 9323
 

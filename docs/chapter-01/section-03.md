@@ -1,6 +1,6 @@
 # Python Conda Environments
 
-This page covers Conda as both a package manager and an environment manager. Conda can replace the usual `pip` plus `venv` workflow when one tool needs to manage Python, Python packages, native libraries, and other non-Python dependencies.
+This page covers Conda environments and the Conda package ecosystem. In this project, use the `micromamba` command-line tool to create and manage those environments. This workflow can replace the usual `pip` plus `venv` setup when one environment needs Python, Python packages, native libraries, and other non-Python dependencies.
 
 ## Applied Project
 
@@ -18,7 +18,7 @@ The simplified diagram compares a plain `venv` workflow with a Conda workflow:
 graph TB
     PYPI["pypi.org"]
     DEBIAN["Debian package repository"]
-    CONDA_INSTALLER["Miniconda / Miniforge installer"]
+    MICROMAMBA_CLI["Micromamba command-line tool"]
     CONDA_FORGE["conda-forge"]
 
     PYPI --> VENV["venv + pip"]
@@ -29,7 +29,7 @@ graph TB
     VENV_DEPS --> VENV_APP["IrisLab"]
     HOST_DEPS --> VENV_APP
 
-    CONDA_INSTALLER --> CONDA["Conda"]
+    MICROMAMBA_CLI --> CONDA["Conda environment"]
     CONDA_FORGE --> CONDA
     CONDA --> CONDA_DEPS["One environment prefix / Python, Pillow, CMake"]
     CONDA_DEPS --> CONDA_APP["IrisLab"]
@@ -55,109 +55,50 @@ Conda is a strong fit for computer vision, numerical computing, geospatial proce
 - ⚠️ Dependency solving can be slower than simpler PyPI-only workflows.
 - ⚠️ Pure-Python projects are often simpler with `venv` plus `pip` or `uv`.
 
-### Install Conda
+### Install Micromamba
 
-Conda is available on Linux, Windows, and macOS. A common starting point is **Miniconda**, a minimal distribution 
-containing Conda, Python, and the packages required to run them.
-
-A user installation typically lives under `~/miniconda3` on Linux and macOS.
+The shared IrisLab Dev Container already installs Micromamba 2.10.0 in `/usr/local/bin` using the architecture-aware download in its [`.devcontainer/Dockerfile`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/.devcontainer/Dockerfile). Outside the Dev Container, use the instructions for your platform below. The Linux command installs the same pinned release, Windows uses WinGet, and macOS uses Homebrew.
 
 === "Linux"
 
-    Download the Miniconda installer for Linux x86-64:
+    The IrisLab Dockerfile downloads the Linux AMD64 binary. Run the same installation steps on an AMD64 Linux host:
 
     ```bash
-    curl -LsSf \
-      -o miniconda.sh \
-      https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-x86_64.sh
+    mkdir -p "$HOME/.local/bin"
+    curl -fsSL "https://micro.mamba.pm/api/micromamba/linux-64/2.10.0" \
+      | tar -xvj --strip-components=1 -C "$HOME/.local/bin" bin/micromamba
+    export PATH="$HOME/.local/bin:$PATH"
     ```
 
-    Install Miniconda into your home directory:
-
-    ```bash
-    bash miniconda.sh -b -p "$HOME/miniconda3"
-    ```
-
-    Initialize Conda for Bash:
-
-    ```bash
-    "$HOME/miniconda3/bin/conda" init bash
-    ```
-
-    Restart the shell or load the updated configuration:
-
-    ```bash
-    source ~/.bashrc
-    ```
-
-    Verify the installation:
-
-    ```bash
-    conda --version
-    ```
-
-    !!! note "ARM64 / AArch64"
-        On an ARM64 Linux system, use `Miniconda3-latest-Linux-aarch64.sh` instead.
+    > For ARM64, use `linux-aarch64` instead of `linux-64` in the download URL.
 
 === "Windows"
 
-    Install Miniconda with Windows Package Manager:
+    Install Micromamba with WinGet:
 
     ```powershell
-    winget install Anaconda.Miniconda3
-    ```
-
-    Open a new terminal and verify the installation:
-
-    ```powershell
-    conda --version
+    winget install --id Mamba.Micromamba --exact --source winget
     ```
 
 === "macOS"
 
-    For an Apple Silicon Mac, download the ARM64 installer:
+    Install Micromamba using [Homebrew](https://brew.sh/):
 
     ```bash
-    curl -LsSf \
-      -o miniconda.sh \
-      https://repo.anaconda.com/miniconda/Miniconda3-latest-MacOSX-arm64.sh
+    brew install micromamba
     ```
 
-    Install Miniconda:
+After installing, run this command to verify that Micromamba is available in your terminal:
 
-    ```bash
-    bash miniconda.sh -b -p "$HOME/miniconda3"
-    ```
-
-    Initialize Conda for the default Zsh shell:
-
-    ```bash
-    "$HOME/miniconda3/bin/conda" init zsh
-    ```
-
-    Restart the shell or load the updated configuration:
-
-    ```bash
-    source ~/.zshrc
-    ```
-
-    Verify the installation:
-
-    ```bash
-    conda --version
-    ```
-
-    !!! note "Intel Macs"
-        On an Intel Mac, use `Miniconda3-latest-MacOSX-x86_64.sh` instead.
-
-!!! warning
-    Run `conda init bash`, `conda init powershell`, or `conda init zsh` only when you want Conda activation integrated into future shells. Initialization can leave the `base` environment active by default.
+```bash
+micromamba --version
+```
 
 ### Environment Layout
 
 #### Environment Definition
 
-The project's [`environment.yml`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/libs/irislab-tools/environment.yml) defines the `irislab` Conda environment. It records the channels and dependencies needed by the project, including Python, scientific and machine-learning packages, native libraries, and development tools. From `libs/irislab-tools`, use `conda env create --file environment.yml` to create the environment from this definition.
+The project's [`environment.yml`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/libs/irislab-tools/environment.yml) defines the `irislab` Conda environment. It records the channels and dependencies needed by the project, including Python, scientific and machine-learning packages, native libraries, and development tools. From `libs/irislab-tools`, use `micromamba env create --file environment.yml` to create the environment from this definition.
 
 ```yaml
 name: irislab
@@ -191,22 +132,21 @@ dependencies:
 ```
 
 - `name`: Sets the Conda environment name to `irislab`.
-- `channels`: Tells Conda where to resolve Conda-managed packages.
+- `channels`: Tells Micromamba where to resolve Conda packages.
     - `https://prefix.dev/valentintwin1206/irislab`: The project's channel for its published Conda packages.
     - `conda-forge`: The community channel explicitly selected here for the project's scientific, machine-learning, and native packages.
-    - `nodefaults`: Prevents Conda from adding the Anaconda `defaults` channels.
-- `dependencies`: Lists the packages that Conda should install. Version constraints can pin an exact version or define a range, using operators such as `=`, `==`, `<`, `<=`, `>`, and `>=`. For example, `python=3.14` requests Python 3.14, while leaving a package unpinned lets Conda resolve a compatible version from the selected channels.
-    - `pip`: Installs `mediapipe` from PyPI, as it is not installed from Conda dependencies in this environment definition.
+    - `nodefaults`: Prevents Micromamba from adding default package channels.
+- `dependencies`: Lists the packages Micromamba should install. Version constraints can pin an exact version or define a range, using operators such as `=`, `==`, `<`, `<=`, `>`, and `>=`. For example, `python=3.14` requests Python 3.14, while leaving a package unpinned lets Micromamba resolve a compatible version from the selected channels.
+    - `pip`: Installs `mediapipe` from PyPI because it is listed under the `pip` subsection rather than among the Conda channel packages.
 
 #### Key Directories and Files
 
-The examples below show the common layout after installing the published packages into a named Conda environment. Creating the source-development environment from `environment.yml` installs the dependencies and tools; it does not install the published `irislab` command or `libirislab`. Conda can also keep named environments and package caches outside its installation prefix, as the shared Dev Container does.
+The examples below show a typical Conda root prefix after installing the published packages into a named environment. Creating the source-development environment from `environment.yml` installs dependencies and tools; it does not install the published `irislab` command or `libirislab`. In this project, Micromamba stores named environments under the root prefix and uses a separate package cache.
 
 === "Linux (Debian-based)"
 
     ```text
-    <conda-prefix>/
-    ├── bin/conda
+    <MAMBA_ROOT_PREFIX>/
     ├── envs/
     │   └── irislab/
     │       ├── bin/
@@ -223,8 +163,7 @@ The examples below show the common layout after installing the published package
 === "Windows"
 
     ```text
-    <conda-prefix>\
-    ├── condabin\conda.bat
+    <MAMBA_ROOT_PREFIX>\
     ├── envs\
     │   └── irislab\
     │       ├── python.exe
@@ -238,8 +177,7 @@ The examples below show the common layout after installing the published package
 === "macOS"
 
     ```text
-    <conda-prefix>/
-    ├── bin/conda
+    <MAMBA_ROOT_PREFIX>/
     ├── envs/
     │   └── irislab/
     │       ├── bin/python
@@ -250,13 +188,13 @@ The examples below show the common layout after installing the published package
     └── pkgs/
     ```
 
-- **Conda executable:** lives under the installation prefix, such as `~/miniconda3/bin/conda` or `%UserProfile%\miniconda3\condabin\conda.bat`.
-- **`<conda-prefix>/envs/<name>/`:** is the named environment directory.
+- **Micromamba executable:** is installed separately from the root prefix; in the shared Dev Container it lives at `/usr/local/bin/micromamba`.
+- **`$MAMBA_ROOT_PREFIX/envs/<name>/`:** is the named Conda environment directory.
 - **Environment-local executables:** Linux and macOS use `bin/`; Windows uses the environment root and `Scripts\`.
 - **Python packages:** Linux and macOS use `lib/python3.14/site-packages/`; Windows uses `Lib\site-packages\`.
-- **Native runtime files:** Conda installs shared libraries into `lib/` on Linux and macOS or `Library\bin\` on Windows.
-- **`conda-meta/`:** stores Conda package records and environment history.
-- **`pkgs/`:** stores the shared package cache for the Conda installation prefix.
+- **Native runtime files:** Conda environments contain shared libraries in `lib/` on Linux and macOS or `Library\bin\` on Windows.
+- **`conda-meta/`:** stores package records and environment history.
+- **Package cache:** Micromamba stores downloaded packages in its configured cache. The shared Dev Container uses `/home/vscode/.cache/conda/pkgs`.
 
 ## Development Workflow
 
@@ -301,18 +239,18 @@ From that directory, choose one way to create the `irislab` environment: use `en
 
 === "Create from `environment.yml`"
 
-    Create the named environment from the checked-in definition. The shared Dev Container places it under `$CONDA_ENVS_PATH` in the `vscode` user's home directory:
+    From `/workspace/libs/irislab-tools`, create the named Conda environment from the checked-in definition. The shared Dev Container stores it under `/home/vscode/.local/share/conda/envs`:
 
     ```bash
-    conda env create --file environment.yml
+    micromamba env create --file environment.yml
     ```
 
 === "Create from scratch"
 
-    Create the `irislab` environment and install its Conda dependencies directly from the Conda command line:
+    Create the `irislab` Conda environment and install its packages directly from the configured channels:
 
     ```bash
-    conda create --yes --name irislab --override-channels \
+    micromamba create --yes --name irislab --override-channels \
         --channel https://prefix.dev/valentintwin1206/irislab \
         --channel conda-forge \
         python=3.14 click rich pillow numpy glib libgl libegl libgles \
@@ -322,14 +260,14 @@ From that directory, choose one way to create the `irislab` environment: use `en
     Install MediaPipe from PyPI into the new environment:
 
     ```bash
-    conda run --name irislab python -m pip install 'mediapipe==1.3.0'
+    micromamba run --name irislab python -m pip install 'mediapipe==1.3.0'
     ```
 
-For either option, load the Conda shell function and activate the environment in the current Bash shell. Keep it active for the remaining commands:
+For either option, load Micromamba's Bash shell hook and activate the Conda environment in the current shell. Keep it active for the remaining commands:
 
 ```bash
-source /opt/conda/etc/profile.d/conda.sh
-conda activate irislab
+eval "$(micromamba shell hook --shell bash)"
+micromamba activate irislab
 ```
 
 Download MediaPipe's Face Landmarker float16 model, `face_landmarker.task`, for IrisLab. It detects facial landmarks that the CLI uses to locate irises in images:
@@ -340,22 +278,22 @@ bash ../../scripts/download-models.sh irislab
 
 ### Add Additional Packages
 
-In case you add a package that is not declared in the project, use one of these Conda workflows:
+If you add a package that is not declared in the project, use one of these workflows with Micromamba:
 
 === "Update from `environment.yml`"
 
-    To add an additional package to the project, add it to the `dependencies` list such as `- mypy` in `environment.yml`. Then run this command from the project directory to update the active Conda environment from the file:
+    To add an additional package to the project, add it to the `dependencies` list, such as `- mypy`, in `environment.yml`. Then use Micromamba to update the active Conda environment from the file:
 
     ```bash
-    conda env update --file environment.yml --prune
+    micromamba env update --file environment.yml --prune
     ```
 
 === "Install an additional package"
 
-    To add an additional package such as `mypy` directly to the active `irislab` environment, run this command. It installs the package from `conda-forge` without changing `environment.yml`:
+    To add an additional package such as `mypy` directly to the `irislab` Conda environment, run this command. It installs the package from `conda-forge` without changing `environment.yml`:
 
     ```bash
-    conda install --override-channels --channel conda-forge mypy
+    micromamba install --name irislab --override-channels --channel conda-forge mypy
     ```
 
 
@@ -378,40 +316,40 @@ Point the CLI to the Face Landmarker model downloaded above. Run the module dire
 
 ```bash
 export IRISLAB_MODEL_PATH=/workspace/.devcontainer/models/face_landmarker.task
-PYTHONPATH=src LD_LIBRARY_PATH="$CONDA_PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+PYTHONPATH=src LD_LIBRARY_PATH="$MAMBA_ROOT_PREFIX/envs/irislab/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
     python -m irislab.cli --image samples/blue-eyes.png
 ```
 
 !!! info "Package Integration Testing"
     For package-level integration testing, build and install the `irislab-tools`
-    Conda package from [`recipe/recipe.yml`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/libs/irislab-tools/recipe/recipe.yml). Rattler Build automatically builds `libirislab`
+    Conda-format package from [`recipe/recipe.yml`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/libs/irislab-tools/recipe/recipe.yml). Rattler Build automatically builds `libirislab`
     and the `_native` extension; manual CMake is only needed for the local
     development loop. Its generated console entry point then becomes available
     in the active environment (see [Conda Packages](../chapter-02/section-03.md)).
 
 ### Inspect the Environment
 
-Inspect the active Conda environment and its installation prefix:
+Inspect the available Conda environments and the packages installed in `irislab`:
 
 ```bash
-conda info --envs
-conda list
+micromamba env list
+micromamba list --name irislab
 which python
 python -c "import sys; print(sys.prefix)"
 ```
 
 ### Quality Gates
 
-Use the `irislab` Conda environment to build the native extension and run Ruff, mypy, and pytest. The [CI quality gates](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/scripts/quality-gates.sh) run these steps together.
+Activate the `irislab` Conda environment with Micromamba, then build the native extension and run Ruff, mypy, and pytest. The [CI quality gates](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/scripts/quality-gates.sh) run these steps together.
 
 === "Via Terminal"
 
-    Activate the `irislab` Conda environment from the component directory:
+    From the component directory, load Micromamba's Bash hook and activate the `irislab` Conda environment:
 
     ```bash
     cd /workspace/libs/irislab-tools
-    source /opt/conda/etc/profile.d/conda.sh
-    conda activate irislab
+    eval "$(micromamba shell hook --shell bash)"
+    micromamba activate irislab
     ```
 
     Build the native extension and copy it into the Python package so the tests can import it:
@@ -434,21 +372,21 @@ Use the `irislab` Conda environment to build the native extension and run Ruff, 
     PYTHONPATH="$PWD/src${PYTHONPATH:+:$PYTHONPATH}" mypy
     ```
 
-    Run pytest with access to the Python source and Conda's shared libraries:
+    Run pytest with access to the Python source and the shared libraries in the Conda environment:
 
     ```bash
     PYTHONPATH="$PWD/src${PYTHONPATH:+:$PYTHONPATH}" \
-      LD_LIBRARY_PATH="$CONDA_PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" pytest
+      LD_LIBRARY_PATH="$MAMBA_ROOT_PREFIX/envs/irislab/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" pytest
     ```
 
 === "Via Poe"
 
-    From the repository root, activate the `irislab` Conda environment:
+    From the repository root, load Micromamba's Bash hook and activate the `irislab` Conda environment:
 
     ```bash
     cd /workspace
-    source /opt/conda/etc/profile.d/conda.sh
-    conda activate irislab
+    eval "$(micromamba shell hook --shell bash)"
+    micromamba activate irislab
     ```
 
     Run the task from the root `pyproject.toml` to build the extension, set the required paths, and run all three checks:

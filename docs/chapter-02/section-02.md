@@ -26,9 +26,6 @@ The project keeps Debian maintainer files and distribution build scripts next to
 ```text
 clients/cli/
 ├── debian/
-│   ├── patches/
-│   │   ├── 0001-support-container-oidc-callback.patch
-│   │   └── series
 │   ├── source/
 │   │   └── format
 │   ├── changelog
@@ -36,13 +33,7 @@ clients/cli/
 │   ├── copyright
 │   ├── irislab-cli.wrapper
 │   └── rules
-├── msi/
-│   ├── scripts/
-│   └── wix/
 ├── scripts/
-│   ├── build-source.sh
-│   ├── build-deb.sh
-│   └── stamp-debian-changelog.sh
 ├── src/irislab_cli/
 ├── tests/
 ├── pyproject.toml
@@ -56,10 +47,8 @@ clients/cli/
     - `control`: Declares the package identity, build requirements, and runtime dependencies.
     - `copyright`: Documents the package license.
     - `irislab-cli.wrapper`: Provides the installed launcher, which uses `/usr/bin/python3` and the libraries managed by APT.
-    - `patches/`: Holds Debian-specific changes to upstream sources; `series` lists the patches applied during the package build.
     - `rules`: Stages the Python modules and launcher in the package filesystem.
-    - `source/format`: Selects `3.0 (quilt)`, which separates the upstream sources from Debian packaging.
-- `scripts/build-source.sh`: Stages the sources in a temporary build tree and writes the source archives and upload metadata to `.build_deb/`. It can sign during the build or leave signing to the release maintainer.
+    - `source/format`: Declares the Debian source package format.
 
 ### Application Interfaces
 
@@ -94,10 +83,12 @@ Homepage: https://github.com/ValentinTwin1206/modern-python-devops-egineering
 Package: irislab-cli
 Architecture: all
 Depends: ${misc:Depends}, python3 (>= 3.12), python3-click (>= 8.1.6),
- python3-requests (>= 2.31.0)
-Description: interactive command-line client for the IrisLab API
- irislab-cli is a Click-based interactive client for the IrisLab API. It logs
- in through Keycloak in the browser and uploads eye images for analysis.
+ python3-requests (>= 2.31.0), python3-secretstorage (>= 3.3.3),
+ python3-jeepney (>= 0.8)
+Recommends: gnome-keyring | keepassxc
+Description: command-line client for the IrisLab API
+ irislab-cli uses Keycloak browser login and supports interactive and scripted
+ access to eye image analysis, history, and reference colors.
  The CLI uses Ubuntu's Python interpreter and packaged Python libraries.
 ```
 
@@ -131,9 +122,10 @@ Debian packages can be published in two forms. A ***Source Distribution*** conta
             │       ├── pyproject.toml
             │       └── src/irislab_cli/
             │           ├── __init__.py
-            │           ├── cli.py
             │           ├── api.py
-            │           └── auth.py
+            │           ├── auth.py
+            │           ├── cli.py
+            |           └── credentials.py
             └── share/doc/irislab-cli/
                 ├── changelog.Debian.gz
                 └── copyright
@@ -156,11 +148,14 @@ Debian packages can be published in two forms. A ***Source Distribution*** conta
         │       ├── __init__.py
         │       ├── api.py
         │       ├── auth.py
-        │       └── cli.py
+        │       ├── cli.py
+        |       └── credentials.py
         ├── tests/
         │   ├── test_api.py
         │   ├── test_auth.py
-        │   └── test_commands.py
+        │   ├── test_commands.py
+        │   ├── test_credentials.py
+        │   └── test_skill.py
         └── uv.lock
     ```
 
@@ -173,9 +168,6 @@ Debian packages can be published in two forms. A ***Source Distribution*** conta
         ├── control
         ├── copyright
         ├── irislab-cli.wrapper
-        ├── patches/
-        │   ├── 0001-support-container-oidc-callback.patch
-        │   └── series
         ├── rules
         └── source/
             └── format
@@ -242,36 +234,38 @@ The shared Dev Container provides `debhelper`, `dpkg-dev`, and the other tools n
 
 #### Update Package Version
 
-"Version updates in CI"
+!!! warning "Version updates in CI"
     In larger software projects, CI often updates versions automatically. IrisLab uses [`python-semantic-release`](https://github.com/python-semantic-release/python-semantic-release) to version each component separately. For the CLI, the tool starts from the latest `cli-v*` tag and checks the commit messages for changes in `clients/cli` to decide how much to bump the version. Its `version_toml` setting updates `pyproject.toml`; the configured build command also refreshes `uv.lock` and runs the [`stamp-debian-changelog.sh`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/clients/cli/scripts/stamp-debian-changelog.sh), which adds entries for both supported Ubuntu releases to `debian/changelog`.
 
-Assume CLI version `1.0.0` is already published to `ppa:valentintwin1206/ppa`. In `/workspace/clients/cli`, set `[project].version` in `pyproject.toml` to `1.1.0`. This is the upstream version the CLI reports at runtime.
-
-Debian also needs a package version for each target Ubuntu release. Refresh `uv.lock`, then run the script below to add `1.1.0-0ubuntu1~resolute1` and `1.1.0-0ubuntu1~noble1` to [`debian/changelog`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/clients/cli/debian/changelog). Both entries build the same CLI version; the suffix identifies the Ubuntu series. The Debian build reads the version from the changelog. `debian/control` describes the package and its dependencies.
+Assume CLI version `1.0.0` is already published to `ppa:valentintwin1206/ppa`. In `/workspace/clients/cli`, set `[project].version` in `pyproject.toml` to `1.1.0`. This is the upstream version the CLI reports at runtime. Afterwards, refresh `uv.lock` so its resolved dependencies match the project metadata:
 
 ```bash
 uv lock
+```
+
+To publish an update to a Launchpad PPA, the Debian package version must increase for each target Ubuntu series; these versions are recorded in [`debian/changelog`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/clients/cli/debian/changelog). From `/workspace/clients/cli`, run the script to add versioned entries for Resolute and Noble:
+
+```bash
 ./scripts/stamp-debian-changelog.sh 1.1.0
 ```
 
-#### Build the Source Distribution
+The `changelog` is a reverse-chronological packaging record. Each entry starts with the package name, full package version, Ubuntu series, and urgency; bullet points summarize the changes, and a maintainer-and-date line ends the entry. Debian build tools read the package version from this file, while `debian/control` describes the package and its dependencies. The script prepends entries like these:
 
-Keep the upstream `.orig.tar.xz` unchanged while building Debian revisions of the same upstream release. Debian-specific changes live in `debian/patches/`; `3.0 (quilt)` applies the patches listed in `debian/patches/series`. The excerpt below shows how the [historical OIDC patch](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/clients/cli/debian/patches/0001-support-container-oidc-callback.patch) allowed a local issuer at `host.docker.internal`. In a unified diff, `-` marks removed lines and `+` marks added lines.
+```text
+irislab-cli (1.1.0-0ubuntu1~resolute1) resolute; urgency=medium
 
-```diff
-@@ -81,7 +86,8 @@
-     # Accept HTTPS everywhere and HTTP only for localhost development.
-     hostname = parsed.hostname
-     is_local = hostname and (
--        hostname in {"localhost", "127.0.0.1"} or hostname.endswith(".localhost")
-+        hostname in {"localhost", "127.0.0.1", "host.docker.internal"}
-+        or hostname.endswith(".localhost")
-     )
-     is_https = parsed.scheme == "https"
-     is_local_http = parsed.scheme == "http" and is_local
+  * Release IrisLab CLI 1.1.0.
+
+ -- Maintainer Name <maintainer@example.com>  Fri, 19 Dec 2025 10:00:00 +0000
+
+irislab-cli (1.1.0-0ubuntu1~noble1) noble; urgency=medium
+
+  * Release IrisLab CLI 1.1.0.
+
+ -- Maintainer Name <maintainer@example.com>  Fri, 19 Dec 2025 10:00:00 +0000
 ```
 
-The current upstream `src/irislab_cli/auth.py` already includes this patch, so remove its entry from `debian/patches/series` before building a new source archive from `main`. Retain the patch file itself for reference.
+#### Build the Source Distribution
 
 A *Debian Source Distribution* contains the upstream source and Debian packaging instructions used to build an installable package. The [`build-source.sh`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/clients/cli/scripts/build-source.sh) script selects the matching `debian/changelog` entry using `--distribution`. It creates or reuses `irislab-cli_1.1.0.orig.tar.xz` and writes the source package files to `.build_deb/`:
 

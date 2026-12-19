@@ -331,10 +331,10 @@ With the local configuration in place, the Dev Container is ready to start. Choo
     cd /workspace/libs/irislab-tools
     ```
 
-Create a separate Conda environment named `packaging` for the packaging tools. This keeps them separate from the `irislab` development environment described in [Python Conda Environments](../chapter-01/section-03.md).
+Create a separate Conda environment named `packaging` for the packaging tools. This keeps them separate from the `irislab` development environment described in [Python Conda Environments](../chapter-01/section-03.md). Use Micromamba to create and activate it:
 
 ```bash
-conda create --name packaging --override-channels --channel conda-forge \
+micromamba create --name packaging --override-channels --channel conda-forge \
   pixi=0.85.0 \
   rattler-index=0.34.12 \
   conda-package-handling
@@ -358,8 +358,8 @@ Assume `libirislab` and `irislab-tools` version `1.0.0` are already published. I
 Activate the `packaging` environment before running the packaging command:
 
 ```bash
-source /opt/conda/etc/profile.d/conda.sh
-conda activate packaging
+eval "$(micromamba shell hook --shell bash)"
+micromamba activate packaging
 ```
 
 Use a fresh output directory under `.build/` for the package archives:
@@ -482,8 +482,8 @@ Upload `libirislab` before `irislab-tools` because the tools package depends on 
 After publishing, check that the channel indexes both `1.1.0` packages:
 
 ```bash
-conda search --override-channels --channel https://prefix.dev/valentintwin1206/irislab 'libirislab=1.1.0'
-conda search --override-channels --channel https://prefix.dev/valentintwin1206/irislab 'irislab-tools=1.1.0'
+micromamba search --override-channels --channel https://prefix.dev/valentintwin1206/irislab 'libirislab=1.1.0'
+micromamba search --override-channels --channel https://prefix.dev/valentintwin1206/irislab 'irislab-tools=1.1.0'
 ```
 
 ## Consumer Workflow
@@ -523,10 +523,10 @@ dependencies:
 To install the published release, create the environment from that file:
 
 ```bash
-conda env create --file environment.yml
+micromamba env create --file environment.yml
 ```
 
-To try your local build instead, keep `packaging` active and `$PACKAGE_DIR` set. Index the build output, replace the public IrisLab channel URL in `environment.yml` with the printed `file://` URL, and change the `irislab-tools` pin to `1.1.0`. Then run `conda env create --file environment.yml` with that configuration:
+To try your local build instead, keep `packaging` active and `$PACKAGE_DIR` set. Index the build output, replace the public IrisLab channel URL in `environment.yml` with the printed `file://` URL, and change the `irislab-tools` pin to `1.1.0`. Then run `micromamba env create --file environment.yml` with that configuration:
 
 ```bash
 mkdir -p "$PACKAGE_DIR/noarch"
@@ -537,8 +537,7 @@ printf 'file://%s\n' "$PACKAGE_DIR"
 Activate the environment:
 
 ```bash
-source /opt/conda/etc/profile.d/conda.sh
-conda activate irislab-consumer
+micromamba activate irislab-consumer
 ```
 
 Download the model with the shared [model download script](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/scripts/download-models.sh) and copy a sample image into the consumer project:
