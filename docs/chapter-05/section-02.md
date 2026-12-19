@@ -68,17 +68,37 @@ The diagram shows the intended tool connections, not additional Compose services
 
 ## Building Blocks
 
-### MCP Hosts, Clients, and Servers
+### Docker MCP Gateway
 
-VS Code is the host. Its MCP client connects to the gateway, which forwards requests to the selected servers. For example, the Grafana MCP server translates a request to inspect a dashboard into calls to the Grafana HTTP API. The agent does not need to implement that API itself.
+The [Docker MCP Gateway](https://docs.docker.com/ai/mcp-catalog-and-toolkit/mcp-gateway/) connects VS Code to several MCP servers through one connection. It sends each tool call to the right server and returns the result to VS Code.
 
-### Tools, Resources, and Prompts
+With the [Docker MCP Toolkit](https://docs.docker.com/ai/mcp-catalog-and-toolkit/get-started/), you can group servers from the [catalog](https://hub.docker.com/mcp) into an IrisLab profile. You can then add or remove servers without changing the VS Code configuration.
 
-**Tools** perform operations, such as listing dashboards. **Resources** expose readable context, and **prompts** provide reusable message templates. Servers choose which capabilities to offer. Check the tools advertised in your session rather than assuming a particular tool name.
+### MCP Servers, Clients, and Capabilities
 
-### Docker MCP Gateway and Toolkit
+An **MCP server** gives the agent access to a system such as Grafana. An **MCP client** discovers what the server offers, sends requests, and receives results. The **host** is the application that runs the client, here VS Code.
 
-Use the [Docker MCP Toolkit](https://docs.docker.com/ai/mcp-catalog-and-toolkit/get-started/) to select servers from the [catalog](https://hub.docker.com/mcp) and group them in an IrisLab profile. The [gateway](https://docs.docker.com/ai/mcp-catalog-and-toolkit/mcp-gateway/) exposes the profile to VS Code over standard input and output (stdio).
+In IrisLab, the client talks to the local gateway over standard input and output (**stdio**). A remote server can use **Streamable HTTP** instead.
+
+When the client connects, it checks which capabilities the server offers:
+
+| Capability | What it provides | Example |
+|---|---|---|
+| Tool | An action the agent can perform | List dashboards. |
+| Resource | Information the client can read | A database schema. |
+| Prompt | A reusable set of instructions | A template for reviewing a failed CI run. |
+
+### IrisLab Client and Servers
+
+The VS Code MCP client connects GitHub Copilot to five servers through the gateway.
+
+| MCP server | What it does | IrisLab example |
+|---|---|---|
+| Context7 | Looks up library documentation. | Check whether the installed FastAPI version supports a failing call. |
+| GitHub | Reads issues and workflow logs. | Trace a failed CI run to the step that caused it. |
+| Playwright | Controls a browser. | Check the Streamlit sign-in page on a mobile screen. |
+| MongoDB | Queries the training database. | Count images and calculate total and average size from GridFS `length` values. |
+| Grafana | Reads and edits dashboards. | Add a chart of failed API requests after approval. |
 
 ### Agent Security and Governance
 
@@ -89,7 +109,7 @@ Use a training database with a read-only account and a disposable browser profil
 ### Configure the Gateway in VS Code
 
 1. Start Docker Desktop, enable the MCP Toolkit if needed, and create an IrisLab profile.
-2. Add the available servers from the diagram. Configure access using the toolkit's settings. For Grafana, supply a scoped service account token and the URL reachable from the server container.
+2. Add the five servers from the table to the profile.
 3. Add the following entry to `.vscode/mcp.json`, replacing `<your-profile>` with the profile identifier. Run VS Code where the Docker CLI is available.
 
 ```json
@@ -106,36 +126,58 @@ Use a training database with a read-only account and a disposable browser profil
 
 VS Code launches the gateway; no separate terminal process is needed. Open **Chat → Configure Tools** and expand **MCP_DOCKER** to inspect the available tools.
 
-### Check Access to GitHub and Context7
+### Configure the MCP Servers
 
-Ask the agent to list recent GitHub Actions runs for the training repository and report the workflow name, status, and run URL. Compare one result with the Actions tab. Then look up a FastAPI call in Context7 and check whether the documentation covers the version installed in IrisLab.
+Open the IrisLab profile in Docker MCP Toolkit. Follow the steps in each tab and run the final check in Copilot Chat. Keep secrets out of chat and version control.
 
-### Verify Playwright, MongoDB, and Grafana Connections
+Before configuring Playwright, MongoDB, or Grafana:
 
-Start the [IrisLab development stack](https://github.com/ValentinTwin1206/irislab-compose-project#start-and-stop) and check service readiness from the repository root:
+- Start the [IrisLab development stack](https://github.com/ValentinTwin1206/irislab-compose-project#start-and-stop).
+- Run `docker compose ps` from the project root to confirm the services are running.
 
-```bash
-docker compose ps
-```
+=== "Context7"
 
-| Server | First check |
-|---|---|
-| Playwright | Open the Streamlit sign-in page on port `8501` and report the visible controls. |
-| MongoDB | List the training database collections without retrieving images. Use a connection reachable from the MCP server, not the application's administrator account. |
-| Grafana | List dashboards and inspect the data source of an existing panel. If there is no dashboard yet, follow the [monitoring lab](../chapter-04/lab.md). |
+    - Select **Context7** and keep the default settings for public documentation.
+    - If prompted, create an API key in your [Context7 account](https://context7.com/dashboard) and save it in the toolkit's secret field.
+    - **Check:** Ask Copilot to look up `FastAPI()` using Context7. Compare the documented version with the one installed in IrisLab.
 
-!!! info "Which localhost?"
-    In a separate container, `localhost` refers to that container. On Docker Desktop, use `http://host.docker.internal:3001` for Grafana or `http://host.docker.internal:8501` for Streamlit. On the IrisLab Compose network, use `http://grafana:3000` or `http://frontend:8501`. MongoDB is bound to host loopback by default; use a local MCP server or the Compose network rather than exposing the database publicly.
+=== "GitHub"
 
-### Verify a Dashboard Change
+    - Select **GitHub** and sign in through the toolkit.
+    - If a token is required, create a fine-grained token for the training repository only.
+    - Give the token read access to **Issues** and **Actions**, then save it in the toolkit's secret field.
+    - **Check:** Ask Copilot to list open issues and the latest workflow run. Compare the run's name, status, and link with the **Actions** tab on GitHub.
 
-Open [Grafana](http://localhost:3001) in your browser and select a training dashboard. Give the agent its name and a narrow request:
+=== "Playwright"
 
-```text
-Inspect the dashboard and its existing data source using Grafana MCP.
-Propose one time-series panel showing failed backend requests over time.
-Show the query and wait for approval. Do not change unrelated panels.
-After approval, save the panel and report what changed.
-```
+    - Select **Playwright** and use a fresh browser profile.
+    - Choose the Streamlit URL that the browser container can reach:
+        - Docker Desktop: `http://host.docker.internal:8501`
+        - IrisLab Compose network: `http://frontend:8501`
+    - **Check:** Ask Copilot to open that URL with Playwright and list the sign-in controls. Compare them with [Streamlit](http://localhost:8501) in your browser.
 
-For this exercise, grant edit access only to the training dashboard. Refresh the page and verify the data source, query, time range, title, and layout. Confirm that the other panels are unchanged. An empty panel may indicate that no failures occurred in the selected period, not a broken MCP connection. Continue in [AI-Assisted Observability](./section-09.md).
+=== "MongoDB"
+
+    - Use an account with the `read` role on the training database only.
+    - Choose the host and port for the connection string:
+        - IrisLab Compose network: `mongodb:27017`
+        - MCP server running directly on the host: `127.0.0.1` with the configured `MONGODB_HOST_PORT`.
+    - Save the connection string as a secret. Keep MongoDB bound to the host's loopback address.
+    - **Check:** Ask Copilot to list collection names without reading documents or image data.
+
+=== "Grafana"
+
+    - Open [Grafana](http://localhost:3001) and choose a training dashboard. If none exists, complete the [monitoring lab](../chapter-04/lab.md) first.
+    - Select **Grafana** in the toolkit and set the server URL:
+        - Docker Desktop: `http://host.docker.internal:3001`
+        - IrisLab Compose network: `http://grafana:3000`
+    - Give a Grafana service account view access to the dashboard. Save its token in the toolkit's secret field.
+    - **Check:** Ask Copilot to list dashboards and identify one panel's data source. Compare the result with Grafana.
+
+    **Try an edit:**
+
+    - Ask Copilot to propose a chart of failed API requests over time for the training dashboard.
+    - Review the query before approving the change. Grant edit access only to that dashboard.
+    - Ask Copilot to add the panel. Refresh Grafana and verify that nothing else changed.
+
+Continue in [AI-Assisted Observability](./section-09.md).
