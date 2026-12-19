@@ -90,7 +90,20 @@ nav:
         - Section 02: chapter-04/section-02.md
         - Section 03: chapter-04/section-03.md
         - Section 04: chapter-04/section-04.md
-        - Section 05: chapter-04/section-05.md
+      - Bonus: chapter-04/bonus.md
+  - Chapter 05:
+      - Overview: chapter-05/index.md
+      - Sections:
+        - Section 01: chapter-05/section-01.md
+        - Section 02: chapter-05/section-02.md
+        - Section 03: chapter-05/section-03.md
+        - Section 04: chapter-05/section-04.md
+        - Section 05: chapter-05/section-05.md
+        - Section 06: chapter-05/section-06.md
+        - Section 07: chapter-05/section-07.md
+        - Section 08: chapter-05/section-08.md
+        - Section 09: chapter-05/section-09.md
+        - Section 10: chapter-05/section-10.md
   - Bonus:
       - Overview: chapter-bonus/index.md
       - Sections:
