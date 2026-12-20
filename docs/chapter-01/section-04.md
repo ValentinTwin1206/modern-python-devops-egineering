@@ -104,6 +104,7 @@ IrisLab shares one development image across all components. The default [`.devco
   "dockerComposeFile": "../compose.yml",
   "service": "devcontainer",
   "workspaceFolder": "/workspace",
+  "initializeCommand": "sh \"${localWorkspaceFolder}/.devcontainer/initializeCmd.sh\"",
   "postCreateCommand": "sh .devcontainer/postCreateCmd.sh",
   "runServices": [
     "devcontainer",
@@ -174,6 +175,7 @@ IrisLab shares one development image across all components. The default [`.devco
 - `runServices`: Starts the development container, MongoDB, Keycloak with PostgreSQL, and monitoring. The full-stack configuration also builds and starts the API and frontend from the checkout.
 - `workspaceFolder`: Opens the full repository at `/workspace` inside the container.
 - `customizations`: Lists extensions for VS Code to install in the container.
+- `initializeCommand`: Runs on the host before Compose starts, creating missing `.env` and Streamlit `secrets.toml` file.
 - `postCreateCommand`: Runs the [post-create script](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/.devcontainer/postCreateCmd.sh), which installs the Node.js test dependencies and links `node_modules` into `/workspace`.
 - `forwardPorts`: Identifies ports for compatible tools to forward. Compose defines the actual host port bindings for the stack.
 - `remoteEnv`: Points Dev Container sessions at the API when it runs from source in the same container.
@@ -403,14 +405,7 @@ irislab-compose-project/
 
 ### Create the Environment
 
-Before starting the Dev Container, open a host terminal at the root of your local checkout of the IrisLab Stack. On first setup, copy the [`.env.example`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/.env.example) and [`secrets.toml.example`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/services/frontend/.streamlit/secrets.toml.example) to their local filenames. Keep any local configuration files you already have.
-
-```bash
-cp .env.example .env
-cp services/frontend/.streamlit/secrets.toml.example services/frontend/.streamlit/secrets.toml
-```
-
-With the local configuration in place, the Dev Container is ready to start. Choose one of the following options: use the Dev Containers CLI from a host terminal or start it from VS Code.
+The Dev Container configuration is prepared to start the IrisLab Stack directly. Launch it with either the Dev Containers CLI from a host terminal or VS Code.
 
 === "Dev Containers CLI"
 

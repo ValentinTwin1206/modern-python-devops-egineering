@@ -317,14 +317,7 @@ On a host machine, Docker stores images as metadata and shared filesystem layers
 
 ### Create the Environment
 
-Before starting the Dev Container, open a host terminal at the root of your local checkout of the IrisLab Stack. On first setup, copy the [`.env.example`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/.env.example) and [`secrets.toml.example`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/services/frontend/.streamlit/secrets.toml.example) to their local filenames. Keep any local configuration files you already have.
-
-```bash
-cp .env.example .env
-cp services/frontend/.streamlit/secrets.toml.example services/frontend/.streamlit/secrets.toml
-```
-
-With the local configuration in place, the Dev Container is ready to start. Choose one of the following options: use the Dev Containers CLI from a host terminal or start it from VS Code.
+The Dev Container configuration is prepared to start the IrisLab Stack directly. Launch it with either the Dev Containers CLI from a host terminal or VS Code.
 
 === "Dev Containers CLI"
 

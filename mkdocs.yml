@@ -94,5 +94,4 @@ nav:
   - Bonus:
       - Overview: chapter-bonus/index.md
       - Sections:
-        - Bonus 01: chapter-bonus/bonus-01.md
         - Bonus 02: chapter-bonus/bonus-02.md
