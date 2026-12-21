@@ -57,15 +57,15 @@ Conda is a strong fit for computer vision, numerical computing, geospatial proce
 
 ### Install Micromamba
 
-The shared IrisLab Dev Container already installs Micromamba 2.10.0 in `/usr/local/bin` using the architecture-aware download in its [`.devcontainer/Dockerfile`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/.devcontainer/Dockerfile). Outside the Dev Container, use the instructions for your platform below. The Linux command installs the same pinned release, Windows uses WinGet, and macOS uses Homebrew.
+The shared IrisLab Dev Container installs the Micromamba version maintained in the root [`versions.env`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/versions.env) catalog into `/usr/local/bin` using the architecture-aware download in its [`.devcontainer/Dockerfile`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/.devcontainer/Dockerfile). Outside the Dev Container, use the instructions for your platform below. The Linux command uses the same catalog value; Windows uses WinGet, and macOS uses Homebrew.
 
 === "Linux"
 
-    The IrisLab Dockerfile downloads the Linux AMD64 binary. Run the same installation steps on an AMD64 Linux host:
+    The IrisLab Dockerfile downloads the Linux AMD64 binary. Run the same installation steps on an AMD64 Linux host, using the `MICROMAMBA_VERSION` value in `versions.env`:
 
     ```bash
     mkdir -p "$HOME/.local/bin"
-    curl -fsSL "https://micro.mamba.pm/api/micromamba/linux-64/2.10.0" \
+    curl -fsSL "https://micro.mamba.pm/api/micromamba/linux-64/$MICROMAMBA_VERSION" \
       | tar -xvj --strip-components=1 -C "$HOME/.local/bin" bin/micromamba
     export PATH="$HOME/.local/bin:$PATH"
     ```
@@ -109,6 +109,7 @@ channels:
   - nodefaults
 
 dependencies:
+  # Update alongside versions.env PYTHON_VERSION.
   - python=3.14
   - click
   - rich
@@ -128,6 +129,7 @@ dependencies:
   - ruff
   - pip
   - pip:
+      # Update alongside versions.env MEDIAPIPE_VERSION.
       - mediapipe==1.3.0
 ```
 
@@ -137,7 +139,7 @@ dependencies:
     - `conda-forge`: The community channel explicitly selected here for the project's scientific, machine-learning, and native packages.
     - `nodefaults`: Prevents Micromamba from adding default package channels.
 - `dependencies`: Lists the packages Micromamba should install. Version constraints can pin an exact version or define a range, using operators such as `=`, `==`, `<`, `<=`, `>`, and `>=`. For example, `python=3.14` requests Python 3.14, while leaving a package unpinned lets Micromamba resolve a compatible version from the selected channels.
-    - `pip`: Installs `mediapipe` from PyPI because it is listed under the `pip` subsection rather than among the Conda channel packages.
+    - `pip`: Installs `mediapipe` from PyPI because it is listed under the `pip` subsection rather than among the Conda channel packages. Its pinned version is synchronized from the root `versions.env` catalog.
 
 #### Key Directories and Files
 
@@ -200,7 +202,7 @@ The examples below show a typical Conda root prefix after installing the publish
 
 ### Create the Environment
 
-The Dev Container configuration is prepared to start the IrisLab Stack directly. Launch it with either the Dev Containers CLI from a host terminal or VS Code.
+The Dev Container is configured to start the IrisLab Stack directly. Its development-tool versions, including `uv`, Micromamba, etc., are defined in the root `versions.env` file and loaded into the container by `compose.yml`. To start the environment, use the Dev Containers CLI from a host terminal or open it in VS Code.
 
 === "Dev Containers CLI"
 
@@ -228,7 +230,7 @@ The Dev Container configuration is prepared to start the IrisLab Stack directly.
     cd /workspace/libs/irislab-tools
     ```
 
-From that directory, choose one way to create the `irislab` environment: use `environment.yml` for the project setup, or enter the dependencies at the command line to see the individual steps.
+From that directory, choose one way to create the `irislab` environment: use `environment.yml` for the project setup, or enter the dependencies at the command line to see the individual steps. The Dev Container loads the Python and MediaPipe version variables from `versions.env` through `compose.yml`.
 
 === "Create from `environment.yml`"
 
@@ -246,14 +248,14 @@ From that directory, choose one way to create the `irislab` environment: use `en
     micromamba create --yes --name irislab --override-channels \
         --channel https://prefix.dev/valentintwin1206/irislab \
         --channel conda-forge \
-        python=3.14 click rich pillow numpy glib libgl libegl libgles \
+        python=$PYTHON_VERSION click rich pillow numpy glib libgl libegl libgles \
         portaudio pybind11 cmake ninja pytest mypy python-ruff ruff pip
     ```
 
     Install MediaPipe from PyPI into the new environment:
 
     ```bash
-    micromamba run --name irislab python -m pip install 'mediapipe==1.3.0'
+    micromamba run --name irislab python -m pip install "mediapipe==$MEDIAPIPE_VERSION"
     ```
 
 For either option, load Micromamba's Bash shell hook and activate the Conda environment in the current shell. Keep it active for the remaining commands:
@@ -385,5 +387,5 @@ Activate the `irislab` Conda environment with Micromamba, then build the native 
     Run the task from the root `pyproject.toml` to build the extension, set the required paths, and run all three checks:
 
     ```bash
-    uvx --from poethepoet==0.49.0 poe -e simple gates-irislab-tools
+    uvx --from poethepoet==$POETHEPOET_VERSION poe -e simple gates-irislab-tools
     ```

@@ -93,18 +93,37 @@ curl -f \
 
 An OCI image is assembled from a build recipe, commonly called a `Dockerfile` or `Containerfile`, whose instructions the container manager uses to create filesystem layers and image configuration. 
 
-The API's [`Dockerfile`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/services/api/Dockerfile) builds a **multi-stage image** using `mambaorg/micromamba:2.10.0`. It installs the published IrisLab Tools Conda package and uses `uv` to install the API's locked Python dependencies. The virtual environment uses Conda's Python and can import its packages. Compose uses this recipe by default; [`Dockerfile.local`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/services/api/Dockerfile.local) builds the libraries from the checkout when testing unreleased changes.
+The API's [`Dockerfile`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/services/api/Dockerfile) builds a **multi-stage image** using Micromamba and the official uv image. The build arguments are listed in the root [`versions.env`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/versions.env) catalog; Compose supplies fallback values, and direct builds pass them explicitly. It installs the published IrisLab Tools Conda package and uses `uv` to install the API's locked Python dependencies. The virtual environment uses Conda's Python and can import its packages. Compose uses this recipe by default; [`Dockerfile.local`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/services/api/Dockerfile.local) builds the libraries from the checkout when testing unreleased changes.
 
 ```dockerfile
-# 
+# VERSION HANDLING:
+#   Versions are maintained in 'versions.env' catalog. Direct builds of this
+#   Dockerfile builds must pass:
+#       --build-arg UV_VERSION=<version>
+#       --build-arg MICROMAMBA_VERSION=<version>
+# # # # # # # # # # #
+ARG UV_VERSION
+ARG MICROMAMBA_VERSION
+
+#
+# UV BUILD STAGE
+# # # # # #
+FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv-bin
+
+#
 # BUILD STAGE
 # # # # # #
-FROM mambaorg/micromamba:2.10.0 AS build
+FROM ghcr.io/mamba-org/micromamba:${MICROMAMBA_VERSION} AS build
 
 USER root
 
+SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
+
+ARG IRISLAB_TOOLS_VERSION
+RUN : "${IRISLAB_TOOLS_VERSION:?IRISLAB_TOOLS_VERSION build argument is required}"
+
 # uv installs the API; pip supplies MediaPipe, which is not in the recipe.
-COPY --from=ghcr.io/astral-sh/uv:0.13.3 /uv /usr/local/bin/uv
+COPY --from=uv-bin /uv /usr/local/bin/uv
 
 # Configure channel priority just as in the Chapter 02 consumer workflow.
 # The channel URL is public and must not contain credentials.
@@ -118,14 +137,13 @@ RUN micromamba config prepend channels conda-forge \
 #   - installs irislab-tools and its native C++ dependency
 #   - includes libglib for MediaPipe's PyPI OpenCV wheel
 #   - installs MediaPipe and resolves its Python dependencies with pip
-ARG PYTHON_VERSION=3.14
-ARG IRISLAB_TOOLS_VERSION=0.2.0
-ARG MEDIAPIPE_VERSION=MEDIAPIPE_VERSION
+ARG PYTHON_VERSION
+ARG MEDIAPIPE_VERSION
 RUN micromamba create \
     --yes \
     --prefix /opt/conda/envs/irislab \
         python=${PYTHON_VERSION} \
-        irislab-tools=${IRISLAB_TOOLS_VERSION} \
+        "irislab-tools==${IRISLAB_TOOLS_VERSION}" \
         libglib \
         pip \
     && /opt/conda/envs/irislab/bin/python -m pip install \
@@ -238,7 +256,7 @@ RUN uv sync \
 #
 # RUNTIME STAGE
 # # # # # #
-FROM mambaorg/micromamba:2.10.0 AS runtime
+FROM ghcr.io/mamba-org/micromamba:${MICROMAMBA_VERSION} AS runtime
 
 # Root is needed to copy the environment and model into system-owned paths.
 USER root
@@ -272,7 +290,8 @@ CMD ["uvicorn", "irislab_api.main:app", "--host", "0.0.0.0", "--port", "8080"]
 ```
 
 - `RUN micromamba config prepend channels ...`: Adds the public IrisLab channel on prefix.dev and conda-forge, then enables strict channel priority.
-- `RUN micromamba create ...`: Installs the pinned IrisLab Tools `0.2.0` and its matching `libirislab` build in the Python 3.14 Conda environment. MediaPipe `1.3.0` is installed with pip.
+- `ARG UV_VERSION` and `ARG MICROMAMBA_VERSION`: Receive image-tool versions from the tracked root `versions.env` catalog; direct Docker builds must pass them explicitly.
+- `RUN micromamba create ...`: Installs the pinned IrisLab Tools `0.2.0` and its matching `libirislab` build in the Python 3.14 Conda environment. MediaPipe's pip version is synchronized from `versions.env`.
 - `RUN ... curl ... sha256sum -c -`: Adds the pinned Face Landmarker model to the image and verifies its checksum before it is copied into the runtime stage.
 - `RUN uv venv ...`: Uses Conda's Python and `--system-site-packages` so the API can import IrisLab and MediaPipe.
 - `RUN uv sync --locked --no-dev --no-editable ...`: Installs the API and its locked production dependencies, including `paiguard[models]==0.1.0` from PyPI.
@@ -280,11 +299,16 @@ CMD ["uvicorn", "irislab_api.main:app", "--host", "0.0.0.0", "--port", "8080"]
 - `COPY --from=build /app/pyproject.toml ...`: Supplies the package metadata FastAPI uses to report the API version.
 - `CMD ["uvicorn", ...]`: Starts the IrisLab API with Uvicorn, listening on `0.0.0.0:8080` inside the container.
 
-To test unreleased library changes, build `Dockerfile.local` from the repository root. The named `libs` build context supplies the sources. The Dockerfile uses Rattler Build and `rattler-index` to create a local Conda channel, and `uv build` to create the pAIguard wheel:
+To test unreleased library changes, load the version catalog into the host shell with `set -a; . versions.env; set +a`, then build `Dockerfile.local` from the repository root. The named `libs` build context supplies the sources. The Dockerfile uses Rattler Build and `rattler-index` to create a local Conda channel, and `uv build` to create the pAIguard wheel:
 
 ```bash
 docker buildx build \
   --load \
+  --build-arg UV_VERSION="$UV_VERSION" \
+  --build-arg MICROMAMBA_VERSION="$MICROMAMBA_VERSION" \
+  --build-arg PYTHON_VERSION="$PYTHON_VERSION" \
+  --build-arg MEDIAPIPE_VERSION="$MEDIAPIPE_VERSION" \
+  --build-arg RATTLER_BUILD_VERSION="$RATTLER_BUILD_VERSION" \
   --file services/api/Dockerfile.local \
   --build-context libs=libs \
   --tag irislab-api:local \
@@ -317,7 +341,7 @@ On a host machine, Docker stores images as metadata and shared filesystem layers
 
 ### Create the Environment
 
-The Dev Container configuration is prepared to start the IrisLab Stack directly. Launch it with either the Dev Containers CLI from a host terminal or VS Code.
+The Dev Container is configured to start the IrisLab Stack directly. Its development-tool versions, including `uv`, Micromamba, etc., are defined in the root `versions.env` file and loaded into the container by `compose.yml`. To start the environment, use the Dev Containers CLI from a host terminal or open it in VS Code.
 
 === "Dev Containers CLI"
 
@@ -368,7 +392,7 @@ uv lock
 
 #### Run the Build
 
-From the repository root on the host, build the image with a `1.1.0` tag that includes its architecture:
+From the repository root on the host, load the version catalog with `set -a; . versions.env; set +a`, then build the image with a `1.1.0` tag that includes its architecture:
 
 === "Classical container image"
 
@@ -379,7 +403,12 @@ From the repository root on the host, build the image with a `1.1.0` tag that in
         The AMD64 build uses the `irislab-api:1.1.0-amd64` tag.
 
         ```bash
-        docker buildx build --platform linux/amd64 --load -t irislab-api:1.1.0-amd64 services/api
+        docker buildx build \
+          --build-arg UV_VERSION="$UV_VERSION" \
+          --build-arg MICROMAMBA_VERSION="$MICROMAMBA_VERSION" \
+          --build-arg PYTHON_VERSION="$PYTHON_VERSION" \
+          --build-arg MEDIAPIPE_VERSION="$MEDIAPIPE_VERSION" \
+          --platform linux/amd64 --load -t irislab-api:1.1.0-amd64 services/api
         ```
 
     === "arm64"
@@ -387,7 +416,12 @@ From the repository root on the host, build the image with a `1.1.0` tag that in
         The ARM64 build uses the `irislab-api:1.1.0-arm64` tag.
 
         ```bash
-        docker buildx build --platform linux/arm64 --load -t irislab-api:1.1.0-arm64 services/api
+        docker buildx build \
+          --build-arg UV_VERSION="$UV_VERSION" \
+          --build-arg MICROMAMBA_VERSION="$MICROMAMBA_VERSION" \
+          --build-arg PYTHON_VERSION="$PYTHON_VERSION" \
+          --build-arg MEDIAPIPE_VERSION="$MEDIAPIPE_VERSION" \
+          --platform linux/arm64 --load -t irislab-api:1.1.0-arm64 services/api
         ```
 
     List local container images to confirm that the build produced the tagged image:
@@ -404,6 +438,10 @@ From the repository root on the host, build the image with a `1.1.0` tag that in
 
         ```bash
         docker buildx build \
+          --build-arg UV_VERSION="$UV_VERSION" \
+          --build-arg MICROMAMBA_VERSION="$MICROMAMBA_VERSION" \
+          --build-arg PYTHON_VERSION="$PYTHON_VERSION" \
+          --build-arg MEDIAPIPE_VERSION="$MEDIAPIPE_VERSION" \
           --platform linux/amd64 \
           --output type=oci,dest=irislab-api-1.1.0-amd64.tar \
           services/api
@@ -413,6 +451,10 @@ From the repository root on the host, build the image with a `1.1.0` tag that in
 
         ```bash
         docker buildx build \
+          --build-arg UV_VERSION="$UV_VERSION" \
+          --build-arg MICROMAMBA_VERSION="$MICROMAMBA_VERSION" \
+          --build-arg PYTHON_VERSION="$PYTHON_VERSION" \
+          --build-arg MEDIAPIPE_VERSION="$MEDIAPIPE_VERSION" \
           --platform linux/arm64 \
           --output type=oci,dest=irislab-api-1.1.0-arm64.tar \
           services/api

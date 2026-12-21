@@ -151,6 +151,8 @@ build_command = """
     set -e
     uv lock --upgrade-package "$PACKAGE_NAME"
     git add uv.lock
+    uv lock --project ../..
+    git add ../../uv.lock
     uv build
 """
 
@@ -304,7 +306,7 @@ The exact directory names vary by operating system, but each `venv` still contai
 
 ### Create the Environment
 
-The Dev Container configuration is prepared to start the IrisLab Stack directly. Launch it with either the Dev Containers CLI from a host terminal or VS Code.
+The Dev Container is configured to start the IrisLab Stack directly. Its development-tool versions, including `uv`, Micromamba, etc., are defined in the root `versions.env` file and loaded into the container by `compose.yml`. To start the environment, use the Dev Containers CLI from a host terminal or open it in VS Code.
 
 === "Dev Containers CLI"
 
@@ -446,5 +448,5 @@ After creating the component environment, lint with Ruff, type-check with mypy, 
     Run linting, type checking, tests, and the package build together with the task defined in the root `pyproject.toml`:
 
     ```bash
-    uvx --from poethepoet==0.49.0 poe -e simple gates-paiguard
+    uvx --from poethepoet==$POETHEPOET_VERSION poe -e simple gates-paiguard
     ```

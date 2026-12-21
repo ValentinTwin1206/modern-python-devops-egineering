@@ -169,10 +169,12 @@ outputs:
         - cmake
         - ninja
       host:
+        # Update alongside versions.env PYTHON_VERSION.
         - python 3.14.*
         - pybind11 >=3.0.2
         - ${{ pin_subpackage('libirislab', exact=True) }}
       run:
+        # Update alongside versions.env PYTHON_VERSION.
         - python >=3.14,<3.15
         - click
         - pillow
@@ -190,6 +192,7 @@ outputs:
           run:
             - pip
         script:
+          # Update alongside versions.env MEDIAPIPE_VERSION.
           - python -m pip install mediapipe==1.3.0
           - python -c "import irislab; from irislab._native import delta_e; assert delta_e(0, 0, 0, 3, 4, 0) == 5"
           - irislab --help
@@ -219,7 +222,7 @@ about:
     - `build.script`: Compiles and installs the pybind11 extension with the Python modules. `build.python.entry_points` creates the `irislab` command.
     - `requirements.host`: Supplies Python 3.14, pybind11, and the exact `libirislab` build the extension links against.
     - `requirements.run`: Lists Python, the Python runtime packages, Linux graphics/runtime libraries, and the exact `libirislab` dependency so the matching native library is installed with the tools package.
-    - `tests`: Install MediaPipe with pip, exercise the native extension, and run `irislab --help`.
+    - `tests`: Install MediaPipe with pip, exercise the native extension, and run `irislab --help`. The pinned MediaPipe version is synchronized from the root `versions.env` catalog.
 
 The adjacent [`variants.yaml`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/libs/irislab-tools/recipe/variants.yaml) selects the Visual Studio standard library on Windows and a sysroot on Linux. On Linux, it sets the glibc baseline to `2.28`:
 
@@ -296,7 +299,7 @@ A `.conda` file is a ZIP container with separate compressed metadata and payload
 
 ### Create the Environment
 
-The Dev Container configuration is prepared to start the IrisLab Stack directly. Launch it with either the Dev Containers CLI from a host terminal or VS Code.
+The Dev Container is configured to start the IrisLab Stack directly. Its development-tool versions, including `uv`, Micromamba, etc., are defined in the root `versions.env` file and loaded into the container by `compose.yml`. To start the environment, use the Dev Containers CLI from a host terminal or open it in VS Code.
 
 === "Dev Containers CLI"
 
@@ -330,9 +333,9 @@ Create a separate Conda environment named `packaging` for the packaging tools. T
 micromamba create --name packaging \
   --override-channels \
   --channel conda-forge \
-  pixi=0.85.0 \
-  rattler-build=0.81.0 \
-  rattler-index=0.34.12 \
+  "pixi=$PIXI_VERSION" \
+  "rattler-build=$RATTLER_BUILD_VERSION" \
+  "rattler-index=$RATTLER_INDEX_VERSION" \
   conda-package-handling
 ```
 
@@ -517,6 +520,7 @@ dependencies:
   - irislab-tools=1.0.0
   - pip
   - pip:
+      # Keep aligned with MEDIAPIPE_VERSION in versions.env.
       - mediapipe==1.3.0
 ```
 

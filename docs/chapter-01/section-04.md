@@ -100,7 +100,7 @@ IrisLab shares one development image across all components. The default [`.devco
 
 ```json
 {
-  "name": "IrisLab (local source)",
+  "name": "IrisLab (local development)",
   "dockerComposeFile": "../compose.yml",
   "service": "devcontainer",
   "workspaceFolder": "/workspace",
@@ -194,8 +194,21 @@ The development [`Dockerfile`](https://github.com/ValentinTwin1206/irislab-compo
 #   - includes D-Bus and GNOME Keyring tools for Linux Secret Service credentials
 #   - supports `add-apt-repository` so the IrisLab CLI can be installed from Launchpad
 #   - runs editor terminals and workspace commands as vscode
+#
+# VERSION HANDLING:
+#   Versions are maintained in 'versions.env' catalog. Direct builds of this
+#   Dockerfile builds must pass:
+#       --build-arg UV_VERSION=<version>
+#       --build-arg MICROMAMBA_VERSION=<version>
+#
 # # # # # # # # # # #
-FROM mcr.microsoft.com/devcontainers/base:ubuntu26.04
+ARG UV_VERSION
+FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv-bin
+
+#
+# BASE IMAGE
+# # # #
+FROM mcr.microsoft.com/devcontainers/base:ubuntu26.04 AS devcontainer
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 USER root
@@ -268,15 +281,13 @@ RUN mkdir -p /etc/apt/keyrings \
     && apt-get install -y nodejs \
     && rm -rf /var/lib/apt/lists/*
 
-# Install uv and uvx from the official uv image. An "ARG UV_VERSION" 
-# cannot be used with the COPY --from instruction.
-COPY --from=ghcr.io/astral-sh/uv:0.13.3 /uv /uvx /usr/local/bin/
+# Copy architecture-specific uv binaries from the official uv image.
+COPY --from=uv-bin /uv /uvx /usr/local/bin/
 
 # Install the shared Python and Conda workflow tools. Named environments and
 # package caches live in the developer's home directory.
 ARG TARGETARCH
-ARG MICROMAMBA_VERSION=2.10.0
-
+ARG MICROMAMBA_VERSION
 RUN if [ "${TARGETARCH}" = "amd64" ]; then \
         MICROMAMBA_ARCH="linux-64"; \
     elif [ "${TARGETARCH}" = "arm64" ]; then \
@@ -405,7 +416,7 @@ irislab-compose-project/
 
 ### Create the Environment
 
-The Dev Container configuration is prepared to start the IrisLab Stack directly. Launch it with either the Dev Containers CLI from a host terminal or VS Code.
+The Dev Container is configured to start the IrisLab Stack directly. Its development-tool versions, including `uv`, Micromamba, etc., are defined in the root `versions.env` file and loaded into the container by `compose.yml`. To start the environment, use the Dev Containers CLI from a host terminal or open it in VS Code.
 
 === "Dev Containers CLI"
 
@@ -545,5 +556,5 @@ After syncing the CLI environment, lint with Ruff, type-check with mypy, run the
     Run linting, type checking, tests, and the Python package build together with the task defined in the root `pyproject.toml`:
 
     ```bash
-    uvx --from poethepoet==0.49.0 poe -e simple gates-cli
+    uvx --from poethepoet==$POETHEPOET_VERSION poe -e simple gates-cli
     ```
