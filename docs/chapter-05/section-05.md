@@ -166,7 +166,7 @@ Break the plan into small steps for adding the page controls, displaying the rig
 !!! info "Created"
 	`tasks.md` lists the implementation and testing steps in the order they should be completed.
 
-### Compare the Specification, Plan, and Tasks
+### Check for Consistency
 
 Check for conflicts and missing work before implementation. For example, the plan may require keyboard navigation while the tasks cover only mouse clicks.
 
