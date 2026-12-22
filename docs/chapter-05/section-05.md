@@ -1,17 +1,20 @@
 # Specification-Driven Development
 
-Specification-driven development separates **what users need** from **how the team builds it**. A specification describes the expected behavior and gives the team a way to check the result. The technical plan can change while the requirements stay the same.
+Specification-driven development separates *what users need* from *how the team builds it*. A specification describes the expected behavior and gives the team a way to check the result. The technical plan can change while the requirements stay the same.
 
 ## Applied Project
 
-The example project is a task list that currently shows every task on one page. This section uses [GitHub Spec Kit](https://github.com/github/spec-kit) to specify, plan, and implement **pagination**. Users see up to 10 tasks per page and move through the list with **Previous** and **Next**.
+IrisLab uses [GitHub Spec Kit](https://github.com/github/spec-kit) as a framework for **spec-driven development**. Spec Kit ships with the Specify CLI, which adds Markdown templates, scripts, and agent skills to the project. These skills guide coding agents such as GitHub Copilot, Claude Code, and Codex through writing a specification, preparing a technical plan, and breaking the work into tasks.
+
+!!! info "Introducing Pagination"
+	The [IrisLab dashboard](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/services/frontend/app.py) currently shows only the five most recent analyses. This walkthrough adds **pagination** so users can browse their full history, 10 analyses at a time, with **Previous** and **Next**.
 
 ### Project Layout
 
-The following tree shows the main files after planning. The comments identify the command that creates or updates each file. The feature directory name is an example.
+The following tree shows the main files for the pagination example. The comments identify the command that creates each file or directory.
 
 ```text
-task-list/
+irislab-compose-project/
 ├── .github/skills/
 │   └── speckit-*/SKILL.md         # specify init
 ├── .specify/
@@ -20,18 +23,20 @@ task-list/
 │   ├── memory/
 │   │   └── constitution.md        # /speckit-constitution
 │   └── feature.json               # /speckit-specify
-└── specs/001-task-pagination/
-	├── spec.md                    # /speckit-specify, /speckit-clarify
+└── specs/001-history-pagination/
+	├── spec.md                    # /speckit-specify
 	├── checklists/
-	│   ├── requirements.md        # /speckit-specify, /speckit-clarify
-	│   └── ux.md                  # /speckit-checklist
+	│   ├── requirements.md        # /speckit-specify
+	│   └── ux.md                  # /speckit-checklist (optional)
 	├── plan.md                    # /speckit-plan
 	├── research.md                # /speckit-plan
+	├── data-model.md              # /speckit-plan (if needed)
+	├── contracts/                 # /speckit-plan (if needed)
 	├── quickstart.md              # /speckit-plan
 	└── tasks.md                   # /speckit-tasks
 ```
 
-The constitution applies to the whole project. Each new feature gets its own directory under `specs/`. The plan may also include `data-model.md` or `contracts/` if the feature changes stored data or an interface.
+The constitution applies to the whole project. Each feature gets its own directory under `specs/`.
 
 ## Building Blocks
 
@@ -39,11 +44,13 @@ The constitution applies to the whole project. Each new feature gets its own dir
 
 Spec Kit provides templates, scripts, and skills that guide a coding agent from a feature description to working code. It stores the specification, plan, and tasks as Markdown files in the repository.
 
-| Building Block | Role | Task List Example |
+Spec Kit supports a **Git-based workflow**. You can commit and review these files alongside the code they describe. The optional Git extension can also create a branch for each feature, such as `001-history-pagination`.
+
+| Building Block | Role | IrisLab Example |
 |----------------|------|-----------------|
 | Project constitution | Sets rules for every feature. | Test changes to user-facing behavior. |
-| Specification | Describes what users can do. | Select **Next** to see the next 10 tasks. |
-| Plan | Explains how to build the feature. | Store the current page in React state. |
+| Specification | Describes what users can do. | Select **Next** to see older analyses. |
+| Plan | Explains how to build the feature. | Store the history page number in Streamlit's `st.session_state`. |
 | Tasks | Break the plan into steps. | Add the navigation buttons and test the first and last pages. |
 
 ### When to Use Spec Kit?
@@ -69,9 +76,9 @@ For a typo, a small style change, or a bug with a clear cause and an existing te
 
 ## Development Workflow
 
-### Initialize Spec Kit
+### Installation
 
-Initialize Spec Kit in the existing project so GitHub Copilot can use its skills. Start with a clean working tree and run the [Specify CLI](https://github.github.io/spec-kit/installation.html) from the project root. The `--here` option uses the current directory.
+This walkthrough uses the GitHub Copilot integration. Start with a clean working tree and run the [Specify CLI](https://github.github.io/spec-kit/installation.html) from the project root. The `--here` option uses the current directory.
 
 ```bash
 uvx --from specify-cli specify init --here --integration copilot
@@ -82,37 +89,39 @@ uvx --from specify-cli specify init --here --integration copilot
 
 Run the following slash commands one at a time in **Copilot Chat**, not in the terminal. Select an agent that can write files and run the project scripts.
 
-### Set the Project Rules
+### Set the Constitution
 
-Use the project constitution to define rules that every feature must follow. If the project already has one, review it before adding rules.
+The constitution sets non-negotiable rules for the whole project. Keep these rules general and leave feature-specific requirements for the specification.
 
 ```text
-/speckit-constitution Make all controls accessible by keyboard.
+/speckit-constitution Follow the project's coding conventions.
+Keep user interfaces simple and accessible by keyboard.
 Cover changes to user-facing behavior with automated tests.
+Document changes to public interfaces.
 ```
 
-!!! info "Created or updated"
+!!! info "Project principles"
 	`.specify/memory/constitution.md` records the rules that apply to every feature.
 
-### Describe the Expected Behavior
+### Create the Specification
 
-Keep the specification **technology-neutral**. Describe **what** users need and **why**. The page size and button behavior belong here. Frameworks, libraries, and implementation details belong in the plan.
+A technology-neutral specification explains *what* users need and *why*. Describe how users navigate the list, and leave the choice of frameworks and libraries for the plan.
 
 ```text
-/speckit-specify Help users browse long task lists without scrolling
-through every task. Show up to 10 tasks per page in their existing order.
-Start on page 1, show the current page number, and let users move
-between pages with Previous and Next.
+/speckit-specify Let users browse their full analysis history, newest first.
+Show up to 10 analyses per page, the page number, and Previous and Next buttons.
 ```
 
-!!! info "Created"
-	`spec.md` describes the expected behavior and acceptance criteria. `checklists/requirements.md` lists checks for the quality of the specification.
+The default workflow creates two documents in the feature directory:
+	* `spec.md` describes what the feature must do and how to verify it.
+	* `checklists/requirements.md` checks whether the specification is clear, complete, and testable.
+
+!!! important "Review and Acceptance Checklist"
+	Review both documents before planning. The checklist evaluates the specification, not the working feature.
 
 ### Clarify Open Questions
 
-Ask the agent to find unclear requirements, including items marked `[NEEDS CLARIFICATION]`. For this example, keep both buttons visible and disable **Previous** on the first page and **Next** on the last. Express the decision as a testable **acceptance criterion**:
-
-> Given 23 tasks, when the user selects **Next** twice from page 1, page 3 shows tasks 21–23. **Next** is disabled and **Previous** is available.
+Use `/speckit-clarify` to resolve questions marked `[NEEDS CLARIFICATION]`. For example, should **Next** stay visible but disabled on the last page?
 
 ```text
 /speckit-clarify
@@ -123,11 +132,12 @@ Ask the agent to find unclear requirements, including items marked `[NEEDS CLARI
 
 ### Plan the Change
 
-The plan describes **how** to implement the specification. Name the required frameworks, libraries, and testing tools here. For this example, the application already uses React and Playwright. A different frontend framework would change the plan, not the acceptance criteria.
+The plan describes **how** to implement the specification. Name the frameworks, libraries, and testing tools here. IrisLab's Streamlit dashboard already loads the full analysis history to calculate metrics. For this example, paginate only the displayed entries and leave the API unchanged.
 
 ```text
-/speckit-plan Use React's useState to track the current page.
-Use tasks.slice(start, end) to display only the tasks on the current page.
+/speckit-plan Track the history page in st.session_state["history_page"].
+Use st.button for Previous and Next. Slice the newest-first history in Python
+to display one page at a time. Keep the full history for dashboard metrics.
 Use Playwright to test page navigation, disabled buttons, and keyboard access.
 ```
 
@@ -136,7 +146,7 @@ Use Playwright to test page navigation, disabled buttons, and keyboard access.
 
 ### Check the Requirements
 
-Use a checklist to review the specification, not the application. For example, does it say which buttons are disabled when all tasks fit on one page?
+Use a checklist to review the specification, not the application. 
 
 ```text
 /speckit-checklist Create a UX checklist for pagination and button behavior.
@@ -147,7 +157,7 @@ Use a checklist to review the specification, not the application. For example, d
 
 ### Break the Plan into Tasks
 
-Break the plan into small steps for adding the page controls, displaying the right tasks, and testing the first and last pages.
+Break the plan into small steps for adding the page controls, displaying the right analyses, and testing the first and last pages.
 
 ```text
 /speckit-tasks
@@ -169,18 +179,18 @@ Check for conflicts and missing work before implementation. For example, the pla
 
 ### Implement the Feature
 
-Resolve any gaps in the task list, then ask the agent to implement pagination and add the planned tests.
+Once the task list is complete, Spec Kit offers the following command to implement the feature and its tests:
 
 ```text
 /speckit-implement
 ```
 
-!!! info "Updated"
-	`src/` contains the pagination code, `tests/` contains the new tests, and `tasks.md` marks completed tasks.
+!!! info "How IrisLab implements features"
+	Instead of using speckit's implement approach, the project uses [custom agents](./section-04.md), project instructions, and skills to implement the feature. Give the Developer agent `spec.md`, `plan.md`, and `tasks.md` and ask it to add pagination, write the Playwright tests, and mark completed tasks in `tasks.md`.
 
 ### Verify the Implementation
 
-Compare the code and tests with the specification, plan, and tasks to find any requirements the implementation missed.
+To compare the code and tests with the specification, plan, and tasks to find any requirements the implementation missed.
 
 ```text
 /speckit-converge
@@ -190,15 +200,15 @@ Compare the code and tests with the specification, plan, and tasks to find any r
 	The report identifies any remaining gaps. If work is missing, the agent adds it to `tasks.md`.
 
 ```text
-task-list/
-├── src/                           # /speckit-implement: add pagination
-├── tests/                         # /speckit-implement: test navigation
-└── specs/001-task-pagination/
-	└── tasks.md                   # /speckit-implement: mark completed tasks
+irislab-compose-project/
+├── services/frontend/app.py       # Developer agent: add pagination
+├── tests/e2e/                     # Developer agent: test navigation
+└── specs/001-history-pagination/
+	└── tasks.md                   # Developer agent: mark completed tasks
 								   # /speckit-converge: add missing tasks, if any
 ```
 
-Review any new tasks and run the tests. Then try the 23-task example yourself. Check that page 3 shows only the last three tasks and that **Previous** takes you back to tasks 11–20.
+Review any new tasks and run the tests.
 
 ## Useful Links
 
