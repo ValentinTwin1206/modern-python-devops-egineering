@@ -24,6 +24,12 @@ Alice asks Bob to check a customer's description of IrisLab against the running 
 
 ### Coding Assistants, Agents, and Human Decisions
 
+### Context Engineering
+
+**Context engineering** means choosing the information an agent needs for the task at hand. Start with the customer request and the project overview in `README.md`. If the question is about what the application does today, ask the agent to cite the code that supports its answer.
+
+For example, a screenshot can show that IrisLab displays five analyses. It cannot tell you whether the dashboard or the API sets that limit. Give the agent the dashboard code and the API client so it can follow the data. When you move on to implementation, add the [frontend instructions and design guidelines](./section-06.md#frontend-instructions).
+
 ## Development Workflow
 
 ### Read the Customer Request

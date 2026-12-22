@@ -186,7 +186,7 @@ Once the task list is complete, Spec Kit offers the following command to impleme
 ```
 
 !!! info "How IrisLab implements features"
-	Instead of using speckit's implement approach, the project uses [custom agents](./section-04.md), project instructions, and skills to implement the feature. Give the Developer agent `spec.md`, `plan.md`, and `tasks.md` and ask it to add pagination, write the Playwright tests, and mark completed tasks in `tasks.md`.
+	Instead of using `/speckit-implement`, the project uses [custom agents](./section-06.md#custom-agents), project instructions, and skills to implement the feature. Give the Developer agent `spec.md`, `plan.md`, and `tasks.md` and ask it to add pagination, write the Playwright tests, and mark completed tasks in `tasks.md`.
 
 ### Verify the Implementation
 
