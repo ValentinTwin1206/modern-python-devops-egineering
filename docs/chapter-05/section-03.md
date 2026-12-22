@@ -12,6 +12,7 @@
 | `CONTRIBUTING.md` | Entwicklungsprozesse und Qualitätsprüfungen |
 | `AGENTS.md` | Agentenspezifische Arbeitsregeln |
 | `DESIGN.md` | Visuelle Gestaltungsrichtlinien |
+| `constitution.md` | Nicht verhandelbare Grundsätze | 
 | `frontend.instructions.md` | Optionaler Copilot-Verweis, falls die lokale `AGENTS.md` nicht berücksichtigt wird |
 
 ### Praktische Aufgabe
