@@ -2,7 +2,7 @@
 
 ## Applied Project
 
-This section builds on the previous [section](./section-02.md) by adding a Dev Container as another project component. Dev Containers were first introduced in [Chapter 01, Section 04](../../chapter-01/section-04.md) as a way to provide a reproducible development environment. Here, the container includes the heavier configuration and tooling needed to test the complete application stack in a more realistic, end-to-end environment. 
+This section builds on [Monitoring](./section-02.md). You’ll use a [Dev Container](../chapter-01/section-04.md) to run browser and API tests against the complete IrisLab stack.
 
 ```mermaid
 flowchart LR
@@ -30,14 +30,11 @@ flowchart LR
 
 ### Project Setup
 
-**docker-compose.yaml**
-
-The `devcontainer` service is assigned to the `dev` profile; the API, frontend, databases, and monitoring services use the `prod` profile. Both profiles use the same project `.env` file and are not enabled together automatically. Selecting `dev` directly starts only the Dev Container. Its `runServices` list below controls which supporting services VS Code starts when it bootstraps the Dev Container. The container reaches the published Keycloak port through the Compose gateway (`extra_hosts`) and receives test credentials from `.env`.
+The [Compose configuration](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/compose.yml) connects the `devcontainer` service to the application network. The tests call the API at `http://backend:8080`. Chromium uses the Compose gateway to reach the same login URLs as your browser.
 
 ```yaml
 services:
   devcontainer:
-    profiles: [dev]
     build:
       context: .devcontainer
       dockerfile: Dockerfile
@@ -60,81 +57,22 @@ services:
     networks:
       irislab_network:
 
-	...
-
 ```
 
-**Dockerfile**
-
-The Dev Container image uses Microsoft's Node.js 24 image on Debian Trixie. The snippet below shows its active final stage, including uv 0.13.10 for the Python 3.14 frontend checks, Bun 1.4.5, Playwright, and Artillery. The Cloudsmith CLI installation and copy are currently commented out in the project Dockerfile.
-
-```dockerfile
-FROM mcr.microsoft.com/devcontainers/javascript-node:24-trixie
-
-SHELL ["/bin/bash", "-o", "pipefail", "-c"]
-
-ARG HTTP_PROXY
-ARG HTTPS_PROXY
-ARG NO_PROXY
-ENV HTTP_PROXY=${HTTP_PROXY}
-ENV HTTPS_PROXY=${HTTPS_PROXY}
-ENV NO_PROXY=${NO_PROXY}
-ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
-ENV NODE_USE_SYSTEM_CA=1
-ENV REQUESTS_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt
-
-RUN apt-get update && apt-get upgrade -y \
-    && apt-get install -y \
-        bats \
-        bats-support \
-        bats-assert \
-        bats-file \
-        dnsutils \
-        curl \
-        gnupg \
-    && rm -rf /var/lib/apt/lists/*
-
-COPY --from=ghcr.io/astral-sh/uv:0.13.10 /uv /uvx /usr/local/bin/
-
-RUN curl -fsSL https://bun.com/install \
-    | bash -s -- bun-v1.4.5 \
-    && cp /root/.bun/bin/bun /usr/local/bin/bun \
-    && cp /root/.bun/bin/bunx /usr/local/bin/bunx
-
-RUN mkdir -p /ms-playwright \
-    && npm install -g @playwright/test@1.58.0 artillery \
-    && apt-get update \
-    && npx playwright install --with-deps \
-    && chown -R node:node /ms-playwright
-
-USER node
-WORKDIR /workspace
-ENV PATH=/workspace/node_modules/.bin:$PATH
-
-RUN bats --version \
-  && uv --version \
-  && bun --version \
-  && bunx playwright --version \
-  && artillery --version
-
-EXPOSE 9323
-CMD ["sleep", "infinity"]
-```
-
-!!! info "bats-core"
-	[Bats-core](https://bats-core.readthedocs.io/en/stable/) is a Bash-based testing framework for writing and running automated tests. It is installed in the Dockerfile, but its use is outside the scope of this section.
+The [Dockerfile](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/.devcontainer/Dockerfile) installs Node.js, Playwright and Artillery. Set `INSTALL_PLAYWRIGHT_BROWSERS=1` before building to include Chromium and its system dependencies.
 
 **devcontainer.json**
 
-The `devcontainer.json` file connects the development container to the existing Docker Compose application. `service` selects the container VS Code attaches to; `runServices` explicitly lists the supporting services to start during bootstrap. This starts the test stack even though its services belong to the `prod` profile. Port `8765` is forwarded for the CLI's browser-login callback.
+The [integration configuration](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/.devcontainer/integration/devcontainer.json) tells VS Code which container to open (`service`) and which services to start (`runServices`).
 
 ```json
 {
-  "name": "Iris Analysis DevContainer",
-  "dockerComposeFile": ["../docker-compose.yml"],
+  "name": "IrisLab (CI)",
+  "dockerComposeFile": "../../compose.yml",
   "service": "devcontainer",
   "workspaceFolder": "/workspace",
-  "postCreateCommand": "npm ci",
+  "initializeCommand": "sh \"${localWorkspaceFolder}/.devcontainer/initializeCmd.sh\"",
+  "postCreateCommand": "sh .devcontainer/postCreateCmd.sh",
   "runServices": [
     "backend",
     "mongodb",
@@ -147,60 +85,10 @@ The `devcontainer.json` file connects the development container to the existing 
     "alloy",
     "loki"
   ],
-  "customizations": {
-    "vscode": {
-      "extensions": [
-        "ms-azuretools.vscode-docker",
-        "ms-playwright.playwright"
-      ]
-    }
-  },
-  "forwardPorts": [
-    8080,
-    8501,
-    8081,
-    8086,
-    3001,
-    8765
-  ],
-  "portsAttributes": {
-    "8080": {
-      "label": "Backend",
-      "onAutoForward": "silent"
-    },
-    "8501": {
-      "label": "Frontend",
-      "onAutoForward": "silent"
-    },
-    "8081": {
-      "label": "Keycloak",
-      "onAutoForward": "silent"
-    },
-    "8086": {
-      "label": "InfluxDB",
-      "onAutoForward": "silent"
-    },
-    "3001": {
-      "label": "Grafana",
-      "onAutoForward": "silent"
-    }
-  },
-  "remoteUser": "node",
+  "remoteUser": "vscode",
   "overrideCommand": false
 }
 ```
-
-To start services directly from a terminal, choose a profile:
-
-```bash
-docker compose --env-file .env --profile dev up --build -d # only the Dev Container
-docker compose --env-file .env --profile prod up -d # application stack, without Dev Container
-```
-
-!!! info "Bootstrap selection"
-  In a Dev Container setup, edit `runServices` to choose which services Compose starts with the container. `runServices` lists service names, not profile names. Use Compose `--profile` when starting the stack directly from a terminal. The configured list starts supporting services from the `prod` profile alongside the Dev Container.
-
-Once installed separately or after re-enabling its Cloudsmith installation, `irislab-cli` authenticates with Keycloak and calls the backend without the Streamlit frontend. See the [CLI README](../../projects/proj4_irislab_cli/README.md) for usage.
 
 ## End-To-End Testing 
 
@@ -208,9 +96,7 @@ Once installed separately or after re-enabling its Cloudsmith installation, `iri
 
 [Playwright](https://playwright.dev/) is an end-to-end testing framework for automating browsers and verifying web applications from a user's perspective. It supports Chromium, Firefox, and WebKit through one consistent API.
 
-All browser-testing tools are provided inside the Dev Container: its Dockerfile installs Bun and bunx, then Playwright, Artillery, browser binaries, and required system dependencies.
-
-The project's [browser test](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/tests/e2e/app.spec.js) verifies the OIDC login flow: it opens Streamlit, follows the redirect to Keycloak, signs in, checks the dashboard upload and the account section, and signs out again.
+The project's [browser tests](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/tests/e2e/app.spec.mjs) cover login, analysis and reference colors. This short example combines login, file selection and logout.
 
 ```javascript
 import { test, expect } from '@playwright/test';
@@ -255,7 +141,7 @@ test('signs in through Keycloak', async ({ page }) => {
 });
 ```
 
-The `page` fixture provides an isolated browser page. `page.goto('/')` uses the frontend base URL from the [Playwright configuration](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/playwright.config.js). Compose supplies the test credentials through environment variables; missing credentials fail the test immediately. The snippet is shortened; the full test also checks that the selected image is not previewed and that the account section is pinned to the bottom of the sidebar.
+The `page` fixture provides an isolated browser page. `page.goto('/')` uses the frontend base URL from the [Playwright configuration](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/tests/playwright.config.mjs). Compose supplies the test credentials through environment variables.
 
 !!! info "Playwright"
 	See the [README](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/README.md) for more details about Playwright and the project configuration.
@@ -264,44 +150,38 @@ The `page` fixture provides an isolated browser page. `page.goto('/')` uses the 
 
 [Artillery](https://www.artillery.io/) is a load-testing tool for measuring how an application behaves when it receives requests from many concurrent users. It helps identify performance bottlenecks, high error rates, and slow response times before they affect users in production.
 
-Artillery tests are configured in YAML. The `config` section sets the target and the load phases, while `scenarios` define what each virtual user does. With the Playwright engine, a virtual user runs a real browser journey written in JavaScript:
+The [history test](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/tests/load/history.yml) uses one virtual user so you can follow each step. `arrivalCount` sets the number of users. `uploads` sets how many times each user repeats the upload and history check.
 
 ```yaml
 config:
   target: "http://backend:8080"
 
-  # Three virtual users start within 10 seconds; each runs the journey once.
   phases:
-    - name: "Concurrent users"
-      duration: 10
-      arrivalCount: 3
-
-  # Number of images each virtual user uploads.
+    - duration: 1
+      arrivalCount: 1
   variables:
-    uploads: 20
-
+    uploads: 30
+    fixedSample: 1
   engines:
     playwright:
       launchOptions:
         args:
           - --disable-dev-shm-usage
-          # Artillery does not load playwright.config.js, so mirror its host mapping.
           - "--host-resolver-rules=MAP localhost 172.30.0.1, MAP keycloak.localhost 172.30.0.1"
   processor: "./helpers/performance-flow.cjs"
 
-  # Fail the run if any virtual user fails.
   plugins:
     ensure:
       conditions:
         - expression: "vusers.failed == 0"
 
 scenarios:
-  - name: "Keycloak login, image analysis, and history"
+  - name: "Read history after each upload"
     engine: playwright
     testFunction: runAnalysisJourney
 ```
 
-Three virtual users each sign in through Keycloak and upload 20 iris images, reading the analysis history after every upload. Artillery reports the duration of the login, upload, and history steps, so slow requests become visible.
+`runAnalysisJourney` signs in through Keycloak once. With `fixedSample: 1`, it uploads `blue-eyes.png` with a new filename each time, then checks that the filename appears in the history. The one-second phase controls when the user starts, not how long the test runs.
 
 !!! info "Artillery"
 	For more details on running and interpreting the tests, see the [README](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/tests/README.md).
@@ -314,46 +194,56 @@ The project can be started from VS Code using the `devcontainer.json` configurat
 
 1. **Install the prerequisites.** Install Docker and the [Dev Containers extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers) for VS Code. Make sure Docker is running.
 
-2. **Open the project.** In VS Code, select **File > Open Folder** and open the project folder. The folder contains `.devcontainer/devcontainer.json` and the referenced `docker-compose.yml` file.
+2. **Open the project.** Open `irislab-compose-project` and complete [test preparation](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/tests/README.md#preparation), including the browser flag and test credentials.
 
-3. **Start the container.** Open the Command Palette with **Ctrl+Shift+P** or **Cmd+Shift+P**, then run **Dev Containers: Reopen in Container**. VS Code builds the image and starts all services listed in `runServices`. The first build may take several minutes because Playwright browsers are installed.
+3. **Start the container.** Run **Dev Containers: Reopen in Container** and select **IrisLab (CI)**. VS Code starts the services in `runServices`.
 
 4. **Use the application.** Open `http://localhost:8501` for the frontend or `http://localhost:8080` for the backend. To verify the tools, open a VS Code terminal and run:
 
 	```bash
-	bunx playwright --version
+  npx playwright --version
 	artillery --version
 	```
 
 Use **Dev Containers: Reopen Folder Locally** to leave the container. After changing the Dockerfile or `devcontainer.json`, use **Dev Containers: Rebuild Container**.
 
 
-### Run tests in the Dev Container
+### Run the History Test
+
+Use a fresh test account if possible. The 30 analyses remain in its history. Run the test from the repository root in the Dev Container:
+
+```bash
+artillery run tests/load/history.yml
+```
+
+Check that the virtual user completed 30 uploads and 30 history reads without errors. The API sends the metrics to InfluxDB. Use the start and end times to [plot the run in Grafana](./section-02.md#history-response-size).
+
+### Run Other Tests in the Dev Container
 
 After opening the project in the Dev Container, run these commands from the project root. All services from `runServices` should be running.
 
 Run the browser-based tests:
 
 ```bash
-bun run gui-test
+npm --prefix .devcontainer run gui-test
 ```
 
 Run the performance test:
 
 ```bash
-bun run performance-test
+npm --prefix .devcontainer run performance-test
 ```
 
 Run the pAIguard moderation test, which uploads violent pictures and expects the backend to reject each with `422`:
 
 ```bash
-bun run moderation-test
+npm --prefix .devcontainer run moderation-test
 ```
 
 Run the rate-limit test, which sends enough requests to receive HTTP `429`:
 
 ```bash
-bun run rate-limit-test
+npm --prefix .devcontainer run rate-limit-test
 ```
 
 !!! info "Further reading"

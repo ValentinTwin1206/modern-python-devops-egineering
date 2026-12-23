@@ -6,12 +6,12 @@ Specification-driven development separates *what users need* from *how the team 
 
 IrisLab uses [GitHub Spec Kit](https://github.com/github/spec-kit) as a framework for **spec-driven development**. Spec Kit ships with the Specify CLI, which adds Markdown templates, scripts, and agent skills to the project. These skills guide coding agents such as GitHub Copilot, Claude Code, and Codex through writing a specification, preparing a technical plan, and breaking the work into tasks.
 
-!!! info "Introducing Pagination"
-	The [IrisLab dashboard](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/services/frontend/app.py) currently shows only the five most recent analyses. This walkthrough adds **pagination** so users can browse their full history, 10 analyses at a time, with **Previous** and **Next**.
+!!! info "Request Size"
+	Look at the [Grafana panel from Chapter 4](../chapter-04/section-02.md#history-response-size). A user asks an agent for their ten latest green-eye results. Today, IrisLab sends every saved picture before the agent can answer. Showing fewer cards in Streamlit does not reduce that transfer.
 
 ### Project Layout
 
-The following tree shows the main files for the pagination example. The comments identify the command that creates each file or directory.
+The following tree shows the main files for the history feature. The comments identify the command that creates each file or directory.
 
 ```text
 irislab-compose-project/
@@ -49,13 +49,13 @@ Spec Kit supports a **Git-based workflow**. You can commit and review these file
 | Building Block | Role | IrisLab Example |
 |----------------|------|-----------------|
 | Project constitution | Sets rules for every feature. | Test changes to user-facing behavior. |
-| Specification | Describes what users can do. | Select **Next** to see older analyses. |
-| Plan | Explains how to build the feature. | Store the history page number in Streamlit's `st.session_state`. |
-| Tasks | Break the plan into steps. | Add the navigation buttons and test the first and last pages. |
+| Specification | Describes what users can do. | List results without downloading pictures. |
+| Plan | Explains how to build the feature. | Skip GridFS when `include_image=false`. |
+| Tasks | Break the plan into steps. | Test the default response, then add the image-free option. |
 
 ### When to Use Spec Kit?
 
-Spec Kit is a good fit for features with several user scenarios, changes that affect multiple components, or work shared across a team. For example, what happens when a user reaches the last page? Should **Next** disappear or stay visible but disabled? A specification makes that decision explicit before implementation starts.
+Spec Kit helps when several clients share an API. An agent needs only results, while the dashboard expects pictures. A specification makes both needs explicit before implementation starts.
 
 For a typo, a small style change, or a bug with a clear cause and an existing test, the full workflow is usually overkill. A short description and a focused test are often enough.
 
@@ -108,8 +108,11 @@ Document changes to public interfaces.
 A technology-neutral specification explains *what* users need and *why*. Describe how users navigate the list, and leave the choice of frameworks and libraries for the plan.
 
 ```text
-/speckit-specify Let users browse their full analysis history, newest first.
-Show up to 10 analyses per page, the page number, and Previous and Next buttons.
+/speckit-specify Let users list their own results without downloading pictures.
+Let them request one original picture separately. Keep existing clients working.
+Let users choose a page size, browse older results and sort by date.
+Support filters for eye color, number of eyes detected and date range.
+Example: show my ten latest green-eye results without pictures.
 ```
 
 The default workflow creates two documents in the feature directory:
@@ -121,7 +124,7 @@ The default workflow creates two documents in the feature directory:
 
 ### Clarify Open Questions
 
-Use `/speckit-clarify` to resolve questions marked `[NEEDS CLARIFICATION]`. For example, should **Next** stay visible but disabled on the last page?
+Use `/speckit-clarify` to resolve questions marked `[NEEDS CLARIFICATION]`. How does a client find the next page or recognize the last one? Are both dates inclusive? Agree on these details before planning.
 
 ```text
 /speckit-clarify
@@ -135,10 +138,13 @@ Use `/speckit-clarify` to resolve questions marked `[NEEDS CLARIFICATION]`. For 
 The plan describes **how** to implement the specification. Name the frameworks, libraries, and testing tools here. IrisLab's Streamlit dashboard already loads the full analysis history to calculate metrics. For this example, paginate only the displayed entries and leave the API unchanged.
 
 ```text
-/speckit-plan Track the history page in st.session_state["history_page"].
-Use st.button for Previous and Next. Slice the newest-first history in Python
-to display one page at a time. Keep the full history for dashboard metrics.
-Use Playwright to test page navigation, disabled buttons, and keyboard access.
+/speckit-plan Keep the default v1 list, order and images unchanged.
+For include_image=false, return id, created_at and result without opening GridFS.
+Return the owner's original PNG or JPEG as image/png or image/jpeg, not JSON.
+Query MongoDB analyses by the signed-in user's user_id. Apply eye_color,
+eyes_detected, from, to, sort, limit and cursor before reading any images.
+Use created_at and _id together for stable pages. Add API tests for both
+response modes, ownership, filters and page boundaries. Leave Streamlit unchanged.
 ```
 
 !!! info "Created"
@@ -149,15 +155,15 @@ Use Playwright to test page navigation, disabled buttons, and keyboard access.
 Use a checklist to review the specification, not the application. 
 
 ```text
-/speckit-checklist Create a UX checklist for pagination and button behavior.
+/speckit-checklist Check image handling, compatibility, ownership and pagination.
 ```
 
 !!! info "Created"
-	`checklists/ux.md` contains review questions about pagination and button behavior.
+	Review the generated checklist in `checklists/`. Its filename depends on the topic.
 
 ### Break the Plan into Tasks
 
-Break the plan into small steps for adding the page controls, displaying the right analyses, and testing the first and last pages.
+Start with the image-free list, then the original image download. Add pagination and filters once both response modes work.
 
 ```text
 /speckit-tasks
@@ -168,7 +174,7 @@ Break the plan into small steps for adding the page controls, displaying the rig
 
 ### Check for Consistency
 
-Check for conflicts and missing work before implementation. For example, the plan may require keyboard navigation while the tasks cover only mouse clicks.
+Check for missing work. For example, a test that checks only the JSON cannot tell you whether the service still read the pictures from GridFS.
 
 ```text
 /speckit-analyze
@@ -186,11 +192,11 @@ Once the task list is complete, Spec Kit offers the following command to impleme
 ```
 
 !!! info "How IrisLab implements features"
-	Instead of using `/speckit-implement`, the project uses [custom agents](./section-06.md#custom-agents), project instructions, and skills to implement the feature. Give the Developer agent `spec.md`, `plan.md`, and `tasks.md` and ask it to add pagination, write the Playwright tests, and mark completed tasks in `tasks.md`.
+	For this exercise, skip `/speckit-implement`. In the [next section](./section-06.md#custom-agents), give the Developer `spec.md`, `plan.md`, and `tasks.md`. Approve one task at a time, starting with the image-free history and its API tests.
 
 ### Verify the Implementation
 
-To compare the code and tests with the specification, plan, and tasks to find any requirements the implementation missed.
+After implementation, compare the code and tests with the specification, plan and tasks.
 
 ```text
 /speckit-converge
@@ -201,8 +207,8 @@ To compare the code and tests with the specification, plan, and tasks to find an
 
 ```text
 irislab-compose-project/
-├── services/frontend/app.py       # Developer agent: add pagination
-├── tests/e2e/                     # Developer agent: test navigation
+├── services/api/src/irislab_api/  # Developer: history and image routes
+├── services/api/tests/            # Developer: compatibility and pagination tests
 └── specs/001-history-pagination/
 	└── tasks.md                   # Developer agent: mark completed tasks
 								   # /speckit-converge: add missing tasks, if any

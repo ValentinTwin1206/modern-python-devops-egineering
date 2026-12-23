@@ -22,6 +22,7 @@ flowchart LR
       GUARD --> METRICS["InfluxDB metrics"]
     end
     METRICS --> INFLUXDB["InfluxDB"]
+    ART["Artillery history test"] -->|uploads and history reads| A
     INFLUXDB --> GRAFANA["Grafana"]
     A -->|logs| ALLOY["Grafana Alloy"]
     ALLOY --> LOKI["Loki"]
@@ -36,17 +37,15 @@ The Compose setup includes the monitoring services shown below:
 services:
 
   loki:
-    profiles: [prod]
     image: grafana/loki:3.4.2
     command: -config.file=/etc/loki/config.yaml
     volumes:
-      - ./logging/loki/config.yaml:/etc/loki/config.yaml:ro
+      - ./config/loki/config.yaml:/etc/loki/config.yaml:ro
       - loki_data:/loki
     networks:
       - irislab_network
 
   alloy:
-    profiles: [prod]
     image: grafana/alloy:v1.8.3
     command:
       - run
@@ -56,14 +55,13 @@ services:
     depends_on:
       - loki
     volumes:
-      - ./logging/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - ./config/alloy/config.alloy:/etc/alloy/config.alloy:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - alloy_data:/var/lib/alloy/data
     networks:
       - irislab_network
 
   influxdb:
-    profiles: [prod]
     image: influxdb:2.7
     container_name: influxdb
     environment:
@@ -87,7 +85,6 @@ services:
       - influxdb_data:/var/lib/influxdb2
 
   grafana:
-    profiles: [prod]
     image: grafana/grafana:10.4.0
     container_name: grafana
     environment:
@@ -140,10 +137,10 @@ differences are:
 
 **Integrating the influx client in the middleware**
 
-The backend writes each incoming request through its middleware stack to the Influx database. Therefore, it uses one measurement, `api_requests`, for all requests. It records `method`, `endpoint`, and `client_ip` as tags, and `status_code` and `duration_ms` as fields. Duration is measured in milliseconds around request handling. The [Point](https://docs.influxdata.com/influxdb/v2/reference/glossary/#point) constructor from `influxdb-client` is used to create each InfluxDB record:
+The [API middleware](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/services/api/src/irislab_api/api/middleware/metrics_middleware.py) writes one `api_requests` point per request when InfluxDB is configured. It uses `method`, `endpoint` and `client_ip` as tags. The fields record the HTTP status, handling time in milliseconds and, when available, the response body size in bytes. This example shows how the middleware builds a point for a history response:
 
 ```python
-# middleware.py
+# metrics_middleware.py (simplified)
 import os
 
 from influxdb_client import InfluxDBClient, Point
@@ -165,7 +162,11 @@ point = (
     .field("status_code", status_code)
 )
 
-write_api.write( bucket=os.environ["INFLUXDB_BUCKET"], org=os.environ["INFLUXDB_ORG"], record=point, )
+length = response.headers.get("content-length")
+if length is not None and length.isdecimal():
+  point.field("response_bytes", int(length))
+
+write_api.write(bucket=os.environ["INFLUXDB_BUCKET"], org=os.environ["INFLUXDB_ORG"], record=point)
 ```
 
 **Exploring metrics in influx**
@@ -192,34 +193,35 @@ Open [http://localhost:8086](http://localhost:8086) in your browser and sign in 
 
 ### Grafana
 
-Grafana is used as an visualization layer for the tracked metrics information and must be configured with the InfluxDB data source.
-
 Open [http://localhost:3001](http://localhost:3001) in your browser and sign in with the Grafana credentials from `.env`.
 
-**Connect Grafana with the Influx Database**
+**Connect Grafana to InfluxDB**
 
-To forward the metrics to Grafana, the Influx database has to be actively connected with the Grafana instance. Open *Connections* > *Add new data source*. Select *InfluxDB* and set *Flux* as the query language and use the following settings and confirm the with clicking on *Save & test*:
+Open **Connections > Add new data source > InfluxDB**. Choose **Flux** and enter:
 
-    * URL: `http://influxdb:8086`
-    * Organization: `irislab`
-    * Bucket: `api_metrics`
-    * Token: `INFLUXDB_TOKEN` from `.env`
+* URL: `http://influxdb:8086`
+* Organization: `irislab`
+* Default bucket: `api_metrics`
+* Token: an InfluxDB token with read access to this bucket
 
-**Exploring metrics with Grafana**
+Select **Save & test**. In **Explore**, select the new data source and run the request count query above. Use the same time range as in Data Explorer.
 
-Once the influx database is connected, navigate to *Explore*, set *influxdb* as the query language and provide the query from above into the code editor and run the query. The result should be the same as explored within InfluxDB.
+#### History Response Size
 
-**Configuring Dashboards and alerts**
+The [Artillery history test](./section-03.md#run-the-history-test) uploads one sample 30 times and reads the analysis history after each upload. The API records the size of each response in `response_bytes`. This is the body size reported by `Content-Length`, excluding HTTP headers. Responses without a declared length have no size value.
 
-Grafana provides the possibility to visualize metrics in configurable dashboards or configuring alerts when certain kind of thresholds are activated. Check the [README](./../../projects/bonus1_license_service_oidc/grafana/README.md) of the grafana folder that provides detailed information about the used visualizations of the course:
+1. Run the test once. In Grafana, open **Dashboards > New > New dashboard > Add visualization** and select InfluxDB. Set the time range to the test run.
+2. Choose **Time series**, name the panel **History response size**, and paste the query below. It selects history reads and excludes uploads.
+3. Set **Unit** to **bytes (IEC)** and **Show points** to **Always**. Enable **Last** and **Total** in the legend and save the dashboard.
 
-  * a table view that lists incoming HTTP requests
-  * a visualization showing HTTP traffic over time
-  * a visualization showing average request latency over time
-  * an alert for brute-force blocks, based on HTTP 429 responses
+```flux
+from(bucket: "api_metrics")
+  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+  |> filter(fn: (r) => r._measurement == "api_requests" and r._field == "response_bytes")
+  |> filter(fn: (r) => r.method == "GET" and r.endpoint == "/api/v1/analyses")
+```
 
-!!! info "For more information"
-    The individual dashboard and alert configuration are documented in the [README](./../../projects/bonus1_license_service_oidc/grafana/README.md)
+Each point represents one history response. **Last** shows the most recent response size. **Total** adds the response sizes in the selected time range for each client IP.
 
 ### Alloy
 
@@ -326,8 +328,8 @@ Start the complete application and monitoring stack from the project
 directory:
 
 ```shell
-cd projects/bonus1_license_service_oidc
-docker compose --env-file .env --profile prod up --build -d
+cd irislab-compose-project
+docker compose up --build -d
 docker compose ps
 ```
 
@@ -350,12 +352,8 @@ docker compose logs -f loki
 Stop the complete stack while preserving the named volumes with:
 
 ```shell
-docker compose --env-file .env --profile prod down
+docker compose down
 ```
 
-To remove the persisted InfluxDB and Grafana data as well, use:
-
-```shell
-docker compose --env-file .env --profile prod down -v
-```
+Keep the volumes so you can compare the dashboard with later runs. Removing them would also delete the application's stored data.
 

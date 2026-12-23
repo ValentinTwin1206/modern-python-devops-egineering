@@ -4,15 +4,15 @@ AI-assisted implementation starts with a clear task and an understanding of how 
 
 ## Applied Project
 
-In this walkthrough, you’ll add **pagination** to the [IrisLab dashboard](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/services/frontend/app.py). Instead of seeing only their five most recent analyses, users will be able to browse their full history with **Previous** and **Next**.
+Revisit the analysis history issue in [IrisLab Issues](https://github.com/ValentinTwin1206/irislab-compose-project/issues). Check for new comments since you wrote the specification and compare the request with the [Chapter 4 measurements](../chapter-04/section-02.md#history-response-size). First, let a client read results without pictures. Then let it request one original and browse filtered pages. The existing dashboard must still work without changes.
 
 You’ll use five [building blocks](#building-blocks) to implement the feature:
 
 1. **Spec Kit tasks** set the order of work.
 2. The **contribution guide** explains how to work on a feature branch.
-3. **Frontend instructions** and design guidelines help you reuse dashboard components.
+3. **Project instructions** guide implementation and protect existing clients.
 4. **Custom agents** divide the work between planning, implementation, and review.
-5. **Agent skills** help you assess the request and trace the five-entry limit.
+5. **Agent skills** help you trace where pictures enter the response.
 
 ### Project Layout
 
@@ -20,6 +20,7 @@ The following tree shows the main files and folders used in this walkthrough.
 
 ```text
 irislab-compose-project/
+├── tests/load/history.yml                # Chapter 4 baseline
 ├── CONTRIBUTING.md                       # Team workflow
 ├── .github/
 │   ├── agents/                           # Proposed roles
@@ -40,9 +41,11 @@ irislab-compose-project/
 	│   ├── DESIGN.md                     # Proposed dashboard design guidelines
 	│   ├── app.py                        # Dashboard and history list
 	│   └── api/client.py                 # HTTP client
-	└── api/src/irislab_api/
-		├── api/routes/analysis.py        # FastAPI endpoint
-		└── services/analysis.py          # Loads the user's analyses
+	└── api/
+		└── src/irislab_api/
+			├── api/routes/analysis.py    # FastAPI endpoints
+			├── schemas/analysis.py       # Response fields
+			└── services/analysis.py      # MongoDB and GridFS reads
 ```
 
 ## Building Blocks
@@ -55,17 +58,17 @@ To get started, open `irislab-compose-project` in VS Code and select **Copilot**
 
 Spec Kit breaks a feature into small tasks. Each task describes one step in the implementation. The list shows where to start and helps you track progress.
 
-Open `specs/001-history-pagination/` and locate `spec.md`, `plan.md`, and `tasks.md`. Identify the first unfinished pagination task and any steps it depends on. Use the IDs from your generated list rather than copying these examples:
+Open `specs/001-history-pagination/` and locate `spec.md`, `plan.md`, and `tasks.md`. Identify the first unfinished history task and its dependencies. Use the IDs from your generated list rather than copying these examples:
 
 ```markdown
-- [ ] T001 Track the current history page in Streamlit session state.
-- [ ] T002 Display up to 10 analyses per page, newest first.
-- [ ] T003 Show the page number and add Previous and Next buttons.
+- [ ] T001 Test the current v1 response and add image-free history.
+- [ ] T002 Return one original picture to its owner.
+- [ ] T003 Add cursor pagination, filters and sorting to the history query.
 ```
 
 ### Contribution Guide
 
-The [IrisLab contribution guide](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/CONTRIBUTING.md#workflow-github-flow) explains how the team organizes changes in Git. Unlike `tasks.md`, `CONTRIBUTING.md` applies to every feature in the repository. For pagination, work on a short-lived branch. Since the API already returns the full history, you can keep the pull request focused on the frontend.
+The [IrisLab contribution guide](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/CONTRIBUTING.md#workflow-github-flow) applies to every feature. Work on a short-lived branch and keep the pull request focused on the API, its tests and documentation.
 
 Read **Workflow: GitHub Flow** in `CONTRIBUTING.md`. In the VS Code branch picker, select the feature branch from the previous section. If Spec Kit did not create one, choose **Create new branch from...**, select `main`, and enter a name such as `feat/history-pagination`.
 
@@ -102,7 +105,7 @@ Create `.github/agents/` and save each example in the file named in its tab.
 	description: Implement one approved IrisLab task.
 	tools: [read, search, edit, execute]
 	---
-	Read the specification, plan, and frontend instructions.
+	Read the specification, plan, and project instructions.
 	Implement only the approved task. Ask before changing the plan.
 	Report changed files and mark the completed task in tasks.md.
 	Do not publish changes.
@@ -138,7 +141,7 @@ Create `issue-assessment/` and `trace-data/` under `.github/skills/`. Save each 
 
 === "issue-assessment"
 
-    Compares the request with the current dashboard and the approved plan, then drafts a GitHub comment.
+	Compares the request with the current API and the approved plan, then drafts a GitHub comment.
 
 	```markdown
 	---
@@ -154,7 +157,7 @@ Create `issue-assessment/` and `trace-data/` under `.github/skills/`. Save each 
 
 === "trace-data"
 
-    Follows the analysis history from Streamlit to FastAPI to find out where the five-entry limit comes from.
+	Follows the history request from Streamlit through FastAPI to MongoDB and GridFS.
 
 	```markdown
 	---
@@ -163,12 +166,18 @@ Create `issue-assessment/` and `trace-data/` under `.github/skills/`. Save each 
 	---
 	1. Find the function that displays the value.
 	2. Follow the client call to the API route and service.
-	3. Explain where the data is filtered or limited. Do not edit files.
+	3. Identify database reads, image encoding and display limits. Do not edit files.
 	```
+
+### Instructions
+
+An **instruction** is a rule that tells a coding agent how to work in your project. You can save rules that apply across frontend features in `services/frontend/AGENTS.md` instead of repeating them in every prompt.
+
+Give the Developer the contribution guide and the API test examples. Ask it to reuse the existing way of checking ownership and to test changes to public responses. Keep feature-specific rules such as `include_image=false` in the specification.
 
 ### Frontend Instructions
 
-An **instruction** is a rule that tells a coding agent how to work in your project. You can save rules that apply across frontend features in `services/frontend/AGENTS.md` instead of repeating them in every prompt. For example, an instruction to reuse existing controls guides the agent to use Streamlit buttons for **Previous** and **Next**. The requirement to show ten analyses per page belongs in `spec.md` because it applies only to the history list.
+**Optional design exercise only.** The API task does not require dashboard edits. If the team later adds **Previous** and **Next**, how should the controls look? Keep this proposal in chat.
 
 Keep **working rules** separate from **visual guidelines**. Look at `render_dashboard()` in `services/frontend/app.py` and note how it displays captions, buttons, and analysis cards. Use those patterns to prepare two files in `services/frontend/`:
 
@@ -196,47 +205,52 @@ Keep **working rules** separate from **visual guidelines**. Look at `render_dash
 
 ### Assess the Request
 
-Select **Architect** in a new chat. Attach `spec.md`, `plan.md`, and `tasks.md` from the feature directory. Ask the Architect to compare the original request with the existing plan, not to generate a second plan.
+Select **Architect** in a new chat. Paste the issue URL, description and any agreed clarifications. Attach `spec.md`, `plan.md`, and `tasks.md` from the feature directory. Ask the Architect to flag differences between the issue and the existing plan, not to generate a second plan.
 
 ```text
-/issue-assessment I can see only my five latest analyses. I want to browse
-my full history, newest first, ten analyses at a time.
+/issue-assessment I want my ten latest green-eye results without pictures.
+I may want to open one picture later or see the next ten results.
 ```
 
-### Locate the Limit
+### Trace the Pictures
 
 In the same chat, ask the Architect to explain the evidence behind the draft comment.
 
 ```text
-/trace-data Why does Recent analyses show only five entries?
-Which functions can we reuse, and which file needs to change?
+/trace-data Where does the API read and encode the pictures? Does the
+five-card limit change the response? Cite each step and do not edit files.
 ```
 
-The key line is `reversed(history[-5:])` in `render_dashboard()`. It selects five entries **before** reversing them. Replacing five with ten would still hide every older analysis.
+Check the answer against the code. `get_analysis_history()` requests the full list. In FastAPI, `analysis_history()` calls `get_user_analyses()`. For each record, `_history_item()` opens GridFS and encodes the picture as Base64. Only **after** the response arrives does `render_dashboard()` select five cards with `reversed(history[-5:])`. It also passes the full list to `render_metrics()`.
 
 ### Delegate Approved Work
 
 Check the draft against `spec.md` and resolve open questions. Keep the comment in chat unless you decide to publish it yourself. Approve the first task separately, review the handoff prompt, and select **Start implementation**. The Developer inherits the chat history.
 
-If you switch manually, give the **Developer** the same three feature files and the approved task ID. With either approach, attach `CONTRIBUTING.md` and the frontend files `AGENTS.md` and `DESIGN.md`.
+If you switch manually, give the **Developer** the same request, feature files and approved task ID. With either approach, attach `CONTRIBUTING.md` and the existing API tests.
 
 ### Implement Tasks Sequentially
 
-Follow `plan.md` and the frontend instructions. Give the Developer each task separately, starting with the page number because both the list and the buttons depend on it.
+Give the Developer one task at a time. Ask for a test with each change.
 
-1. **Remember the page (T001).** Start on page 1. Keep the current page in `st.session_state["history_page"]` so Streamlit remembers it when the dashboard reruns.
-2. **Display one page (T002).** Keep the original list for `render_metrics()`. Read the history newest first for display, select the current page's ten entries, and reuse the existing analysis cards. Keep the empty-history message.
-3. **Add navigation (T003).** Replace the five-entry caption with a label such as **Page 2 of 3**. Use `st.button` for **Previous** and **Next**. Follow `spec.md` for button behavior on the first and last pages.
+1. **List results without pictures (T001).** Check that the default v1 response still includes images in the original order. With `include_image=false`, verify that `id`, `created_at` and `result` remain, `image_base64` is absent and GridFS is never opened. Use a test double that fails on a file read.
+2. **Fetch one original (T002).** For `GET /api/v1/analyses/{id}/image`, compare the bytes and content type with the uploaded PNG or JPEG. Verify that another user cannot retrieve it.
+3. **Browse results (T003).** Query `analyses` by `user_id`. Test `eye_color`, `eyes_detected`, `from`, `to` and `sort` with `limit` and `cursor`. With 12 matching records and a limit of 10, expect 10 then 2, with no gaps or duplicates even when timestamps match.
 
 ### Mark Completed Tasks
 
-After each task, ask the Developer to summarize the change and mark only that task complete in `tasks.md`. If the proposed change touches FastAPI or adds a dependency, pause and compare it with `plan.md` before moving on.
+After each task, check the test results and mark only that task complete in `tasks.md`. If the agent proposes changing Streamlit or breaking the default v1 response, pause and compare the change with `plan.md`.
 
 ### Review Changes Independently
 
 Start a **new chat** with the **Reviewer** so it does not inherit the Developer's reasoning. Attach the diff, `spec.md`, and `plan.md`. Ask for findings in chat, not edits.
 
 ```text
-Does the dashboard still use the full history for metrics and only one
-page for the analysis cards? Cite the file and line for any mismatch.
+Does the image-free path skip GridFS entirely? Can users see only their own
+records and pictures? Check page boundaries and the default dashboard response.
+Cite the file and line for any mismatch.
 ```
+
+### Compare the Responses
+
+Ask the Developer to compare `GET /api/v1/analyses` with `GET /api/v1/analyses?include_image=false` for the **same account without new uploads**. Compare IDs, results and JSON body sizes. The second response should have the same results and zero image bytes. Test `limit=10` separately so you can tell which change saved bytes. The unchanged Chapter 4 test still measures the default response.
