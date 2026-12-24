@@ -66,4 +66,5 @@ htmlcov/
 .vscode/
 
 # Temporary directories
+/.work/
 *tmp*
