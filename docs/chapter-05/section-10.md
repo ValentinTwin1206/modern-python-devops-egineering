@@ -1,45 +1,46 @@
-# Code Review and Customer Acceptance
-
-## 0.Future plan
-
-**Lernziel:** Die Teilnehmenden bewerten eine KI-generierte Änderung unabhängig und erklären dem Kunden anhand überprüfbarer Nachweise, welche Anforderungen erfüllt sind.
-
-### Inhalte
-
-- Diff mit Spezifikation, Akzeptanzkriterien, Architektur und Frontend-Standards abgleichen
-- Abhängigkeiten, Abwärtskompatibilität, Testabdeckung und CI-Ergebnisse prüfen
-- Technische Befunde von offenen Punkten für die Kundenabnahme unterscheiden
-
-### Praktische Aufgabe
-
-Der Reviewer prüft den Pull Request in einer frischen Sitzung. Die Teilnehmenden verifizieren seine Befunde und dokumentieren für jedes Akzeptanzkriterium erwartetes Verhalten, Beobachtung und Testnachweis. Anschließend lassen sie einen abschließenden Issue-Kommentar mit folgender Struktur entwerfen:
-
-```markdown
-## Implementation Summary
-## Fulfilled Requirements
-## Technical Changes
-## Validation Results
-## Performance Observations
-## Known Limitations
-## Customer Acceptance Checklist
-```
-
-Den Entwurf gegen die Nachweise prüfen und erst nach menschlicher Freigabe über GitHub MCP veröffentlichen.
+# AI-Assisted Code Review
 
 ## Applied Project
 
-The Reviewer checks the pull request independently. Bob uses the evidence to explain what changed and what the customer still needs to verify.
+Bob opens a pull request for image-free history. Before Alice approves it, she wants evidence that the new option reduces traffic and that existing clients still receive pictures by default.
 
 ## Building Blocks
 
-### Independent Review and Project Standards
+### Open Code Review
 
-### Acceptance Criteria and Test Evidence
+[Alibaba’s Open Code Review](https://github.com/alibaba/open-code-review) is a command-line tool called `ocr`. It combines a fixed process for selecting and checking Git changes with an AI agent that reads surrounding code. It returns comments tied to specific files and lines.
+
+For example, `ocr` might flag a GridFS read that still happens before the API checks `include_image`. The response could look correct while the server still loads every picture. A test that fails on a file read can confirm or dismiss that finding.
+
+### Independent Human Review
+
+The tool reviews code. The team checks the change against the specification, [test results and measurements](./section-07.md). A review with no comments is not proof that the customer’s requirements are met.
 
 ## Development Workflow
 
-### Compare the Diff with the Approved Specification
+### Configure the Tool
 
-### Record Expected Behavior, Observations, and Test Results
+With Node.js and npm installed, run these commands in the VS Code terminal:
 
-### Review and Publish the Customer Response with GitHub MCP
+```bash
+npm install -g @alibaba-group/open-code-review
+ocr config provider
+ocr config model
+```
+
+Choose a [provider](https://open-codereview.ai/docs/configuration) approved for your source code, follow its authentication prompts, then select a model available to that account. Keep credentials out of the repository. The CLI runs locally, but the provider can receive code beyond the diff.
+
+### Review the Branch
+
+From the IrisLab repository root, check out the feature branch and commit the changes you want reviewed. If the pull request targets `main`, run:
+
+```bash
+git fetch origin
+ocr review --from origin/main --to HEAD
+```
+
+Open each cited line and check the surrounding function. For a confirmed issue, add a regression test, fix the code and rerun the test. Record why you dismissed any finding that would otherwise block approval.
+
+### Confirm Customer Acceptance
+
+In the pull request, link each acceptance criterion to its evidence: the default-response test, the image-free test and the measured bytes per response. Ask Alice to review the evidence before posting a summary to the issue. Ask the customer to refresh their latest results with `include_image=false` and confirm whether the wait and data usage improved.

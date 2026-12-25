@@ -1,30 +1,5 @@
 # Model Context Protocol
 
-## 0.Future plan
-
-**Lernziel:** Die Teilnehmenden erklären den Weg eines Werkzeugaufrufs von VS Code bis zum Zielsystem und prüfen die Verbindung zu fünf MCP-Servern.
-
-### Inhalte
-
-- MCP-Host, Client und Server sowie Tools, Resources und Prompts
-- Lokale Kommunikation über stdio und entfernte Verbindungen über Streamable HTTP
-- Docker MCP Gateway, Toolkit, Profile und `.vscode/mcp.json`
-- Offene Recherche: Agent Security & Governance, insbesondere Rollenrechte und Freigaben
-
-### Praktische Aufgabe
-
-Ein IrisLab-Profil konfigurieren und jeden Server mit einer überprüfbaren Anfrage testen.
-
-| MCP-Server | Erster Funktionstest |
-|---|---|
-| Context7 | Dokumentation zur installierten FastAPI-Version suchen. |
-| GitHub | Offene Issues auflisten und mit dem Repository vergleichen. |
-| MongoDB | Collections der Schulungsdatenbank mit Leserechten auflisten. |
-| Playwright | Die IrisLab-Anmeldeseite öffnen und sichtbare Bedienelemente benennen. |
-| Grafana | Dashboards auflisten und die Datenquelle eines Panels ermitteln. |
-
-Anschließend eine einzelne Änderung am Übungsdashboard vorschlagen lassen, freigeben und im Browser prüfen.
-
 ## Applied Project
 
 Bob wants to inspect IrisLab without switching between the browser, GitHub, and Grafana. The [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) lets his coding agent discover and call tools provided by external servers. IrisLab itself needs no code changes.
@@ -180,4 +155,4 @@ Before configuring Playwright, MongoDB, or Grafana:
     - Review the query before approving the change. Grant edit access only to that dashboard.
     - Ask Copilot to add the panel. Refresh Grafana and verify that nothing else changed.
 
-Continue in [AI-Assisted Observability](./section-09.md).
+Apply these tools in [Testing and Observability](./section-07.md).

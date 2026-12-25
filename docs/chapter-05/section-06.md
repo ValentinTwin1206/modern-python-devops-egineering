@@ -11,8 +11,8 @@ You’ll use five [building blocks](#building-blocks) to implement the feature:
 1. **Spec Kit tasks** set the order of work.
 2. The **contribution guide** explains how to work on a feature branch.
 3. **Project instructions** guide implementation and protect existing clients.
-4. **Custom agents** divide the work between planning, implementation, and review.
-5. **Agent skills** help you trace where pictures enter the response.
+4. **Custom agents** divide the work between investigation, planning, implementation, and review.
+5. **Agent skills** help you assess the issue, trace the pictures and compare performance measurements.
 
 ### Project Layout
 
@@ -29,6 +29,7 @@ irislab-compose-project/
 │   │   └── reviewer.agent.md
 │   └── skills/                           # Proposed skills
 │       ├── issue-assessment/SKILL.md
+│       ├── performance-analysis/SKILL.md
 │       └── trace-data/SKILL.md
 ├── clients/cli/skills/irislab-cli/SKILL.md  # Existing CLI skill
 ├── specs/001-history-pagination/
@@ -76,7 +77,7 @@ Read **Workflow: GitHub Flow** in `CONTRIBUTING.md`. In the VS Code branch picke
 
 A **custom agent** is a version of Copilot configured for a specific role, such as planning a feature or reviewing code. You define each role in its own `.agent.md` file. The YAML header names the agent and can limit which tools it uses, while the Markdown below describes its responsibilities. For example, the Reviewer can read and search files, but only the Developer can edit them or run commands.
 
-Create `.github/agents/` and save each example in the file named in its tab.
+Compare the tools and responsibilities in each tab. Follow [Configure Custom Agents](#configure-custom-agents) to set up these roles in VS Code.
 
 === "Architect"
 
@@ -85,11 +86,16 @@ Create `.github/agents/` and save each example in the file named in its tab.
 	```markdown
 	---
 	name: Architect
-	description: Assess an IrisLab issue and compare the plan with the code.
-	tools: [read, search, request_agent_handoff]
+	description: Investigate IrisLab issues using code, logs and metrics, then plan changes.
+	tools: [read, search, MCP_DOCKER/issue_read, MCP_DOCKER/get_datasource, MCP_DOCKER/query_loki_logs, MCP_DOCKER/get_panel_image, MCP_DOCKER/generate_deeplink, request_agent_handoff]
 	---
-	List affected files, acceptance criteria, and open questions in chat.
-	Do not edit files. Once the user approves a task, call request_agent_handoff:
+	Read the GitHub issue and comments. Trace the request through the code.
+	Cite files, lines and measurements. Separate observations from likely causes.
+	For investigation-only requests, stop here and list open questions.
+	When planning, compare the findings with the specification and existing plan.
+	List affected files, acceptance criteria and open questions in chat.
+	Do not edit files, save dashboards or post to GitHub.
+	Only after the user approves a specific task, call request_agent_handoff:
 	- Label: Start implementation
 	  Agent: Developer
 	  Prompt: Implement only the approved task and summarize the change.
@@ -126,18 +132,13 @@ Create `.github/agents/` and save each example in the file named in its tab.
 	and suggest a fix. State what you could not verify.
 	```
 
-Run `Chat: Open Customizations` from the Command Palette and check that all three roles appear under **Agents**. Keep command approvals enabled for the Developer.
-
-!!! info "handoff"
-    For an optional [handoff](https://code.visualstudio.com/docs/agent-customization/custom-agents#_handoffs), enable `chat.agentHost.handoffs.enabled` in User Settings and start a new chat. If the setting is unavailable, omit `request_agent_handoff` and the handoff instructions from the Architect example. Switch to the Developer manually instead.
-
 ### Agent Skills
 
 An **agent skill** describes **how to complete a task**. While a custom agent defines a role, a skill gives that agent a set of steps it can reuse. You write the steps once in `SKILL.md` instead of repeating them in every prompt.
 
-A skill does not grant extra tools. The Architect can read these instructions, but it cannot run the commands because its role does not allow command execution.
+Investigation and planning both need read-only access, so the Architect handles both. A skill changes the steps it follows, not its permissions. For example, `performance-analysis` uses the Architect’s Grafana tools but cannot grant permission to save a dashboard.
 
-Create `issue-assessment/` and `trace-data/` under `.github/skills/`. Save each example as `SKILL.md` in the matching folder. The `name` must match the folder name.
+Under `.github/skills/`, create one folder per tab and save each example as `SKILL.md`. The `name` must match the folder name.
 
 === "issue-assessment"
 
@@ -153,6 +154,24 @@ Create `issue-assessment/` and `trace-data/` under `.github/skills/`. Save each 
 	3. Compare the proposed change with the plan and list affected components.
 	4. List acceptance criteria and open questions.
 	5. Return a draft GitHub comment in chat. Do not post it.
+	```
+
+=== "performance-analysis"
+
+	Compares history response sizes and API handling times for one test run.
+
+	```markdown
+	---
+	name: performance-analysis
+	description: Use when investigating slow IrisLab history reads or large responses.
+	---
+	1. Confirm the dashboard URL and test interval. Query Loki for backend logs.
+	2. Render available Grafana panels for the same interval. If unavailable,
+	   ask for screenshots or exported measurements.
+	3. Create two Grafana Explore links using the supplied InfluxDB query for
+	   GET /api/v1/analyses. Change only the field: response_bytes or duration_ms.
+	4. Compare the first and last reads. Cite the interval and report missing
+	   evidence. A generated link alone does not verify a measurement.
 	```
 
 === "trace-data"
@@ -203,9 +222,33 @@ Keep **working rules** separate from **visual guidelines**. Look at `render_dash
 
 ## Development Workflow
 
+### Configure Custom Agents
+
+Start with the **Architect**. Saving the agent in the repository makes it available to teammates who open the same project.
+
+1. Open `irislab-compose-project` as the workspace folder in VS Code. In **Explorer**, create `.github/agents/` at the project root if it does not exist.
+2. Create `architect.agent.md` in that folder. Copy the contents of the [Architect example](#custom-agents), including both `---` lines but not the surrounding code fences. Save the file.
+3. In **Chat → Configure Tools**, check the GitHub and Grafana tool names against the `tools` list. The example uses the [Docker gateway](./section-02.md). If you connected the servers separately, select the equivalent read-only tools in the agent editor and save your changes.
+4. Repeat step 2 for the **Developer** and **Reviewer** using their respective tabs and filenames. Keep command approvals enabled for the Developer.
+5. Open the Command Palette and run `Chat: Open Customizations`. Check that all three roles appear under **Agents**. In a new chat, select **Architect** from the agent picker and ask: “Which function handles `GET /api/v1/analyses`? Cite the file and line.” Open the cited route to verify the answer.
+
+!!! info "Optional agent handoff"
+	For an optional [handoff](https://code.visualstudio.com/docs/agent-customization/custom-agents#_handoffs), enable `chat.agentHost.handoffs.enabled` in User Settings and start a new chat. If the setting is unavailable, omit `request_agent_handoff` and the handoff instructions from the Architect example. Switch to the Developer manually instead.
+
+### Check Performance Evidence
+
+Select **Architect** in a new chat. Supply the dashboard URL, test interval and [Chapter 4 InfluxDB query](../chapter-04/section-02.md#history-response-size).
+
+```text
+/performance-analysis How did response size and API handling time change
+during the history test? Show both charts in Grafana Explore. Do not propose a fix yet.
+```
+
+Open both links and check that the charts cover the same history reads. Review the findings before moving on to the plan.
+
 ### Assess the Request
 
-Select **Architect** in a new chat. Paste the issue URL, description and any agreed clarifications. Attach `spec.md`, `plan.md`, and `tasks.md` from the feature directory. Ask the Architect to flag differences between the issue and the existing plan, not to generate a second plan.
+In the same chat, give the Architect the issue URL and any agreed clarifications. Attach `spec.md`, `plan.md`, and `tasks.md` from the feature directory. Ask the Architect to flag differences between the issue and the existing plan, not to generate a second plan.
 
 ```text
 /issue-assessment I want my ten latest green-eye results without pictures.

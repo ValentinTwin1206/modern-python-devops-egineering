@@ -6,10 +6,6 @@
 
 Six months after IrisLab went live, Alice receives a report from a customer who uses the API. She asks Bob to investigate before the team proposes a change.
 
-### Example GitHub Issue
-
-Look for the report in [IrisLab Issues](https://github.com/ValentinTwin1206/irislab-compose-project/issues). Until it is published, use the example below.
-
 !!! quote "Loading our analysis history is slow and uses more data than expected"
 	We use the IrisLab API to show our staff the five most recent analysis results. When we started using IrisLab, the list appeared almost immediately. Now we often wait several seconds for it to load.
 
@@ -39,7 +35,7 @@ irislab-compose-project/
 
 ## Building Blocks
 
-### The Software Development Life Cycle (SDLC)
+### Understanding the SDLC
 
 The **SDLC** describes how a team takes a request from the first report to a verified change. The stages can repeat. For example, a test may reveal that the team misunderstood the request and needs to ask the customer another question.
 
@@ -51,13 +47,13 @@ The **SDLC** describes how a team takes a request from the first report to a ver
 | Testing and review | Compare test results and flag missing cases. | Is the evidence strong enough to release? |
 | Monitoring and acceptance | Compare measurements before and after release. | Does the customer confirm the improvement? |
 
-### Coding Assistants, Agents, and Human Decisions
+### Assistants and Agents
 
 A **coding assistant** can explain a function you paste into chat. An **agent** can use tools to find that function, follow its calls and gather evidence. What it can do depends on the tools and permissions you give it.
 
-In the planned IrisLab workflow, the **Analyser** is a [custom agent](./section-06.md#custom-agents) with read-only access. It uses the **GitHub MCP server** to retrieve the issue and its comments, then searches the local code for a technical explanation. Bob checks the findings before Alice decides whether to proceed. The [next section](./section-02.md) introduces the Model Context Protocol (MCP).
+In the IrisLab workflow, the **Architect** is a read-only [custom agent](./section-06.md#custom-agents) that investigates issues and helps plan changes. It reads the issue and comments through the **GitHub MCP server** and traces the request through the local code. Through the **Grafana MCP server**, it can inspect logs and metric panels and create visualizations in Grafana Explore without changing shared dashboards. For this exercise, ask it to stop after the investigation.
 
-### Context Engineering
+### Choosing Relevant Context
 
 **Context engineering** means choosing the information an agent needs for a specific task. For this investigation, provide the customer report, the current project code and measurements from a known test run.
 
@@ -65,13 +61,13 @@ For example, the customer sees five results. That tells you what their applicati
 
 ## Development Workflow
 
-### Read the Customer Request
+### Read the Report
 
 Read the issue yourself first. Write down the two symptoms, the steps to reproduce them and one question you would ask the customer. Keep possible causes separate from these notes.
 
-### Trace the Current Behavior through IrisLab
+### Trace the Request
 
-Open `irislab-compose-project` in VS Code. For this first exercise, paste the example issue into a read-only chat. Once the issue and the GitHub MCP connection are available, give the Analyser the issue URL instead. Attach the [Chapter 4 Grafana measurements](../chapter-04/section-02.md#history-response-size) if you have them.
+Open `irislab-compose-project` in VS Code. For this first exercise, paste the example issue into a read-only chat and attach the [Chapter 4 Grafana measurements](../chapter-04/section-02.md#history-response-size) if you have them. Once you’ve [configured the Architect](./section-06.md#configure-custom-agents) and both MCP servers, give it the issue URL, the Grafana dashboard URL and the test time range instead.
 
 ```text
 Investigate the customer report without changing files or posting to GitHub.
@@ -82,7 +78,7 @@ Separate confirmed findings from assumptions. If measurements are missing,
 say what you would measure next. Do not propose a fix yet.
 ```
 
-### Verify the Agent's Findings against the Code
+### Verify the Findings
 
 1. Open the cited files. Check that the history route calls the functions the agent named.
 2. Compare the first and last history reads from the [Artillery test](../chapter-04/section-03.md#run-the-history-test). In Grafana **Explore**, run the Chapter 4 query once with `response_bytes` and again with `duration_ms`. Keep the same time range. The second query shows API handling time, not the full wait the customer experienced.
