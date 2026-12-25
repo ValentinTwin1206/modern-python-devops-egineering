@@ -8,9 +8,10 @@ Chapter 01 explores system Python, virtual environments, Conda, and Dev
 Containers, while Chapter 02 explains how to package and distribute software
 as wheels, operating-system packages, containers, and Conda packages.
 Chapter 03 brings project setup, dependency management, and packaging
-together through uv workflows. Chapter 04 applies these foundations to a
-license service with OpenID Connect authentication, covering orchestration,
-monitoring, testing, and continuous integration and delivery.
+together through uv workflows. Chapter 04 applies these foundations to
+IrisLab, covering OpenID Connect authentication, orchestration, monitoring,
+testing, and continuous integration. Chapter 05 follows a customer request
+from initial investigation to acceptance using AI coding agents.
 
 ## Overview
 
@@ -21,5 +22,6 @@ Use the navigation on the left to move through the chapters and bonus material:
 | [Chapter 01](./chapter-01/index.md) | Python Development Environments       |
 | [Chapter 02](./chapter-02/index.md) | Python Software Delivery              |
 | [Chapter 03](./chapter-03/index.md) | Modern Python Workflows with uv       |
-| [Chapter 04](./chapter-04/index.md) | An OIDC-enabled License Server        |
+| [Chapter 04](./chapter-04/index.md) | An OIDC-Enabled Iris Analysis         |
+| [Chapter 05](./chapter-05/index.md) | AI-Assisted Software Engineering      |
 | [Bonus](./chapter-bonus/index.md) | Additional material on Windows packaging and uv workflows |

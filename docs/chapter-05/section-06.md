@@ -1,0 +1,256 @@
+# AI-Assisted Implementation
+
+AI-assisted implementation starts with a clear task and an understanding of how the application works today. In this section, you’ll use the previous [plan](./section-05.md) to guide an AI coding assistant as you identify what to reuse, work through one task at a time, and review each change against the specification.
+
+## Applied Project
+
+Revisit the analysis history issue in [IrisLab Issues](https://github.com/ValentinTwin1206/irislab-compose-project/issues). Check for new comments since you wrote the specification and compare the request with the [Chapter 4 measurements](../chapter-04/section-02.md#history-response-size). First, let a client read results without pictures. Then let it request one original and browse filtered pages. The existing dashboard must still work without changes.
+
+You’ll use five [building blocks](#building-blocks) to implement the feature:
+
+1. **Spec Kit tasks** set the order of work.
+2. The **contribution guide** explains how to work on a feature branch.
+3. **Project instructions** guide implementation and protect existing clients.
+4. **Custom agents** divide the work between planning, implementation, and review.
+5. **Agent skills** help you trace where pictures enter the response.
+
+### Project Layout
+
+The following tree shows the main files and folders used in this walkthrough.
+
+```text
+irislab-compose-project/
+├── tests/load/history.yml                # Chapter 4 baseline
+├── CONTRIBUTING.md                       # Team workflow
+├── .github/
+│   ├── agents/                           # Proposed roles
+│   │   ├── architect.agent.md
+│   │   ├── developer.agent.md
+│   │   └── reviewer.agent.md
+│   └── skills/                           # Proposed skills
+│       ├── issue-assessment/SKILL.md
+│       └── trace-data/SKILL.md
+├── clients/cli/skills/irislab-cli/SKILL.md  # Existing CLI skill
+├── specs/001-history-pagination/
+│   ├── spec.md                           # Expected behavior
+│   ├── plan.md                           # Technical decisions
+│   └── tasks.md                          # Work in order
+└── services/
+	├── frontend/
+	│   ├── AGENTS.md                     # Proposed frontend instructions
+	│   ├── DESIGN.md                     # Proposed dashboard design guidelines
+	│   ├── app.py                        # Dashboard and history list
+	│   └── api/client.py                 # HTTP client
+	└── api/
+		└── src/irislab_api/
+			├── api/routes/analysis.py    # FastAPI endpoints
+			├── schemas/analysis.py       # Response fields
+			└── services/analysis.py      # MongoDB and GridFS reads
+```
+
+## Building Blocks
+
+Here’s how to prepare each building block for your project.
+
+To get started, open `irislab-compose-project` in VS Code and select **Copilot** in Chat.
+
+### Spec Kit Tasks
+
+Spec Kit breaks a feature into small tasks. Each task describes one step in the implementation. The list shows where to start and helps you track progress.
+
+Open `specs/001-history-pagination/` and locate `spec.md`, `plan.md`, and `tasks.md`. Identify the first unfinished history task and its dependencies. Use the IDs from your generated list rather than copying these examples:
+
+```markdown
+- [ ] T001 Test the current v1 response and add image-free history.
+- [ ] T002 Return one original picture to its owner.
+- [ ] T003 Add cursor pagination, filters and sorting to the history query.
+```
+
+### Contribution Guide
+
+The [IrisLab contribution guide](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/CONTRIBUTING.md#workflow-github-flow) applies to every feature. Work on a short-lived branch and keep the pull request focused on the API, its tests and documentation.
+
+Read **Workflow: GitHub Flow** in `CONTRIBUTING.md`. In the VS Code branch picker, select the feature branch from the previous section. If Spec Kit did not create one, choose **Create new branch from...**, select `main`, and enter a name such as `feat/history-pagination`.
+
+### Custom Agents
+
+A **custom agent** is a version of Copilot configured for a specific role, such as planning a feature or reviewing code. You define each role in its own `.agent.md` file. The YAML header names the agent and can limit which tools it uses, while the Markdown below describes its responsibilities. For example, the Reviewer can read and search files, but only the Developer can edit them or run commands.
+
+Create `.github/agents/` and save each example in the file named in its tab.
+
+=== "Architect"
+
+	Save as `architect.agent.md`.
+
+	```markdown
+	---
+	name: Architect
+	description: Assess an IrisLab issue and compare the plan with the code.
+	tools: [read, search, request_agent_handoff]
+	---
+	List affected files, acceptance criteria, and open questions in chat.
+	Do not edit files. Once the user approves a task, call request_agent_handoff:
+	- Label: Start implementation
+	  Agent: Developer
+	  Prompt: Implement only the approved task and summarize the change.
+	```
+
+=== "Developer"
+
+	Save as `developer.agent.md`.
+
+	```markdown
+	---
+	name: Developer
+	description: Implement one approved IrisLab task.
+	tools: [read, search, edit, execute]
+	---
+	Read the specification, plan, and project instructions.
+	Implement only the approved task. Ask before changing the plan.
+	Report changed files and mark the completed task in tasks.md.
+	Do not publish changes.
+	```
+
+=== "Reviewer"
+
+	Save as `reviewer.agent.md`.
+
+	```markdown
+	---
+	name: Reviewer
+	description: Compare an IrisLab change with its acceptance criteria.
+	tools: [read, search]
+	---
+	Review the supplied diff without editing files.
+	For each issue, cite the file and line, explain the impact,
+	and suggest a fix. State what you could not verify.
+	```
+
+Run `Chat: Open Customizations` from the Command Palette and check that all three roles appear under **Agents**. Keep command approvals enabled for the Developer.
+
+!!! info "handoff"
+    For an optional [handoff](https://code.visualstudio.com/docs/agent-customization/custom-agents#_handoffs), enable `chat.agentHost.handoffs.enabled` in User Settings and start a new chat. If the setting is unavailable, omit `request_agent_handoff` and the handoff instructions from the Architect example. Switch to the Developer manually instead.
+
+### Agent Skills
+
+An **agent skill** describes **how to complete a task**. While a custom agent defines a role, a skill gives that agent a set of steps it can reuse. You write the steps once in `SKILL.md` instead of repeating them in every prompt.
+
+A skill does not grant extra tools. The Architect can read these instructions, but it cannot run the commands because its role does not allow command execution.
+
+Create `issue-assessment/` and `trace-data/` under `.github/skills/`. Save each example as `SKILL.md` in the matching folder. The `name` must match the folder name.
+
+=== "issue-assessment"
+
+	Compares the request with the current API and the approved plan, then drafts a GitHub comment.
+
+	```markdown
+	---
+	name: issue-assessment
+	description: Use when assessing an IrisLab customer issue before implementation.
+	---
+	1. Summarize the request in one sentence.
+	2. Describe the current behavior. Cite files and lines.
+	3. Compare the proposed change with the plan and list affected components.
+	4. List acceptance criteria and open questions.
+	5. Return a draft GitHub comment in chat. Do not post it.
+	```
+
+=== "trace-data"
+
+	Follows the history request from Streamlit through FastAPI to MongoDB and GridFS.
+
+	```markdown
+	---
+	name: trace-data
+	description: Trace a dashboard value from Streamlit to FastAPI.
+	---
+	1. Find the function that displays the value.
+	2. Follow the client call to the API route and service.
+	3. Identify database reads, image encoding and display limits. Do not edit files.
+	```
+
+### Instructions
+
+An **instruction** is a rule that tells a coding agent how to work in your project. You can save rules that apply across frontend features in `services/frontend/AGENTS.md` instead of repeating them in every prompt.
+
+Give the Developer the contribution guide and the API test examples. Ask it to reuse the existing way of checking ownership and to test changes to public responses. Keep feature-specific rules such as `include_image=false` in the specification.
+
+### Frontend Instructions
+
+**Optional design exercise only.** The API task does not require dashboard edits. If the team later adds **Previous** and **Next**, how should the controls look? Keep this proposal in chat.
+
+Keep **working rules** separate from **visual guidelines**. Look at `render_dashboard()` in `services/frontend/app.py` and note how it displays captions, buttons, and analysis cards. Use those patterns to prepare two files in `services/frontend/`:
+
+=== "AGENTS.md"
+
+	```markdown
+	Reuse existing Streamlit controls and layouts.
+	Follow the dashboard patterns in DESIGN.md.
+	Keep HTTP requests in api/client.py.
+	```
+
+=== "DESIGN.md"
+
+	```markdown
+	Keep the dashboard's colors, text styles, and spacing.
+	Use captions for short summaries above the list.
+	Keep each analysis in a bordered card.
+	Give navigation buttons clear text labels and visible keyboard focus.
+	```
+
+!!! tip "Compare the results"
+	In two fresh chats, start from the same code and ask for a layout proposal for **Previous**, **Next**, and the page number. Give both chats the same prompt, but include the two frontend files only in the second. Which proposal reuses more of the dashboard, and which would need fewer manual changes?
+
+## Development Workflow
+
+### Assess the Request
+
+Select **Architect** in a new chat. Paste the issue URL, description and any agreed clarifications. Attach `spec.md`, `plan.md`, and `tasks.md` from the feature directory. Ask the Architect to flag differences between the issue and the existing plan, not to generate a second plan.
+
+```text
+/issue-assessment I want my ten latest green-eye results without pictures.
+I may want to open one picture later or see the next ten results.
+```
+
+### Trace the Pictures
+
+In the same chat, ask the Architect to explain the evidence behind the draft comment.
+
+```text
+/trace-data Where does the API read and encode the pictures? Does the
+five-card limit change the response? Cite each step and do not edit files.
+```
+
+Check the answer against the code. `get_analysis_history()` requests the full list. In FastAPI, `analysis_history()` calls `get_user_analyses()`. For each record, `_history_item()` opens GridFS and encodes the picture as Base64. Only **after** the response arrives does `render_dashboard()` select five cards with `reversed(history[-5:])`. It also passes the full list to `render_metrics()`.
+
+### Delegate Approved Work
+
+Check the draft against `spec.md` and resolve open questions. Keep the comment in chat unless you decide to publish it yourself. Approve the first task separately, review the handoff prompt, and select **Start implementation**. The Developer inherits the chat history.
+
+If you switch manually, give the **Developer** the same request, feature files and approved task ID. With either approach, attach `CONTRIBUTING.md` and the existing API tests.
+
+### Implement Tasks Sequentially
+
+Give the Developer one task at a time. Ask for a test with each change.
+
+1. **List results without pictures (T001).** Check that the default v1 response still includes images in the original order. With `include_image=false`, verify that `id`, `created_at` and `result` remain, `image_base64` is absent and GridFS is never opened. Use a test double that fails on a file read.
+2. **Fetch one original (T002).** For `GET /api/v1/analyses/{id}/image`, compare the bytes and content type with the uploaded PNG or JPEG. Verify that another user cannot retrieve it.
+3. **Browse results (T003).** Query `analyses` by `user_id`. Test `eye_color`, `eyes_detected`, `from`, `to` and `sort` with `limit` and `cursor`. With 12 matching records and a limit of 10, expect 10 then 2, with no gaps or duplicates even when timestamps match.
+
+### Mark Completed Tasks
+
+After each task, check the test results and mark only that task complete in `tasks.md`. If the agent proposes changing Streamlit or breaking the default v1 response, pause and compare the change with `plan.md`.
+
+### Review Changes Independently
+
+Start a **new chat** with the **Reviewer** so it does not inherit the Developer's reasoning. Attach the diff, `spec.md`, and `plan.md`. Ask for findings in chat, not edits.
+
+```text
+Does the image-free path skip GridFS entirely? Can users see only their own
+records and pictures? Check page boundaries and the default dashboard response.
+Cite the file and line for any mismatch.
+```
+
+### Compare the Responses
+
+Ask the Developer to compare `GET /api/v1/analyses` with `GET /api/v1/analyses?include_image=false` for the **same account without new uploads**. Compare IDs, results and JSON body sizes. The second response should have the same results and zero image bytes. Test `limit=10` separately so you can tell which change saved bytes. The unchanged Chapter 4 test still measures the default response.
