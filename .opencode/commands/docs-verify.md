@@ -1,4 +1,4 @@
 ---
 description: Verify source, layout, navigation and build without running reader workflows
 ---
-Load irislab-docs and perform static verification only, without edits. Scope: $ARGUMENTS
+Load irislab-writer and perform static verification and the strict MkDocs build without edits. Scope: $ARGUMENTS

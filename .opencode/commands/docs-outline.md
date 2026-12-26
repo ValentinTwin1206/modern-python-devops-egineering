@@ -1,4 +1,4 @@
 ---
-description: Evaluate a chapter topic or draft outline without editing the course
+description: Create, revise or approve a chapter plan in plans/ without editing course pages
 ---
-Load irislab-docs and follow Evaluate an outline for $ARGUMENTS. Ask for a topic if missing.
+Load irislab-planner and manage the chapter plan for this request: $ARGUMENTS

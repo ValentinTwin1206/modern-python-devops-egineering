@@ -1,15 +1,16 @@
 ---
-name: irislab-workflow
+name: irislab-validator
 description: Use only for explicit /docs-test or /docs-fix requests to reproduce reader workflows in a local IrisLab Dev Container.
 ---
 
 # Reproduce the reader's workflow
 
-Require a specific page or chapter. Ask if missing. Load `irislab-docs` for
-source selection and style. Test mode is read-only for tracked files. Fix mode
-automatically corrects verified documentation defects only.
+Require a specific page or chapter relative to `docs/`. Ask if missing.
+Test mode is read-only for tracked files. Only in fix mode, load
+`irislab-writer` to automatically correct verified documentation defects.
 
-1. Pin one snapshot as described in `irislab-docs`. Read the full page, linked
+1. Pin one snapshot using `../../references/irislab-source.md` beside this skill.
+   Read all scoped pages in course order, linked
    prerequisites and expected results. Identify the initial directory, required
    files, shell state, platform, alternatives and cleanup. Inspect the selected
    Dev Container config, hooks and Compose mounts. Host orchestration is limited

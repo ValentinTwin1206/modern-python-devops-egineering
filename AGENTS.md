@@ -8,21 +8,28 @@ cannot be loaded, stop the affected task and report the blocker.
 
 ## Documentation
 
-Load `irislab-docs` before planning, editing or reviewing `docs/` or
-`mkdocs.yml`. Follow existing chapters for layout and use the IrisLab
-revision selected by the skill for technical facts.
+Load `irislab-planner` for chapter outlines, structural refactors and approvals.
+Save creation plans in `plans/plan-chapter-NN.md` and refactor plans in
+`plans/refactor-chapter-NN.md`. Require explicit approval of the current plan
+before creating or restructuring a chapter. `/docs-refactor` plans by default;
+only `--apply` hands an approved refactor to the writer. Routine section edits
+and source synchronization need no plan.
+
+Load `irislab-writer` to write, review or statically verify `docs/` or
+`mkdocs.yml`. Follow the approved layout or existing chapter conventions. All three skills share
+`.opencode/references/irislab-source.md` and one IrisLab snapshot per task.
 
 ## Reader workflows
 
 Run reader steps only when the user explicitly requests `/docs-test` or
-`/docs-fix`. Load `irislab-workflow` for both commands. For `/docs-fix`,
-also load `irislab-docs` and retest after correcting verified errors.
+`/docs-fix`. Load `irislab-validator` for both commands. For `/docs-fix`,
+also load `irislab-writer` and retest after correcting verified errors.
 
 Run reader steps only inside a fresh IrisLab Dev Container, never on the
 host. Do not run them while editing files or as part of a review, static
 source check or MkDocs build.
 
-## After documentation edits
+## After editing course pages or navigation
 
 Ask the user to choose `/docs-test <scope>`, `/docs-fix <scope>` or skip.
 Use paths relative to `docs/` for `<scope>`. Recommend one option:

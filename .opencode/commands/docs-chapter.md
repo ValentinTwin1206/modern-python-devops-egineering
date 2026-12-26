@@ -1,4 +1,4 @@
 ---
-description: Create an English chapter from an agreed outline
+description: Create an English chapter from an approved plan in plans/
 ---
-Load irislab-docs and create a chapter for $ARGUMENTS. Confirm the outline first unless already approved.
+Load irislab-writer and apply the chapter creation plan. Ask for the chapter number if missing. Request: $ARGUMENTS

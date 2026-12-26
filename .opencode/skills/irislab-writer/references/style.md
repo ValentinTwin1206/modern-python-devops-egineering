@@ -5,6 +5,16 @@ voice, present tense and consistent terms. Explain only the details needed to
 understand a decision or complete the task. Keep related sentences together.
 Avoid filler, fragmented paragraphs, excessive headings and colons in prose.
 
+Explain the problem before the solution. Introduce one concept at a time and
+connect it to the IrisLab project. Link to earlier explanations instead of
+repeating them. Make each workflow usable from its stated prerequisites.
+
+Prefer concepts before practice. Explain the essential parts and their
+relationships, then guide readers through using them and checking the result.
+Use meaningful headings rather than mandatory “Theory” and “Practice” labels.
+Follow the approved sequence or established chapter layout when a different
+order works better, such as explaining and checking one pipeline stage at a time.
+
 Introduce every code block before it appears. Explain the purpose, important
 options and expected result first. Use an accurate fence language and a file
 title for complete files. Give each meaningful terminal command its own block.

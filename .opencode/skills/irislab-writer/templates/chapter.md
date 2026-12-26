@@ -1,6 +1,6 @@
 # <Chapter title>
 
-<What readers will build, what they need and how the sections fit together.>
+<What readers will build, what they need and how the planned sections fit together.>
 
 | Section | Outcome | IrisLab component |
 | --- | --- | --- |
