@@ -107,7 +107,6 @@ irislab-compose-project/
     │   │   ├── performance-flow.cjs # Keycloak login, upload and history checks
     │   │   └── moderation-flow.cjs  # Upload and moderation checks
     │   ├── performance.yml          # Concurrent uploads and history reads
-    │   ├── history.yml              # 30 uploads and 30 history reads
     │   ├── moderation.yml           # Check that pAIguard rejects flagged images
     │   ├── rate-limit.yml           # Check the API request limit
     │   └── smoke.yml                # One login, upload and history read in CI
@@ -129,8 +128,6 @@ The [Dev Container’s package.json](https://github.com/ValentinTwin1206/irislab
   }
 }
 ```
-
-The [history test](#run-the-history-test) has no npm shortcut. Run it directly with Artillery. It reuses the same login, upload and history checks as the performance and smoke tests.
 
 ## End-To-End Testing 
 
@@ -209,10 +206,10 @@ Artillery runs a sequence of actions called a **scenario**. You choose how many 
 
 #### Artillery Playwright Integration
 
-Artillery controls the workload. Its Playwright engine runs the [JavaScript test function](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/tests/load/helpers/performance-flow.cjs) for each virtual user. In IrisLab, that function uses two ways to reach the application:
+Artillery controls the workload. Its Playwright engine runs the [moderation test function](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/tests/load/helpers/moderation-flow.cjs) for each virtual user. It reaches IrisLab in two ways:
 
 1. **Browser login:** Playwright opens Chromium and signs in through Keycloak.
-2. **API requests:** Playwright uses `page.request` and the access token to upload images and read the history directly from `http://backend:8080`. Docker resolves the service name `backend`, so these requests need no browser mapping.
+2. **API requests:** Playwright uses `page.request` and the access token to upload images directly to `http://backend:8080`. Docker resolves the service name `backend`, so these requests need no browser mapping.
 
 **Chromium arguments in the Dev Container**
 
@@ -223,40 +220,35 @@ Artillery does not load `playwright.config.mjs`. Instead, the YAML below passes 
 
 The hostname rules apply only to Chromium. Other clients, such as Streamlit, use Compose’s `extra_hosts` entry to reach Keycloak.
 
-#### Artillery History Test
+#### Artillery Moderation Test
 
-The [history test](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/tests/load/history.yml) uses one virtual user so you can follow each step. `arrivalCount` sets the number of users. `uploads` sets how many times each user repeats the upload and history check.
+The [moderation test](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/tests/load/moderation.yml) checks whether pAIguard accepts a normal iris image and rejects flagged samples. `arrivalCount: 1` starts one virtual user during a one-second phase. The phase controls when the user starts, not when the test ends.
 
 ```yaml
 config:
   target: "http://backend:8080"
-
   phases:
     - duration: 1
       arrivalCount: 1
-  variables:
-    uploads: 30
-    fixedSample: 1
+      name: "pAIguard rejects harmful uploads"
   engines:
     playwright:
       launchOptions:
         args:
           - --disable-dev-shm-usage
           - "--host-resolver-rules=MAP localhost 172.30.0.1, MAP keycloak.localhost 172.30.0.1"
-  processor: "./helpers/performance-flow.cjs"
-
-  plugins:
-    ensure:
-      conditions:
-        - expression: "vusers.failed == 0"
+  processor: "./helpers/moderation-flow.cjs"
 
 scenarios:
-  - name: "Read history after each upload"
+  - name: "Keycloak login, safe upload, harmful uploads"
     engine: playwright
-    testFunction: runAnalysisJourney
+    testFunction: runModerationJourney
 ```
 
-With `fixedSample: 1`, `runAnalysisJourney` uploads `blue-eyes.png` with a new filename each time, then checks that the filename appears in the history. The one-second phase controls when the user starts, not how long the test runs.
+`processor` points to the JavaScript module. `testFunction` names the function Artillery calls. After signing in, `runModerationJourney` performs two checks:
+
+1. **Control:** Upload `blue-eyes.png` and expect HTTP `200`. This confirms that a normal upload works.
+2. **Moderation:** Upload each PNG or JPEG in `tests/samples/paiguard/`. Expect HTTP `422` and `content moderation` in the response. Checking the message rules out unrelated validation errors.
 
 !!! info "Artillery"
 	For more details on running and interpreting the tests, see the [README](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/tests/README.md).
@@ -305,15 +297,15 @@ artillery --version
 
 Open the [frontend](http://localhost:8501) or the [API](http://localhost:8080) in your browser. Run the following tests from the same container terminal.
 
-### Run the History Test
+### Run the Moderation Test
 
-Use a fresh test account if possible. The 30 analyses remain in its history. Run the test from the repository root in the Dev Container:
+Run the [moderation scenario](#artillery-moderation-test) from the repository root in the Dev Container:
 
 ```bash
-artillery run tests/load/history.yml
+npm --prefix .devcontainer run moderation-test
 ```
 
-Check that the virtual user completed 30 uploads and 30 history reads without errors. The API sends the metrics to InfluxDB. Use the start and end times to [plot the run in Grafana](./section-02.md#history-response-size).
+Check that one virtual user completed the scenario and none failed. The `422` messages in the terminal are expected rejections. An unexpected status or rejection message fails the virtual user.
 
 ### Run the GUI Tests
 
@@ -335,12 +327,6 @@ Run the performance test:
 
 ```bash
 npm --prefix .devcontainer run performance-test
-```
-
-Run the pAIguard moderation test, which uploads violent pictures and expects the backend to reject each with `422`:
-
-```bash
-npm --prefix .devcontainer run moderation-test
 ```
 
 Run the rate-limit test, which sends enough requests to receive HTTP `429`:

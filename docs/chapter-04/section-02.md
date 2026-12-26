@@ -22,7 +22,7 @@ flowchart LR
       GUARD --> METRICS["InfluxDB metrics"]
     end
     METRICS --> INFLUXDB["InfluxDB"]
-    ART["Artillery history test"] -->|uploads and history reads| A
+    ART["Artillery moderation test"] -->|uploads| A
     INFLUXDB --> GRAFANA["Grafana"]
     A -->|logs| ALLOY["Grafana Alloy"]
     ALLOY --> LOKI["Loki"]
@@ -205,23 +205,6 @@ Open **Connections > Add new data source > InfluxDB**. Choose **Flux** and enter
 * Token: an InfluxDB token with read access to this bucket
 
 Select **Save & test**. In **Explore**, select the new data source and run the request count query above. Use the same time range as in Data Explorer.
-
-#### History Response Size
-
-The [Artillery history test](./section-03.md#run-the-history-test) uploads one sample 30 times and reads the analysis history after each upload. The API records the size of each response in `response_bytes`. This is the body size reported by `Content-Length`, excluding HTTP headers. Responses without a declared length have no size value.
-
-1. Run the test once. In Grafana, open **Dashboards > New > New dashboard > Add visualization** and select InfluxDB. Set the time range to the test run.
-2. Choose **Time series**, name the panel **History response size**, and paste the query below. It selects history reads and excludes uploads.
-3. Set **Unit** to **bytes (IEC)** and **Show points** to **Always**. Enable **Last** and **Total** in the legend and save the dashboard.
-
-```flux
-from(bucket: "api_metrics")
-  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
-  |> filter(fn: (r) => r._measurement == "api_requests" and r._field == "response_bytes")
-  |> filter(fn: (r) => r.method == "GET" and r.endpoint == "/api/v1/analyses")
-```
-
-Each point represents one history response. **Last** shows the most recent response size. **Total** adds the response sizes in the selected time range for each client IP.
 
 ### Alloy
 

@@ -37,7 +37,7 @@ Run both tests and report the results.
 ### Compare Both Requests
 
 1. With the same account and no new uploads, request `GET /api/v1/analyses` several times. Repeat with `?include_image=false` in a separate time window. Record both intervals. The API tags requests by path, not query string.
-2. Give the **Architect** the intervals, dashboard URL and [Chapter 4 query](../chapter-04/section-02.md#history-response-size). Use `/performance-analysis` to compare `response_bytes` and `duration_ms` and check Loki for failed requests.
+2. Give the **Architect** the intervals, InfluxDB data source UID and [Section 01 query](./section-01.md#history-response-size). Use `/performance-analysis` to compare `response_bytes` and `duration_ms` and check Loki for failed requests.
 3. Open the Grafana Explore links. Compare bytes per successful response and API handling time separately. A smaller response does not prove the customer’s screen loaded faster.
 
 Attach the test results, time windows and charts to the pull request for [AI-assisted review](./section-10.md).

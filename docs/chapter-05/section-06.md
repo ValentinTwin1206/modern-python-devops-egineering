@@ -4,7 +4,7 @@ AI-assisted implementation starts with a clear task and an understanding of how 
 
 ## Applied Project
 
-Revisit the analysis history issue in [IrisLab Issues](https://github.com/ValentinTwin1206/irislab-compose-project/issues). Check for new comments since you wrote the specification and compare the request with the [Chapter 4 measurements](../chapter-04/section-02.md#history-response-size). First, let a client read results without pictures. Then let it request one original and browse filtered pages. The existing dashboard must still work without changes.
+Revisit the analysis history issue in [IrisLab Issues](https://github.com/ValentinTwin1206/irislab-compose-project/issues). Check for new comments since you wrote the specification and compare the request with the [baseline measurements](./section-01.md#history-response-size). First, let a client read results without pictures. Then let it request one original and browse filtered pages. The existing dashboard must still work without changes.
 
 You’ll use five [building blocks](#building-blocks) to implement the feature:
 
@@ -20,7 +20,7 @@ The following tree shows the main files and folders used in this walkthrough.
 
 ```text
 irislab-compose-project/
-├── tests/load/history.yml                # Chapter 4 baseline
+├── tests/load/history-repro.yml          # Section 01 baseline
 ├── CONTRIBUTING.md                       # Team workflow
 ├── .github/
 │   ├── agents/                           # Proposed roles
@@ -75,7 +75,7 @@ Read **Workflow: GitHub Flow** in `CONTRIBUTING.md`. In the VS Code branch picke
 
 ### Custom Agents
 
-A **custom agent** is a version of Copilot configured for a specific role, such as planning a feature or reviewing code. You define each role in its own `.agent.md` file. The YAML header names the agent and can limit which tools it uses, while the Markdown below describes its responsibilities. For example, the Reviewer can read and search files, but only the Developer can edit them or run commands.
+A **custom agent** is a version of Copilot configured for a specific role. The YAML header in each `.agent.md` file limits available tools. The Markdown below describes how to use them. The Architect writes reproduction tests and generates Grafana Explore links. The Developer implements approved application changes and can run commands. The Reviewer only reads and searches.
 
 Compare the tools and responsibilities in each tab. Follow [Configure Custom Agents](#configure-custom-agents) to set up these roles in VS Code.
 
@@ -86,15 +86,17 @@ Compare the tools and responsibilities in each tab. Follow [Configure Custom Age
 	```markdown
 	---
 	name: Architect
-	description: Investigate IrisLab issues using code, logs and metrics, then plan changes.
-	tools: [read, search, MCP_DOCKER/issue_read, MCP_DOCKER/get_datasource, MCP_DOCKER/query_loki_logs, MCP_DOCKER/get_panel_image, MCP_DOCKER/generate_deeplink, request_agent_handoff]
+	description: Investigate IrisLab issues, write reproduction tests, visualize metrics and plan changes.
+	tools: [read, search, edit, MCP_DOCKER/issue_read, MCP_DOCKER/get_datasource, MCP_DOCKER/query_loki_logs, MCP_DOCKER/get_panel_image, MCP_DOCKER/generate_deeplink, request_agent_handoff]
 	---
 	Read the GitHub issue and comments. Trace the request through the code.
 	Cite files, lines and measurements. Separate observations from likely causes.
-	For investigation-only requests, stop here and list open questions.
+	For investigation-only requests, report open questions without edits.
+	When asked to reproduce an issue, edit only the requested local Artillery scenario.
+	Generate Grafana Explore links with shorten=false. Never save dashboards.
 	When planning, compare the findings with the specification and existing plan.
 	List affected files, acceptance criteria and open questions in chat.
-	Do not edit files, save dashboards or post to GitHub.
+	Do not change application code or post to GitHub.
 	Only after the user approves a specific task, call request_agent_handoff:
 	- Label: Start implementation
 	  Agent: Developer
@@ -136,7 +138,7 @@ Compare the tools and responsibilities in each tab. Follow [Configure Custom Age
 
 An **agent skill** describes **how to complete a task**. While a custom agent defines a role, a skill gives that agent a set of steps it can reuse. You write the steps once in `SKILL.md` instead of repeating them in every prompt.
 
-Investigation and planning both need read-only access, so the Architect handles both. A skill changes the steps it follows, not its permissions. For example, `performance-analysis` uses the Architect’s Grafana tools but cannot grant permission to save a dashboard.
+A skill changes the steps an agent follows, not its permissions. `performance-analysis` uses the Architect’s read-only Grafana tools. The local `edit` tool is not restricted to a folder, so review the diff before accepting changes.
 
 Under `.github/skills/`, create one folder per tab and save each example as `SKILL.md`. The `name` must match the folder name.
 
@@ -165,7 +167,7 @@ Under `.github/skills/`, create one folder per tab and save each example as `SKI
 	name: performance-analysis
 	description: Use when investigating slow IrisLab history reads or large responses.
 	---
-	1. Confirm the dashboard URL and test interval. Query Loki for backend logs.
+	1. Confirm the InfluxDB data source UID and test interval. Query Loki for backend logs.
 	2. Render available Grafana panels for the same interval. If unavailable,
 	   ask for screenshots or exported measurements.
 	3. Create two Grafana Explore links using the supplied InfluxDB query for
@@ -237,7 +239,7 @@ Start with the **Architect**. Saving the agent in the repository makes it availa
 
 ### Check Performance Evidence
 
-Select **Architect** in a new chat. Supply the dashboard URL, test interval and [Chapter 4 InfluxDB query](../chapter-04/section-02.md#history-response-size).
+Select **Architect** in a new chat. Supply the InfluxDB data source UID, test interval and [Section 01 InfluxDB query](./section-01.md#history-response-size). Include the dashboard URL if you saved one.
 
 ```text
 /performance-analysis How did response size and API handling time change
@@ -296,4 +298,4 @@ Cite the file and line for any mismatch.
 
 ### Compare the Responses
 
-Ask the Developer to compare `GET /api/v1/analyses` with `GET /api/v1/analyses?include_image=false` for the **same account without new uploads**. Compare IDs, results and JSON body sizes. The second response should have the same results and zero image bytes. Test `limit=10` separately so you can tell which change saved bytes. The unchanged Chapter 4 test still measures the default response.
+Ask the Developer to compare `GET /api/v1/analyses` with `GET /api/v1/analyses?include_image=false` for the **same account without new uploads**. Compare IDs, results and JSON body sizes. The second response should have the same results and zero image bytes. Test `limit=10` separately so you can tell which change saved bytes. The unchanged Section 01 test still measures the default response.

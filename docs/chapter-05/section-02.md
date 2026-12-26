@@ -73,7 +73,7 @@ The VS Code MCP client connects GitHub Copilot to five servers through the gatew
 | GitHub | Reads issues and workflow logs. | Trace a failed CI run to the step that caused it. |
 | Playwright | Controls a browser. | Check the Streamlit sign-in page on a mobile screen. |
 | MongoDB | Queries the training database. | Count images and calculate total and average size from GridFS `length` values. |
-| Grafana | Reads and edits dashboards. | Add a chart of failed API requests after approval. |
+| Grafana | Reads logs and metrics. | Generate an Explore link for history response sizes. |
 
 ### Agent Security and Governance
 
@@ -142,17 +142,11 @@ Before configuring Playwright, MongoDB, or Grafana:
 
 === "Grafana"
 
-    - Open [Grafana](http://localhost:3001) and choose a training dashboard. If none exists, complete the [monitoring lab](../chapter-04/lab.md) first.
+    - Open [Grafana](http://localhost:3001) and check the [InfluxDB connection](../chapter-04/section-02.md#grafana).
     - Select **Grafana** in the toolkit and set the server URL:
         - Docker Desktop: `http://host.docker.internal:3001`
         - IrisLab Compose network: `http://grafana:3000`
-    - Give a Grafana service account view access to the dashboard. Save its token in the toolkit's secret field.
-    - **Check:** Ask Copilot to list dashboards and identify one panel's data source. Compare the result with Grafana.
-
-    **Try an edit:**
-
-    - Ask Copilot to propose a chart of failed API requests over time for the training dashboard.
-    - Review the query before approving the change. Grant edit access only to that dashboard.
-    - Ask Copilot to add the panel. Refresh Grafana and verify that nothing else changed.
+    - Use a Grafana service account with the **Viewer** role. Save its token in the toolkit's secret field. Keep the account read-only.
+    - **Check:** Give the Architect the InfluxDB data source UID from the data source settings URL and ask for its name. Compare the answer with Grafana, then [generate the visualization](./section-01.md#generate-the-grafana-visualization).
 
 Apply these tools in [Testing and Observability](./section-07.md).

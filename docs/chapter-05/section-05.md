@@ -7,7 +7,7 @@ Specification-driven development separates *what users need* from *how the team 
 IrisLab uses [GitHub Spec Kit](https://github.com/github/spec-kit) as a framework for **spec-driven development**. Spec Kit ships with the Specify CLI, which adds Markdown templates, scripts, and agent skills to the project. These skills guide coding agents such as GitHub Copilot, Claude Code, and Codex through writing a specification, preparing a technical plan, and breaking the work into tasks.
 
 !!! info "Request Size"
-	Look at the [Grafana panel from Chapter 4](../chapter-04/section-02.md#history-response-size). A user asks an agent for their ten latest green-eye results. Today, IrisLab sends every saved picture before the agent can answer. Showing fewer cards in Streamlit does not reduce that transfer.
+	Look at the [Grafana visualization from Section 01](./section-01.md#history-response-size). A user asks an agent for their ten latest green-eye results. Today, IrisLab sends every saved picture before the agent can answer. Showing fewer cards in Streamlit does not reduce that transfer.
 
 ### Project Layout
 
