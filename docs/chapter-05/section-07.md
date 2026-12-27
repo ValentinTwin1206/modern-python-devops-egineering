@@ -1,6 +1,6 @@
-# AI-Assisted Testing and Observability
+# AI-Assisted Testing
 
-**Testing** checks whether a change behaves as expected. **Observability** uses measurements and logs to explain what happened while the application was running.
+**Testing** checks whether a change behaves as expected. **Monitoring** tracks measurements such as response size and handling time. Together with logs, these measurements help you explain what happened during a test.
 
 ## Applied Project
 
@@ -10,34 +10,89 @@ Bob has implemented [image-free history](./section-06.md#compare-the-responses).
 
 ### Repeatable Regression Tests
 
-Use **pytest** to check the API response and **Playwright** to check the existing dashboard. Playwright MCP lets you explore a user action interactively. A saved Playwright test repeats that action in CI.
+A **regression test** checks that a change hasn’t broken existing behavior. Use **pytest** to compare the results the API returns. Use **Playwright** to check that a user can still find a new analysis after reloading the dashboard.
 
-### Storage and Traffic
+### Playwright Test Agents
 
-GridFS `length` measures the bytes in a stored file. The API’s `response_bytes` measures the response body when `Content-Length` is available. Omitting pictures can reduce traffic without reducing storage. Use **MongoDB MCP** for file metadata and **Grafana MCP** for request metrics and logs.
+[Playwright Test Agents](https://playwright.dev/docs/test-agents) help you turn a user action into a browser test. Once you save the test, CI can run it without an AI agent.
+
+| Agent | What it does | What you check |
+|---|---|---|
+| Planner | Explores the running app and writes a Markdown test plan. | Would the steps catch a missing result after a reload? |
+| Generator | Turns the plan into code and tries the steps in the browser. | Does the test identify this upload, even if older results exist? |
+| Healer | Replays a failed test and suggests a repair. | Did the way to find the result change, or is the result missing? |
 
 ## Development Workflow
 
-### Verify One Upload
+### Install Playwright Agents
 
-Use an isolated training account. In a chat with read-only MongoDB tools, count its GridFS files and sum their `length` values without reading image data. Upload one sample through the dashboard with Playwright MCP. Check that a new result appears and repeat the metadata query. Expect one additional file if IrisLab stored one original.
+In VS Code 1.105 or later, follow the [Chapter 4 setup](../chapter-04/section-03.md#prepare-the-setup) and open the [IrisLab Dev Container](../chapter-04/section-03.md#create-the-environment). The container installs Playwright with the project’s test dependencies.
+
+From the repository root in the container, check that Playwright is version 1.56 or later:
+
+```bash
+npx playwright --version
+```
+
+Generate the agent definitions for VS Code:
+
+```bash
+npx playwright init-agents --loop=vscode --config=tests/playwright.config.mjs
+```
+
+### Configure in VS Code
+
+The installation command creates the agent definitions and registers the `playwright-test` server in `.vscode/mcp.json`. If the agents already use the IrisLab configuration, skip to [Automate the Checks](#automate-the-checks).
+
+1. Open `.vscode/mcp.json` and find `playwright-test` under `servers`. IrisLab keeps its browser settings in `tests/`, so append `"--config=tests/playwright.config.mjs"` to the server’s `args` list if it’s missing. Leave the other servers unchanged.
+2. Open the Command Palette and run **MCP: List Servers**. Select **playwright-test** and choose **Start** or **Restart**. Review the command before trusting the server.
+3. Open the agent picker in VS Code Chat. Look for **Planner**, **Generator**, and **Healer**. If they’re missing, run **Developer: Reload Window** and check again.
 
 ### Automate the Checks
 
-Ask the **Developer** to extend the existing tests:
+Ask the **Developer** to check the existing API tests before adding new ones:
 
 ```text
 Use pytest to compare the default history response with include_image=false.
 Check that IDs, order and results match. Only the default should include
 image_base64. Fail the test if the image-free request reads from GridFS.
-Use Playwright to check that the dashboard still shows the uploaded result.
-Run both tests and report the results.
+Add only missing checks. Run the relevant tests and report the results.
 ```
+
+### Plan and Run the Browser Test
+
+A **seed test** gives the Planner a starting point. Reuse the sign-in setup from `tests/e2e/app.spec.mjs` to open the dashboard with an isolated training account. Keep credentials out of chat.
+
+In VS Code Chat, select **Planner** and attach the seed test and `tests/playwright.config.mjs`:
+
+```text
+Plan one dashboard test. Upload tests/samples/blue-eyes.png and identify
+the new result in Recent analyses. Reload and find the same result again.
+Explain how to distinguish it from earlier uploads of the same sample.
+Save the steps and expected results in specs/dashboard-history.md.
+```
+
+Review the plan. A check for any result could pass even if the upload failed. Give the approved plan to **Generator** and ask it to extend the existing test in `tests/e2e/`. Prefer [locators](https://playwright.dev/docs/locators) that find controls by role or label rather than by position.
+
+[Run the GUI tests](../chapter-04/section-03.md#run-the-gui-tests) and check that the new scenario ran. If it fails, give **Healer** the test name and failure report. Review any proposed change and rerun the test.
+
+!!! warning "Keep the expected result"
+	If a heading changed, updating the locator may be enough. If the uploaded result disappeared, report the failure. Don’t accept a skipped test or a weaker check just to get a passing run.
 
 ### Compare Both Requests
 
-1. With the same account and no new uploads, request `GET /api/v1/analyses` several times. Repeat with `?include_image=false` in a separate time window. Record both intervals. The API tags requests by path, not query string.
-2. Give the **Architect** the intervals, InfluxDB data source UID and [Section 01 query](./section-01.md#history-response-size). Use `/performance-analysis` to compare `response_bytes` and `duration_ms` and check Loki for failed requests.
-3. Open the Grafana Explore links. Compare bytes per successful response and API handling time separately. A smaller response does not prove the customer’s screen loaded faster.
+The dashboard test checks what users see. To measure what the API sends, [compare the two requests directly](./section-06.md#compare-the-responses). The metrics identify the path but omit the query string, so use separate time windows.
 
-Attach the test results, time windows and charts to the pull request for [AI-assisted review](./section-10.md).
+1. After all uploads finish, send five `GET /api/v1/analyses` requests. Record the start time, end time, and time zone.
+2. Repeat with `GET /api/v1/analyses?include_image=false` using the same account and client. Keep the history unchanged.
+3. Give the **Architect** both labeled intervals, the InfluxDB data source UID, and the [Section 01 query](./section-01.md#history-response-size). Ask it to compare the runs:
+
+```text
+/performance-analysis Create Grafana Explore links for response_bytes and
+duration_ms in each interval. Check Loki for failed history requests.
+Flag missing or extra reads. If you can’t see the values, ask for an export.
+```
+
+Open the links and match the readings to the successful requests. A missing `Content-Length` can leave `response_bytes` empty; don’t count it as zero. Compare bytes per response and API handling time separately. If only the response size fell, report less traffic, not a faster dashboard.
+
+Attach the test results, time windows, and charts to the pull request for [AI-assisted review](./section-10.md).

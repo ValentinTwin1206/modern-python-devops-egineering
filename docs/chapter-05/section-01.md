@@ -4,20 +4,37 @@
 
 ## Applied Project
 
-Six months after IrisLab went live, Alice receives a report from a customer who uses the API. She asks Bob to investigate before the team proposes a change.
+Six months after IrisLab went live, Alice receives two GitHub issues. She asks Bob to investigate the API report first. The second issue describes a feature a customer wants on the dashboard.
 
-!!! quote "Loading our analysis history is slow and uses more data than expected"
-	We use the IrisLab API to show our staff the five most recent analysis results. When we started using IrisLab, the list appeared almost immediately. Now we often wait several seconds for it to load.
+=== "Task 1"
+	**Bug report: Slow API responses**
+	!!! quote "Loading our analysis history is slow and uses more data than expected"
+		We use the IrisLab API to show our staff the five most recent analysis results. When we started using IrisLab, the list appeared almost immediately. Now we often wait several seconds for it to load.
 
-	Our network monitor also shows tens of megabytes downloaded each time we refresh the list. We see this even when nobody has submitted a new analysis. We can't explain where all that traffic comes from.
+		Our network monitor also shows tens of megabytes downloaded each time we refresh the list. We see this even when nobody has submitted a new analysis. We can't explain where all that traffic comes from.
 
-	**How to reproduce**
+		**How to reproduce**
 
-	1. Sign in with an account that has several weeks of saved analyses.
-	2. Request the history with `GET /api/v1/analyses` and note the time and data downloaded.
-	3. Repeat the request without adding any analyses. Then try the same steps with a new account.
+		1. Sign in with an account that has several weeks of saved analyses.
+		2. Request the history with `GET /api/v1/analyses` and note the time and data downloaded.
+		3. Repeat the request without adding any analyses. Then try the same steps with a new account.
 
-	**What we expected:** Checking our latest results should be quick and use little data. With a new account it still is. Could you investigate the difference?
+		**What we expected:** Checking our latest results should be quick and use little data. With a new account it still is. Could you investigate the difference?
+
+=== "Task 2"
+	**Feature request: Dashboard pagination**
+	!!! quote "Let us browse older analyses on the dashboard"
+		Our team often needs to review an analysis from the previous shift. The five results under **Recent analyses** are useful, but once we upload more samples, we can’t reach the older results from that list.
+
+		Could you add **Next** and **Previous** buttons below the list so we can browse five results at a time?
+
+		**How we’d like it to work**
+
+		1. Open the dashboard and see the five newest results.
+		2. Select **Next** to see the next five older results.
+		3. Select **Previous** to return to the five results we just viewed.
+
+		**Example:** If we have 12 analyses, we’d expect three pages with five, five, and two results. We shouldn’t be able to go past the first or last page.
 
 ### Project Layout
 
@@ -53,15 +70,38 @@ The **SDLC** describes how a team takes a request from the first report to a ver
 
 ### Assistants and Agents
 
-A **coding assistant** can explain a function you paste into chat. An **agent** can use tools to find that function, follow its calls and gather evidence. What it can do depends on the tools and permissions you give it.
+A **coding assistant** can explain a function you paste into chat. An **agent** can also use tools to find the function, follow its calls, and check what it returns.
 
-The **Architect** and **Developer** are [custom agents](./section-06.md#custom-agents). The Architect reads issues through GitHub MCP, traces requests through local code and generates Grafana Explore links. The Developer writes the Artillery test. You review and run it yourself. Grafana access stays read-only: opening a link runs the query without saving a dashboard.
+A **custom agent** has instructions and tools for a specific role. [AI-Assisted Implementation](./section-06.md#custom-agents) explains how to configure these three roles in VS Code.
+
+| Agent | Role in IrisLab |
+|---|---|
+| Architect | Traces the history request through the code and plans changes. |
+| Developer | Writes tests and implements changes you approve. |
+| Reviewer | Checks the changes against the requirements without editing files. |
+
+### Playwright Test Agents
+
+[Playwright Test Agents](./section-07.md#playwright-test-agents) help test the IrisLab dashboard. The **Planner** outlines the steps, the **Generator** writes the browser test, and the **Healer** suggests fixes when it fails.
+
+### Model Context Protocol
+
+The [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) gives agents a standard way to use tools outside the editor. Each **MCP server** provides tools for a particular service. In Docker Desktop, the [Docker MCP Gateway](https://docs.docker.com/ai/mcp-catalog-and-toolkit/mcp-gateway/) connects VS Code to several servers and sends each request to the right one.
+
+| MCP server | What the agent can do in IrisLab |
+|---|---|
+| GitHub | Read the customer’s issue and follow-up comments. |
+| Grafana | Create a link to a chart of history response sizes without saving a dashboard. |
+| Context7 | Look up the documentation for the project’s version of FastAPI. |
+| MongoDB | Check the sizes of stored images without downloading them. |
+
+The Architect investigates the GitHub issue using read-only MongoDB and Grafana tools. The Developer writes the Artillery test. You review and run it yourself.
 
 ### Choosing Relevant Context
 
 **Context engineering** means choosing the information an agent needs for a specific task. For this investigation, provide the customer report, the current project code and measurements from a known test run.
 
-For example, the customer sees five results. That tells you what their application displays, but not what the API sends. Ask the agent to distinguish what the customer reported from what it can verify.
+For example, the customer sees five results. That tells you what their application displays, but not what the API sends. Ask the agent whether the API limits the response to five results and what evidence supports its answer.
 
 ## Development Workflow
 
@@ -71,7 +111,7 @@ Read the issue yourself first. Write down the two symptoms, the steps to reprodu
 
 ### Trace the Request
 
-Open `irislab-compose-project` in VS Code. [Connect GitHub and Grafana MCP](./section-02.md#development-workflow) and [configure the Architect](./section-06.md#configure-custom-agents). Select **Architect** in Chat. Give it the GitHub issue URL or paste the customer report above.
+Open `irislab-compose-project` in VS Code. If needed, [connect GitHub, Grafana, and MongoDB](./bonus.md#development-workflow) and [configure the custom agents](./section-06.md#configure-custom-agents). Select **Architect** in Chat. Give it the GitHub issue URL or paste the customer report above.
 
 ```text
 Investigate the customer report without changing files or posting to GitHub.
@@ -110,11 +150,27 @@ requests and show the Flux queries. Do not save or modify dashboards.
 
 Open both links. Check for 30 history reads from the test client. If points are missing or there are extra reads, check the interval, client IP and backend logs before comparing values.
 
+### Compare Storage and Traffic
+
+Give the **Architect** the training account ID and this prompt:
+
+```text
+Use MongoDB MCP to count this account’s distinct GridFS images and sum
+their length in bytes. Read only metadata. Show the aggregation pipeline
+and stop if you can’t verify the account filter.
+```
+
+1. Check the filter and record the file count and total bytes.
+2. Upload one sample and ask the Architect to repeat the query. Expect one more file.
+3. Reload the dashboard twice without uploading. Note both times and repeat the query.
+
+Give the Architect both [response sizes from Grafana](#history-response-size). Did the API send data on each reload while storage stayed the same? Check the response fields before attributing the traffic to images.
+
 ### Verify the Findings
 
 1. Open the cited files. Check that the history route calls the functions the agent named.
 2. Compare the first and last Artillery reads in both charts. `duration_ms` measures API handling time, not the customer’s full wait.
-3. Artillery uploads before every read. Follow the [manual steps](#steps-to-reproduce-manually) to check whether a refresh still transfers a similar number of bytes when nothing changed.
+3. Artillery uploads before every read. Use the two dashboard reloads to check whether the response size stays similar when the history doesn’t change.
 
 Give Alice a short investigation note with the **confirmed observations**, **likely cause** and **open questions**. Use the reviewed findings as input to the [specification](./section-05.md), not as approval to change the code.
 

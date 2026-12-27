@@ -1,4 +1,4 @@
-# Model Context Protocol
+# Bonus: Model Context Protocol
 
 ## Applied Project
 
@@ -13,18 +13,15 @@ flowchart LR
     subgraph Servers[MCP servers]
         CT[Context7]
         GH[GitHub]
-        PW[Playwright]
         MG[MongoDB]
         GF[Grafana]
     end
     GW <--> CT
     GW <--> GH
-    GW <--> PW
     GW <--> MG
     GW <--> GF
     CT <--> Docs[Library documentation]
     GH <--> Repo[GitHub Issues and Actions]
-    PW <--> Browser[Browser]
     subgraph Stack[IrisLab Docker Compose]
         F[Streamlit] --> A[FastAPI]
         F --> K[Keycloak]
@@ -34,7 +31,6 @@ flowchart LR
         G[Grafana] --> I
         G --> Loki
     end
-    Browser <--> F
     MG <-->|Read only| DB
     GF <-->|Grafana HTTP API| G
 ```
@@ -65,26 +61,25 @@ When the client connects, it checks which capabilities the server offers:
 
 ### IrisLab Client and Servers
 
-The VS Code MCP client connects GitHub Copilot to five servers through the gateway.
+The VS Code MCP client connects GitHub Copilot to four servers through the gateway.
 
 | MCP server | What it does | IrisLab example |
 |---|---|---|
 | Context7 | Looks up library documentation. | Check whether the installed FastAPI version supports a failing call. |
 | GitHub | Reads issues and workflow logs. | Trace a failed CI run to the step that caused it. |
-| Playwright | Controls a browser. | Check the Streamlit sign-in page on a mobile screen. |
 | MongoDB | Queries the training database. | Count images and calculate total and average size from GridFS `length` values. |
 | Grafana | Reads logs and metrics. | Generate an Explore link for history response sizes. |
 
 ### Agent Security and Governance
 
-Use a training database with a read-only account and a disposable browser profile. Grant only the permissions needed for each exercise. Keep credentials out of prompts and version control. Review proposed writes before approving them.
+Use a read-only account for the training database. Grant only the permissions needed for each exercise. Keep credentials out of prompts and version control. Review proposed writes before approving them.
 
 ## Development Workflow
 
 ### Configure the Gateway in VS Code
 
 1. Start Docker Desktop, enable the MCP Toolkit if needed, and create an IrisLab profile.
-2. Add the five servers from the table to the profile.
+2. Add GitHub and Grafana for the [history investigation](./section-01.md#trace-the-request) and MongoDB for the [storage analysis](./section-01.md#compare-storage-and-traffic). Add Context7 when you need library documentation.
 3. Add the following entry to `.vscode/mcp.json`, replacing `<your-profile>` with the profile identifier. Run VS Code where the Docker CLI is available.
 
 ```json
@@ -105,7 +100,7 @@ VS Code launches the gateway; no separate terminal process is needed. Open **Cha
 
 Open the IrisLab profile in Docker MCP Toolkit. Follow the steps in each tab and run the final check in Copilot Chat. Keep secrets out of chat and version control.
 
-Before configuring Playwright, MongoDB, or Grafana:
+Before configuring MongoDB or Grafana:
 
 - Start the [IrisLab development stack](https://github.com/ValentinTwin1206/irislab-compose-project#start-and-stop).
 - Run `docker compose ps` from the project root to confirm the services are running.
@@ -122,14 +117,6 @@ Before configuring Playwright, MongoDB, or Grafana:
     - If a token is required, create a fine-grained token for the training repository only.
     - Give the token read access to **Issues** and **Actions**, then save it in the toolkit's secret field.
     - **Check:** Ask Copilot to list open issues and the latest workflow run. Compare the run's name, status, and link with the **Actions** tab on GitHub.
-
-=== "Playwright"
-
-    - Select **Playwright** and use a fresh browser profile.
-    - Choose the Streamlit URL that the browser container can reach:
-        - Docker Desktop: `http://host.docker.internal:8501`
-        - IrisLab Compose network: `http://frontend:8501`
-    - **Check:** Ask Copilot to open that URL with Playwright and list the sign-in controls. Compare them with [Streamlit](http://localhost:8501) in your browser.
 
 === "MongoDB"
 

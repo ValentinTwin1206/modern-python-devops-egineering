@@ -75,7 +75,7 @@ Read **Workflow: GitHub Flow** in `CONTRIBUTING.md`. In the VS Code branch picke
 
 ### Custom Agents
 
-A **custom agent** is a version of Copilot configured for a specific role. The YAML header in each `.agent.md` file limits available tools. The Markdown below describes how to use them. The Architect writes reproduction tests and generates Grafana Explore links. The Developer implements approved application changes and can run commands. The Reviewer only reads and searches.
+A **custom agent** is a version of Copilot configured for a specific role. The YAML header in each `.agent.md` file limits available tools. The Architect investigates issues and plans changes. The Developer writes tests and implements approved changes. The Reviewer only reads and searches.
 
 Compare the tools and responsibilities in each tab. Follow [Configure Custom Agents](#configure-custom-agents) to set up these roles in VS Code.
 
@@ -86,18 +86,14 @@ Compare the tools and responsibilities in each tab. Follow [Configure Custom Age
 	```markdown
 	---
 	name: Architect
-	description: Investigate IrisLab issues, write reproduction tests, visualize metrics and plan changes.
-	tools: [read, search, edit, MCP_DOCKER/issue_read, MCP_DOCKER/get_datasource, MCP_DOCKER/query_loki_logs, MCP_DOCKER/get_panel_image, MCP_DOCKER/generate_deeplink, request_agent_handoff]
+	description: Analyze IrisLab issues and plan changes.
+	tools: [read, search, MCP_DOCKER/issue_read, MCP_DOCKER/aggregate, MCP_DOCKER/get_datasource, MCP_DOCKER/query_loki_logs, MCP_DOCKER/get_panel_image, MCP_DOCKER/generate_deeplink, request_agent_handoff]
 	---
-	Read the GitHub issue and comments. Trace the request through the code.
-	Cite files, lines and measurements. Separate observations from likely causes.
-	For investigation-only requests, report open questions without edits.
-	When asked to reproduce an issue, edit only the requested local Artillery scenario.
-	Generate Grafana Explore links with shorten=false. Never save dashboards.
-	When planning, compare the findings with the specification and existing plan.
-	List affected files, acceptance criteria and open questions in chat.
-	Do not change application code or post to GitHub.
-	Only after the user approves a specific task, call request_agent_handoff:
+	Trace the GitHub issue through the code. Cite evidence and flag assumptions.
+	Compare account-scoped GridFS metadata with Grafana metrics and Loki logs.
+	Use read-only tools and Grafana Explore links with shorten=false.
+	Check the specification and plan. Report open questions in chat.
+	Only after task approval, call request_agent_handoff:
 	- Label: Start implementation
 	  Agent: Developer
 	  Prompt: Implement only the approved task and summarize the change.
@@ -138,7 +134,7 @@ Compare the tools and responsibilities in each tab. Follow [Configure Custom Age
 
 An **agent skill** describes **how to complete a task**. While a custom agent defines a role, a skill gives that agent a set of steps it can reuse. You write the steps once in `SKILL.md` instead of repeating them in every prompt.
 
-A skill changes the steps an agent follows, not its permissions. `performance-analysis` uses the Architect’s read-only Grafana tools. The local `edit` tool is not restricted to a folder, so review the diff before accepting changes.
+A skill changes the steps an agent follows, not its permissions. For example, `performance-analysis` uses the Architect’s read-only Grafana tools.
 
 Under `.github/skills/`, create one folder per tab and save each example as `SKILL.md`. The `name` must match the folder name.
 
@@ -230,7 +226,7 @@ Start with the **Architect**. Saving the agent in the repository makes it availa
 
 1. Open `irislab-compose-project` as the workspace folder in VS Code. In **Explorer**, create `.github/agents/` at the project root if it does not exist.
 2. Create `architect.agent.md` in that folder. Copy the contents of the [Architect example](#custom-agents), including both `---` lines but not the surrounding code fences. Save the file.
-3. In **Chat → Configure Tools**, check the GitHub and Grafana tool names against the `tools` list. The example uses the [Docker gateway](./section-02.md). If you connected the servers separately, select the equivalent read-only tools in the agent editor and save your changes.
+3. In **Chat → Configure Tools**, match the GitHub, MongoDB, and Grafana tools to the `tools` list. The example uses the [Docker MCP Gateway](./bonus.md#configure-the-mcp-servers). If you connected the servers separately, select the equivalent read-only tools in the agent editor and save your changes.
 4. Repeat step 2 for the **Developer** and **Reviewer** using their respective tabs and filenames. Keep command approvals enabled for the Developer.
 5. Open the Command Palette and run `Chat: Open Customizations`. Check that all three roles appear under **Agents**. In a new chat, select **Architect** from the agent picker and ask: “Which function handles `GET /api/v1/analyses`? Cite the file and line.” Open the cited route to verify the answer.
 
