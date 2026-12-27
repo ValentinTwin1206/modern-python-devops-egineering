@@ -169,10 +169,12 @@ outputs:
         - cmake
         - ninja
       host:
+        # Update alongside versions.env PYTHON_VERSION.
         - python 3.14.*
         - pybind11 >=3.0.2
         - ${{ pin_subpackage('libirislab', exact=True) }}
       run:
+        # Update alongside versions.env PYTHON_VERSION.
         - python >=3.14,<3.15
         - click
         - pillow
@@ -190,6 +192,7 @@ outputs:
           run:
             - pip
         script:
+          # Update alongside versions.env MEDIAPIPE_VERSION.
           - python -m pip install mediapipe==1.3.0
           - python -c "import irislab; from irislab._native import delta_e; assert delta_e(0, 0, 0, 3, 4, 0) == 5"
           - irislab --help
@@ -219,7 +222,7 @@ about:
     - `build.script`: Compiles and installs the pybind11 extension with the Python modules. `build.python.entry_points` creates the `irislab` command.
     - `requirements.host`: Supplies Python 3.14, pybind11, and the exact `libirislab` build the extension links against.
     - `requirements.run`: Lists Python, the Python runtime packages, Linux graphics/runtime libraries, and the exact `libirislab` dependency so the matching native library is installed with the tools package.
-    - `tests`: Install MediaPipe with pip, exercise the native extension, and run `irislab --help`.
+    - `tests`: Install MediaPipe with pip, exercise the native extension, and run `irislab --help`. The pinned MediaPipe version is synchronized from the root `versions.env` catalog.
 
 The adjacent [`variants.yaml`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/libs/irislab-tools/recipe/variants.yaml) selects the Visual Studio standard library on Windows and a sysroot on Linux. On Linux, it sets the glibc baseline to `2.28`:
 
@@ -296,14 +299,7 @@ A `.conda` file is a ZIP container with separate compressed metadata and payload
 
 ### Create the Environment
 
-Before starting the Dev Container, open a host terminal at the root of your local checkout of the IrisLab Stack. On first setup, copy the [`.env.example`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/.env.example) and [`secrets.toml.example`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/services/frontend/.streamlit/secrets.toml.example) to their local filenames. Keep any local configuration files you already have.
-
-```bash
-cp .env.example .env
-cp services/frontend/.streamlit/secrets.toml.example services/frontend/.streamlit/secrets.toml
-```
-
-With the local configuration in place, the Dev Container is ready to start. Choose one of the following options: use the Dev Containers CLI from a host terminal or start it from VS Code.
+The Dev Container is configured to start the IrisLab Stack directly. Its development-tool versions, including `uv`, Micromamba, etc., are defined in the root `versions.env` file and loaded into the container by `compose.yml`. To start the environment, use the Dev Containers CLI from a host terminal or open it in VS Code.
 
 === "Dev Containers CLI"
 
@@ -331,16 +327,20 @@ With the local configuration in place, the Dev Container is ready to start. Choo
     cd /workspace/libs/irislab-tools
     ```
 
-Create a separate Conda environment named `packaging` for the packaging tools. This keeps them separate from the `irislab` development environment described in [Python Conda Environments](../chapter-01/section-03.md).
+Create a separate Conda environment named `packaging` for the packaging tools. This keeps them separate from the `irislab` development environment described in [Python Conda Environments](../chapter-01/section-03.md). Use Micromamba to create and activate it:
 
 ```bash
-conda create --name packaging --override-channels --channel conda-forge \
-  pixi=0.85.0 \
-  rattler-index=0.34.12 \
+micromamba create --name packaging \
+  --override-channels \
+  --channel conda-forge \
+  "pixi=$PIXI_VERSION" \
+  "rattler-build=$RATTLER_BUILD_VERSION" \
+  "rattler-index=$RATTLER_INDEX_VERSION" \
   conda-package-handling
 ```
 
-- `pixi`: Runs a pinned version of Rattler Build and can upload the packages to prefix.dev.
+- `pixi`: Uploads the built packages to prefix.dev.
+- `rattler-build`: Builds and tests the Conda packages from the recipe.
 - `rattler-index`: Indexes the build output as a local Conda channel.
 - `conda-package-handling`: Provides the `cph` command to list Conda archives and inspect their metadata and packaged files.
 
@@ -358,8 +358,8 @@ Assume `libirislab` and `irislab-tools` version `1.0.0` are already published. I
 Activate the `packaging` environment before running the packaging command:
 
 ```bash
-source /opt/conda/etc/profile.d/conda.sh
-conda activate packaging
+eval "$(micromamba shell hook --shell bash)"
+micromamba activate packaging
 ```
 
 Use a fresh output directory under `.build/` for the package archives:
@@ -369,12 +369,15 @@ mkdir -p "$PWD/.build"
 PACKAGE_DIR=$(mktemp -d "$PWD/.build/1.1.0.XXXXXX")
 ```
 
-From `/workspace/libs/irislab-tools`, run Rattler Build with the same options as CI. It reads `recipe.yml` and the adjacent `variants.yaml`, builds `libirislab` before `irislab-tools`, and tests both outputs for the current platform. The Python package targets Python 3.14 to match the [IrisLab API](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/services/api/README.md).
+The `packaging` environment includes Rattler Build, which turns the recipe into installable Conda packages. From `/workspace/libs/irislab-tools`, run it with the same options as CI. It reads `recipe.yml` and the adjacent `variants.yaml`, builds `libirislab` before `irislab-tools`, and tests both outputs for the current platform. The Python package targets Python 3.14 to match the [IrisLab API](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/services/api/README.md):
 
 ```bash
-pixi exec --channel conda-forge --spec rattler-build=0.81.0 -- \
-  rattler-build build --recipe recipe/recipe.yml --channel conda-forge \
-  --package-format conda --output-dir "$PACKAGE_DIR" --test native
+rattler-build build \
+  --recipe recipe/recipe.yml \
+  --channel conda-forge \
+  --package-format conda \
+  --output-dir "$PACKAGE_DIR" \
+  --test native
 ```
 
 Rattler Build writes the archives to platform subdirectories under `$PACKAGE_DIR`. The host can also find them under `libs/irislab-tools/.build/`. Keep the same shell for the commands below so `$PACKAGE_DIR` remains set.
@@ -482,8 +485,8 @@ Upload `libirislab` before `irislab-tools` because the tools package depends on 
 After publishing, check that the channel indexes both `1.1.0` packages:
 
 ```bash
-conda search --override-channels --channel https://prefix.dev/valentintwin1206/irislab 'libirislab=1.1.0'
-conda search --override-channels --channel https://prefix.dev/valentintwin1206/irislab 'irislab-tools=1.1.0'
+micromamba search --override-channels --channel https://prefix.dev/valentintwin1206/irislab 'libirislab=1.1.0'
+micromamba search --override-channels --channel https://prefix.dev/valentintwin1206/irislab 'irislab-tools=1.1.0'
 ```
 
 ## Consumer Workflow
@@ -517,16 +520,17 @@ dependencies:
   - irislab-tools=1.0.0
   - pip
   - pip:
+      # Keep aligned with MEDIAPIPE_VERSION in versions.env.
       - mediapipe==1.3.0
 ```
 
 To install the published release, create the environment from that file:
 
 ```bash
-conda env create --file environment.yml
+micromamba env create --file environment.yml
 ```
 
-To try your local build instead, keep `packaging` active and `$PACKAGE_DIR` set. Index the build output, replace the public IrisLab channel URL in `environment.yml` with the printed `file://` URL, and change the `irislab-tools` pin to `1.1.0`. Then run `conda env create --file environment.yml` with that configuration:
+To try your local build instead, keep `packaging` active and `$PACKAGE_DIR` set. Index the build output, replace the public IrisLab channel URL in `environment.yml` with the printed `file://` URL, and change the `irislab-tools` pin to `1.1.0`. Then run `micromamba env create --file environment.yml` with that configuration:
 
 ```bash
 mkdir -p "$PACKAGE_DIR/noarch"
@@ -537,8 +541,7 @@ printf 'file://%s\n' "$PACKAGE_DIR"
 Activate the environment:
 
 ```bash
-source /opt/conda/etc/profile.d/conda.sh
-conda activate irislab-consumer
+micromamba activate irislab-consumer
 ```
 
 Download the model with the shared [model download script](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/scripts/download-models.sh) and copy a sample image into the consumer project:

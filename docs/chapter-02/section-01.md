@@ -294,6 +294,8 @@ build_command = """
     set -e
     uv lock --upgrade-package "$PACKAGE_NAME"
     git add uv.lock
+    uv lock --project ../..
+    git add ../../uv.lock
     uv build
 """
 
@@ -351,14 +353,7 @@ The filename tags tell the package manager which Python interpreter, ABI, and pl
 
 ### Create the Environment
 
-Before starting the Dev Container, open a host terminal at the root of your local checkout of the IrisLab Stack. On first setup, copy the [`.env.example`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/.env.example) and [`secrets.toml.example`](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/services/frontend/.streamlit/secrets.toml.example) to their local filenames. Keep any local configuration files you already have.
-
-```bash
-cp .env.example .env
-cp services/frontend/.streamlit/secrets.toml.example services/frontend/.streamlit/secrets.toml
-```
-
-With the local configuration in place, the Dev Container is ready to start. Choose one of the following options: use the Dev Containers CLI from a host terminal or start it from VS Code.
+The Dev Container is configured to start the IrisLab Stack directly. Its development-tool versions, including `uv`, Micromamba, etc., are defined in the root `versions.env` file and loaded into the container by `compose.yml`. To start the environment, use the Dev Containers CLI from a host terminal or open it in VS Code.
 
 === "Dev Containers CLI"
 
@@ -492,7 +487,7 @@ cd "$HOME/paiguard-consumer"
 
 === "`pyproject.toml`"
 
-    Create this consumer `pyproject.toml` with the published pAIguard release and the server dependencies. Route PyTorch to its CPU index:
+Create this consumer `pyproject.toml` with the published pAIguard release and the server dependencies. Route PyTorch to its CPU index:
 
     ```toml
     [project]
