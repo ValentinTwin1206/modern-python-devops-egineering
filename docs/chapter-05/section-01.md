@@ -65,9 +65,9 @@ This overview introduces the tools and concepts you’ll explore in more detail 
 
 ### Assistants and Agents
 
-A **coding assistant** can explain a function you paste into chat. An **agent** can also use tools to find the function, follow its calls, and check what it returns.
+When you investigate slow API responses in IrisLab, you can ask a **coding assistant** to explain a function you share in chat. If you’re not sure where to start, an **agent** can use tools to find the function that handles the history request and trace the calls it makes.
 
-A **custom agent** has instructions and tools for a specific role. [Section 03](./section-03.md#custom-agents) explains how to configure these three roles in VS Code.
+A **custom agent** has instructions and tools tailored to a specific role. For example, the **Architect** can trace the request without changing the code. [Section 03](./section-03.md#custom-agents) shows how to configure all three IrisLab roles in VS Code.
 
 | Agent | Role in IrisLab |
 |---|---|

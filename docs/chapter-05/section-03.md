@@ -1,22 +1,30 @@
 # AI-Assisted Implementation
 
-AI-assisted implementation starts with a clear task and an understanding of how the application works today. In this section, you’ll use the previous [plan](./section-05.md) to guide an AI coding assistant as you identify what to reuse, work through one task at a time, and review each change against the specification.
+Start with the `tasks.md` file you generated and reviewed in [Section 02](./section-02.md#break-the-plan-into-tasks). The **Developer** implements one approved task at a time. You check the tests and review each change against the specification before moving on.
 
 ## Applied Project
 
-Revisit your [assigned issue](./section-01.md#applied-project) and check [IrisLab Issues](https://github.com/ValentinTwin1206/irislab-compose-project/issues) for new comments since you wrote the specification. Follow the same task throughout this section.
+Open `tasks.md` for your [assigned issue](./section-01.md#applied-project). Find the first unfinished task whose dependencies are complete. The tabs show the example tasks from Section 02.
 
 === "Task 1"
 
-	**Bug report: Slow API responses**
+	**Slow API responses**
 
-	Let clients browse filtered results without downloading pictures and request one original separately. Keep the default API response and the dashboard unchanged.
+	```markdown
+	- [ ] T001 Test the current v1 response and add image-free history.
+	- [ ] T002 Return one original picture to its owner.
+	- [ ] T003 Verify reduced response sizes and API handling times with Artillery and Grafana.
+	```
 
 === "Task 2"
 
-	**Feature request: Dashboard pagination**
+	**Dashboard pagination**
 
-	Let users browse five results at a time with **Next** and **Previous**. Keep the API unchanged and calculate dashboard totals from the full history.
+	```markdown
+	- [ ] T001 Reproduce the missing navigation with the Playwright test.
+	- [ ] T002 Add Next and Previous to Recent analyses.
+	- [ ] T003 Test page boundaries and unchanged dashboard totals.
+	```
 
 You’ll use five [building blocks](#building-blocks) to implement the feature:
 
@@ -32,7 +40,7 @@ The following tree shows the main files and folders used in this walkthrough.
 
 ```text
 irislab-compose-project/
-├── tests/                                # Tests generated in Section 01
+├── tests/                                # Example paths for the Section 01 tests
 │   ├── load/history-repro.yml            # Task 1: API performance
 │   └── e2e/history-pagination.spec.mjs    # Task 2: dashboard navigation
 ├── CONTRIBUTING.md                       # Team workflow
@@ -65,35 +73,15 @@ irislab-compose-project/
 
 ## Building Blocks
 
-Here’s how to prepare each building block for your project.
-
-To get started, open `irislab-compose-project` in VS Code and select **Copilot** in Chat.
-
 ### Spec Kit Tasks
 
 Spec Kit breaks a feature into small tasks. Each task describes one step in the implementation. The list shows where to start and helps you track progress.
 
-Open your feature directory under `specs/` and locate `spec.md`, `plan.md`, and `tasks.md`. Identify the first unfinished step and its dependencies. Use your generated IDs rather than copying these examples:
-
-=== "Task 1"
-
-	```markdown
-	- [ ] T001 Test the current v1 response and add image-free history.
-	- [ ] T002 Return one original picture to its owner.
-	- [ ] T003 Add cursor pagination, filters, and sorting to the history query.
-	```
-
-=== "Task 2"
-
-	```markdown
-	- [ ] T001 Reproduce the missing navigation with the Playwright test.
-	- [ ] T002 Add Next and Previous to Recent analyses.
-	- [ ] T003 Test page boundaries and unchanged dashboard totals.
-	```
+Use the task IDs in your file, which may differ from the [examples above](#applied-project). Keep `spec.md` and `plan.md` alongside `tasks.md` so the Developer can check the expected behavior and technical decisions.
 
 ### Contribution Guide
 
-The [IrisLab contribution guide](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/CONTRIBUTING.md#workflow-github-flow) applies to every feature. Work on a short-lived branch and keep the pull request focused on your issue, its tests, and documentation.
+The `CONTRIBUTING.md` applies to every feature. Work on a short-lived branch and keep the pull request focused on your issue, its tests, and documentation.
 
 Read **Workflow: GitHub Flow** in `CONTRIBUTING.md`. In the VS Code branch picker, select the feature branch from the previous section. If Spec Kit did not create one, choose **Create new branch from...**, select `main`, and enter a name such as `feat/history-pagination`.
 
@@ -133,9 +121,11 @@ Compare the tools and responsibilities in each tab. Follow [Configure Custom Age
 	description: Implement one approved IrisLab task.
 	tools: [read, search, edit, execute]
 	---
-	Read the specification, plan, and project instructions.
+	Read and follow CONTRIBUTING.md at the repository root and any applicable project instructions.
+	Read the approved task in tasks.md and the spec.md and plan.md in the same directory.
+	Find the relevant tests in the repository and run them after making changes.
 	Implement only the approved task. Ask before changing the plan.
-	Report changed files and mark the completed task in tasks.md.
+	Report changed files and test results, then stop for review.
 	Do not publish changes.
 	```
 
@@ -160,7 +150,7 @@ An **agent skill** describes **how to complete a task**. While a custom agent de
 
 A skill changes the steps an agent follows, not its permissions. For example, `performance-analysis` uses the Architect’s read-only Grafana tools.
 
-Under `.github/skills/`, create one folder per tab and save each example as `SKILL.md`. The `name` must match the folder name.
+These skills are optional for implementation. To add a skill, create a folder under `.github/skills/` and save the example as `SKILL.md`. The `name` must match the folder name.
 
 === "issue-assessment"
 
@@ -180,20 +170,20 @@ Under `.github/skills/`, create one folder per tab and save each example as `SKI
 
 === "performance-analysis"
 
-	Compares history response sizes and API handling times for one test run.
+	Compares history response sizes and API handling times across test runs.
 
 	```markdown
 	---
 	name: performance-analysis
 	description: Use when investigating slow IrisLab history reads or large responses.
 	---
-	1. Confirm the InfluxDB data source UID and test interval. Query Loki for backend logs.
-	2. Render available Grafana panels for the same interval. If unavailable,
+	1. Confirm the InfluxDB data source UID and labeled test intervals. Check Loki for errors.
+	2. Render available Grafana panels for each interval. If unavailable,
 	   ask for screenshots or exported measurements.
-	3. Create two Grafana Explore links using the supplied InfluxDB query for
+	3. For each interval, create two Grafana Explore links using the supplied query for
 	   GET /api/v1/analyses. Change only the field: response_bytes or duration_ms.
-	4. Compare the first and last reads. Cite the interval and report missing
-	   evidence. A generated link alone does not verify a measurement.
+	4. Compare successful reads across intervals. Report size and handling time
+	   separately. Flag missing measurements. A link alone is not evidence.
 	```
 
 === "trace-data"
@@ -214,11 +204,11 @@ Under `.github/skills/`, create one folder per tab and save each example as `SKI
 
 An **instruction** is a rule that tells a coding agent how to work in your project. You can save rules that apply across frontend features in `services/frontend/AGENTS.md` instead of repeating them in every prompt.
 
-For Task 1, give the Developer the contribution guide and existing API tests. Ask it to reuse the ownership checks. Keep feature-specific rules such as `include_image=false` in the specification.
+For Task 1, the Developer can find the existing ownership checks in the API tests. Keep feature-specific rules such as `include_image=false` in the specification.
 
 ### Frontend Instructions
 
-For Task 2, decide how **Previous** and **Next** should look. If you’re working on Task 1, skip to [Configure Custom Agents](#configure-custom-agents).
+For Task 2, document the agreed design for **Previous** and **Next**. If you’re working on Task 1, skip to [Implement Tasks Sequentially](#implement-tasks-sequentially).
 
 Keep **working rules** separate from **visual guidelines**. Look at `render_dashboard()` in `services/frontend/app.py` and note how it displays captions, buttons, and analysis cards. Use those patterns to prepare two files in `services/frontend/`:
 
@@ -242,11 +232,9 @@ Keep **working rules** separate from **visual guidelines**. Look at `render_dash
 !!! tip "Compare the results"
 	In two fresh chats, start from the same code and ask for a layout proposal for **Previous**, **Next**, and the page number. Give both chats the same prompt, but include the two frontend files only in the second. Which proposal reuses more of the dashboard, and which would need fewer manual changes?
 
-## Development Workflow
-
 ### Configure Custom Agents
 
-Start with the **Architect**. Saving the agent in the repository makes it available to teammates who open the same project.
+If you already [configured the agents in Section 01](./section-01.md#configure-the-building-blocks), skip to [Implement Tasks Sequentially](#implement-tasks-sequentially). Otherwise, set up the roles once for your project.
 
 1. Open `irislab-compose-project` as the workspace folder in VS Code. In **Explorer**, create `.github/agents/` at the project root if it does not exist.
 2. Create `architect.agent.md` in that folder. Copy the contents of the [Architect example](#custom-agents), including both `---` lines but not the surrounding code fences. Save the file.
@@ -257,124 +245,34 @@ Start with the **Architect**. Saving the agent in the repository makes it availa
 !!! info "Optional agent handoff"
 	For an optional [handoff](https://code.visualstudio.com/docs/agent-customization/custom-agents#_handoffs), enable `chat.agentHost.handoffs.enabled` in User Settings and start a new chat. If the setting is unavailable, omit `request_agent_handoff` and the handoff instructions from the Architect example. Switch to the Developer manually instead.
 
-### Check the Evidence
-
-Select **Architect** in a new chat and share the evidence from Section 01.
-
-=== "Task 1"
-
-	Supply the InfluxDB data source UID, test interval, and [InfluxDB query](./section-01.md#history-response-size). Include the dashboard URL if you saved one.
-
-	```text
-	/performance-analysis How did response size and API handling time change
-	during the history test? Show both charts in Grafana Explore.
-	```
-
-	Open both links and check that the charts cover the same history reads.
-
-=== "Task 2"
-
-	Share the Playwright report and your [manual pagination check](./section-01.md#check-dashboard-pagination).
-
-	```text
-	Compare the first failing Playwright step with the manual check.
-	Did the test reach Recent analyses with 12 saved results? Distinguish
-	a missing navigation control from a sign-in or test data problem.
-	```
-
-### Assess the Request
-
-In the same chat, give the Architect the issue URL and any agreed clarifications. Attach `spec.md`, `plan.md`, and `tasks.md` from the feature directory. Ask the Architect to flag differences between the issue and the existing plan, not to generate a second plan.
-
-=== "Task 1"
-
-	```text
-	/issue-assessment I want my ten latest green-eye results without pictures.
-	I may want to open one picture later or see the next ten results.
-	```
-
-=== "Task 2"
-
-	```text
-	/issue-assessment I want to browse five results at a time, newest first.
-	With 12 analyses, I expect three pages of five, five, and two results.
-	Previous should take me back to the same results I just viewed.
-	```
-
-### Trace the History Data
-
-In the same chat, ask the Architect to explain the evidence behind the draft comment.
-
-=== "Task 1"
-
-	```text
-	/trace-data Where does the API read and encode the pictures? Does the
-	five-card limit change the response? Cite each step and do not edit files.
-	```
-
-	Follow `get_analysis_history()` to `analysis_history()` and `get_user_analyses()`. Check where `_history_item()` reads each picture from GridFS and encodes it as Base64.
-
-=== "Task 2"
-
-	```text
-	/trace-data Where does the dashboard select the five newest cards?
-	Which results does it use for the totals? Cite both calls without edits.
-	```
-
-	In `render_dashboard()`, compare `reversed(history[-5:])` with the full history passed to `render_metrics()`. Only the cards should change as users move between pages.
-
-### Delegate Approved Work
-
-Check the draft against `spec.md` and resolve open questions. Keep the comment in chat unless you decide to publish it yourself. Approve the first task separately, review the handoff prompt, and select **Start implementation**. The Developer inherits the chat history.
-
-If you switch manually, give the **Developer** the same request, feature files, and approved task ID. With either approach, attach `CONTRIBUTING.md` and the relevant API or browser tests.
+## Development Workflow
 
 ### Implement Tasks Sequentially
 
-Give the Developer one task at a time. Ask for a test with each change.
+Start a new chat with the **Developer**. Attach your feature’s `tasks.md` or give its path so the Developer knows which feature you mean. The [Developer’s instructions](#custom-agents) tell it where to find the other files and tests. Replace `<task-id>` with the ID you approve.
+
+```text
+Implement only <task-id> from tasks.md.
+```
+
+Use the examples below to check each task before approving the next one.
 
 === "Task 1"
 
 	1. **List results without pictures (T001).** Check that the default v1 response still includes images in the original order. With `include_image=false`, verify that `id`, `created_at`, and `result` remain, `image_base64` is absent, and GridFS is never opened. Use a test double that fails on a file read.
 	2. **Fetch one original (T002).** For `GET /api/v1/analyses/{id}/image`, compare the bytes and content type with the uploaded PNG or JPEG. Verify that another user cannot retrieve it.
-	3. **Browse results (T003).** Query `analyses` by `user_id`. Test `eye_color`, `eyes_detected`, `from`, `to`, and `sort` with `limit` and `cursor`. With 12 matching records and a limit of 10, expect 10 then 2, with no gaps or duplicates even when timestamps match.
+	3. **Measure performance (T003).** Leave this task open until you [compare the responses in Section 04](./section-04.md#verify-the-change).
 
 === "Task 2"
 
-	1. **Reproduce the issue (T001).** Run the [pagination test](./section-01.md#reproduce-the-issue) with 12 distinct analyses. Confirm that it fails because users cannot reach older results.
+	1. **Reproduce the issue (T001).** Run the [Playwright pagination test](./section-01.md#reproduce-the-issue) with 12 distinct analyses. Confirm that sign-in succeeds and the five newest cards appear, but older results are out of reach. Save the failure report for [Section 04](./section-04.md#verify-the-change).
 	2. **Add navigation (T002).** In `render_dashboard()`, keep the page number in Streamlit session state. Use **Next** and **Previous** to select five cards at a time, newest first. Pass the full history to `render_metrics()`.
-	3. **Check the boundaries (T003).** Test empty, single-page, and multipage histories. Check that users cannot go past either end and that the totals stay the same.
+	3. **Check the boundaries (T003).** Rerun the same test after adding navigation. Check that **Previous** restores the same cards and that totals stay unchanged. Test empty, single-page, and multipage histories. Users should never be able to navigate past either end.
 
 ### Mark Completed Tasks
 
 After each step, check the test results and mark only that step complete in `tasks.md`. Pause if the Developer proposes changing Streamlit for Task 1 or the API for Task 2. Check the proposal against `plan.md`.
 
-### Review Changes Independently
+### Prepare for Testing
 
-Start a **new chat** with the **Reviewer** so it does not inherit the Developer's reasoning. Attach the diff, `spec.md`, and `plan.md`. Ask for findings in chat, not edits.
-
-=== "Task 1"
-
-	```text
-	Does the image-free path skip GridFS entirely? Can users see only their own
-	records and pictures? Check page boundaries and the default dashboard response.
-	Cite the file and line for any mismatch.
-	```
-
-=== "Task 2"
-
-	```text
-	Can users reach every result exactly once when paging forward? Does
-	Previous restore the same cards? Check keyboard access, page boundaries,
-	and dashboard totals. Cite the file and line for any mismatch.
-	```
-
-### Compare the Responses
-
-=== "Task 1"
-
-	Ask the Developer to compare `GET /api/v1/analyses` with `GET /api/v1/analyses?include_image=false` for the **same account without new uploads**. Compare IDs, results, and JSON body sizes. The second response should have the same results and zero image bytes. Test `limit=10` separately so you can tell which change saved bytes. The unchanged Section 01 test still measures the default response.
-
-=== "Task 2"
-
-	[Run the GUI tests](../chapter-04/section-03.md#run-the-gui-tests) and repeat the [manual pagination check](./section-01.md#check-dashboard-pagination). With 12 results, confirm that the three pages show five, five, and two distinct results. The dashboard totals should still cover all 12 on every page.
+Keep the Developer’s test results with your task list. For dashboard pagination, save both the original failure report and the passing run. In [Section 04](./section-04.md), you’ll use these results to identify missing checks and verify the change.

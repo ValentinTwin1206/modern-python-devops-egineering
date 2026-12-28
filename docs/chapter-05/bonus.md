@@ -136,4 +136,4 @@ Before configuring MongoDB or Grafana:
     - Use a Grafana service account with the **Viewer** role. Save its token in the toolkit's secret field. Keep the account read-only.
     - **Check:** Give the Architect the InfluxDB data source UID from the data source settings URL and ask for its name. Compare the answer with Grafana, then [check the test results](./section-01.md#reproduce-the-issue).
 
-Apply these tools in [Testing and Observability](./section-07.md).
+Apply these tools in [AI-Assisted Testing](./section-04.md#verify-the-change).

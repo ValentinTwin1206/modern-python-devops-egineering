@@ -4,10 +4,7 @@ Specification-driven development separates *what users need* from *how the team 
 
 ## Applied Project
 
-IrisLab uses [GitHub Spec Kit](https://github.com/github/spec-kit) as a framework for **spec-driven development**. Spec Kit ships with the Specify CLI, which adds Markdown templates, scripts, and agent skills to the project. These skills guide coding agents such as GitHub Copilot, Claude Code, and Codex through writing a specification, preparing a technical plan, and breaking the work into tasks.
-
-!!! info "Request Size"
-	Look at the [Grafana visualization from Section 01](./section-01.md#history-response-size). A user asks an agent for their ten latest green-eye results. Today, IrisLab sends every saved picture before the agent can answer. Showing fewer cards in Streamlit does not reduce that transfer.
+The project uses [GitHub Spec Kit](https://github.com/github/spec-kit) as a framework for **spec-driven development**. Spec Kit ships with the Specify CLI, which adds Markdown templates, scripts, and agent skills to the project. These skills guide coding agents such as GitHub Copilot, Claude Code, and Codex through writing a specification, preparing a technical plan, and breaking the work into tasks.
 
 ### Project Layout
 
@@ -36,7 +33,7 @@ irislab-compose-project/
 	└── tasks.md                   # /speckit-tasks
 ```
 
-The constitution applies to the whole project. Each feature gets its own directory under `specs/`.
+The `constitution.md` applies to the whole project. Each feature gets its own directory under `specs/`.
 
 ## Building Blocks
 
@@ -46,12 +43,12 @@ Spec Kit provides templates, scripts, and skills that guide a coding agent from 
 
 Spec Kit supports a **Git-based workflow**. You can commit and review these files alongside the code they describe. The optional Git extension can also create a branch for each feature, such as `001-history-pagination`.
 
-| Building Block | Role | IrisLab Example |
-|----------------|------|-----------------|
-| Project constitution | Sets rules for every feature. | Test changes to user-facing behavior. |
-| Specification | Describes what users can do. | List results without downloading pictures. |
-| Plan | Explains how to build the feature. | Skip GridFS when `include_image=false`. |
-| Tasks | Break the plan into steps. | Test the default response, then add the image-free option. |
+| Building Block | Role |
+|----------------|------|
+| Project constitution | Sets rules for every feature. | 
+| Specification | Describes what users can do. |
+| Plan | Explains how to build the feature. | 
+| Tasks | Break the plan into steps. |
 
 ### When to Use Spec Kit?
 
@@ -76,7 +73,7 @@ For a typo, a small style change, or a bug with a clear cause and an existing te
 
 ## Development Workflow
 
-### Installation
+### Configure Spec Kit
 
 This walkthrough uses the GitHub Copilot integration. Start with a clean working tree and run the [Specify CLI](https://github.github.io/spec-kit/installation.html) from the project root. The `--here` option uses the current directory.
 
@@ -91,7 +88,7 @@ Run the following slash commands one at a time in **Copilot Chat**, not in the t
 
 ### Set the Constitution
 
-Both tasks share one constitution. Keep these rules general and leave feature-specific requirements for the specification.
+Both tasks share one `constitution.md`. Keep these rules general and leave feature-specific requirements for the specification.
 
 ```text
 /speckit-constitution Follow the project's coding conventions.
@@ -105,11 +102,9 @@ Document changes to public interfaces.
 
 ### Create the Specification
 
-A specification explains *what* users need and *why*. Choose the tab for your [assigned issue](./section-01.md#applied-project) and follow it throughout the workflow. If you work on both issues, create a separate specification for each.
+A `spec.md` explains *what* users need and *why*. Choose the tab for your [assigned issue](./section-01.md#applied-project) and follow it throughout the workflow. Each issue needs a separate specification.
 
 === "Task 1"
-
-	**Bug report: Slow API responses**
 
 	```text
 	/speckit-specify Let users list their own results without downloading pictures.
@@ -120,8 +115,6 @@ A specification explains *what* users need and *why*. Choose the tab for your [a
 	```
 
 === "Task 2"
-
-	**Feature request: Dashboard pagination**
 
 	```text
 	/speckit-specify Let users browse Recent analyses five results at a time,
@@ -140,7 +133,7 @@ The default workflow creates two documents in the feature directory:
 
 ### Clarify Open Questions
 
-Resolve questions marked `[NEEDS CLARIFICATION]` before planning. For example:
+The `spec.md` contains `[NEEDS CLARIFICATION]` markers which are essential questions, that need to be clarified before planning. For example:
 
 === "Task 1"
 
@@ -161,7 +154,7 @@ Run the clarification command for your feature:
 
 ### Plan the Change
 
-The plan describes **how** to implement the specification. Task 1 changes what the API sends. Task 2 changes only what the dashboard displays.
+The `plan.md` describes **how** to implement the specification.
 
 === "Task 1"
 
@@ -215,13 +208,26 @@ Generate the task list and check the order of work:
 /speckit-tasks
 ```
 
+Compare the order in your `tasks.md` with the example for your issue.
+
 === "Task 1"
 
-	In `tasks.md`, start with the image-free list, then the original image download. Add pagination and filters once both response modes work.
+	These are just example tasks.
+	```markdown
+	- [ ] T001 Test the current v1 response and add image-free history.
+	- [ ] T002 Return one original picture to its owner.
+	- [ ] T003 Verify reduced response sizes and API handling times with Artillery and Grafana.
+	```
 
 === "Task 2"
 
-	In `tasks.md`, start with the [pagination test](./section-01.md#reproduce-the-issue). Then add page navigation and verify that the dashboard totals stay the same.
+	These are just example tasks.
+
+	```markdown
+	- [ ] T001 Reproduce the missing navigation with the Playwright test.
+	- [ ] T002 Add Next and Previous to Recent analyses.
+	- [ ] T003 Test page boundaries and unchanged dashboard totals.
+	```
 
 ### Check for Consistency
 
@@ -251,7 +257,7 @@ Once the task list is complete, Spec Kit offers the following command to impleme
 ```
 
 !!! info "How IrisLab implements features"
-	For this exercise, skip `/speckit-implement`. Give the [Developer](./section-06.md#custom-agents) your feature’s `spec.md`, `plan.md`, and `tasks.md`. Approve one step at a time for your assigned issue.
+	For this exercise, skip `/speckit-implement`. Resolve any remaining questions and review `tasks.md` before you [start implementation with the Developer in Section 03](./section-03.md#implement-tasks-sequentially).
 
 ### Verify the Implementation
 
@@ -266,7 +272,7 @@ After implementation, compare the code and tests with the specification, plan an
 
 === "Task 1"
 
-    Review the history and image routes in `services/api/src/irislab_api/`. Run the tests in `services/api/tests/` and [compare both responses](./section-06.md#compare-the-responses).
+	Review the history and image routes in `services/api/src/irislab_api/`. Run the tests in `services/api/tests/` and [compare both responses](./section-04.md#verify-the-change).
 
 === "Task 2"
 

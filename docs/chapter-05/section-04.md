@@ -8,11 +8,11 @@ Follow the tab for your [assigned issue](./section-01.md#applied-project).
 
 === "Task 1"
 
-	Bob has implemented [image-free history](./section-06.md#compare-the-responses). Alice asks two questions: Does the customer still get the same results? How much less data does the API send?
+	Verify that [image-free history](./section-03.md#implement-tasks-sequentially) returns the same results and that only the owner can download an original picture. Use Artillery and Grafana to measure the change in response size and API handling time.
 
 === "Task 2"
 
-	The dashboard shows only the five newest analyses. Write a new Playwright test **before** adding pagination. Run it again after implementation to check navigation and dashboard totals.
+	Compare the [original failing Playwright run](./section-03.md#implement-tasks-sequentially) with the updated dashboard. Check that users can browse all results without changing the totals.
 
 ## Building Blocks
 
@@ -66,12 +66,14 @@ The installation command creates the agent definitions and registers the `playwr
 	Use pytest to compare the default history response with include_image=false.
 	Check that IDs, order and results match. Only the default should include
 	image_base64. Fail the test if the image-free request reads from GridFS.
+	Check that the owner can download an original PNG or JPEG with matching
+	bytes and content type, and that another user cannot download it.
 	Add only missing checks. Run the relevant tests and report the results.
 	```
 
 === "Task 2"
 
-	Use a separate training account with exactly 12 distinct analyses. Record their expected order, newest first. Leave the history unchanged for both runs. If you already created the [Section 01 test](./section-01.md#reproduce-the-issue), keep it and add a separate test for dashboard totals.
+	Reuse the training account and Playwright test from Section 03. Keep the 12 distinct analyses unchanged. Record their expected order, newest first, and the totals for the full history.
 
 ### Plan the Browser Test
 
@@ -90,13 +92,12 @@ In VS Code Chat, select **Planner** and attach the seed test and `tests/playwrig
 
 === "Task 2"
 
-	Attach the [manual pagination check](./section-01.md#check-dashboard-pagination) and your ordered list of results. The Planner can inspect the current cards but cannot explore controls that don’t exist yet.
+	Attach the existing test, the [manual pagination check](./section-01.md#check-dashboard-pagination), and your ordered list of results.
 
 	```text
-	Plan a test for Recent analyses with 12 distinct results. Identify how
-	to recognize each card and read the dashboard totals. Describe Next and
-	Previous as expected behavior, not controls you have already verified.
-	Cover both page boundaries and the return trip to the first page.
+	Review the existing test for Recent analyses. Identify missing checks for
+	card order, Next and Previous, page boundaries, and unchanged totals.
+	Include empty and single-page histories as separate cases.
 	Save the plan in specs/dashboard-pagination.md.
 	```
 
@@ -111,18 +112,17 @@ Give **Generator** the approved plan and seed test. Prefer [locators](https://pl
 === "Task 2"
 
 	```text
-	Write a new Playwright test in tests/e2e/history-pagination.spec.mjs.
-	Reuse sign-in from app.spec.mjs. Do not edit the application.
+	Add only the missing Playwright checks. Do not edit the application.
 	Check the 12 expected results in order across pages of five, five, and two.
 	Use Next twice, then Previous twice. Verify the same cards on the way back
-	and prevent navigation past either end. Check totals against the full
-	history on every page. If the navigation test already exists, keep it
-	and write only the new totals test. Do not skip missing controls.
+	and check that navigation stops at either end. Check totals against the
+	full history on every page. Use separate accounts for empty and single-page
+	histories. Do not skip missing controls.
 	```
 
-	If Generator stops at a missing button, ask the **Developer** to finish the test from the approved plan without changing the dashboard.
+	If a required button is missing, record the failing step and report it to the **Developer**.
 
-[Run the GUI tests](../chapter-04/section-03.md#run-the-gui-tests) and confirm that the new test ran. If you suspect a test problem, give **Healer** the test name and failure report. Review any proposed repair before rerunning the test.
+[Run the GUI tests](../chapter-04/section-03.md#run-the-gui-tests) and confirm that the expected checks ran. If you suspect a test problem, give **Healer** the test name and failure report. Review any proposed repair before rerunning the test.
 
 !!! warning "Keep the expected result"
 	A renamed heading may need a new locator. A missing upload or an unimplemented **Next** button is not a locator problem. Don’t accept a skipped test or a weaker check to get a passing run.
@@ -131,24 +131,32 @@ Give **Generator** the approved plan and seed test. Prefer [locators](https://pl
 
 === "Task 1"
 
-	The dashboard test checks what users see. To measure what the API sends, [compare the two requests directly](./section-06.md#compare-the-responses). The metrics identify the path but omit the query string, so use separate time windows.
-
-	1. After all uploads finish, send five `GET /api/v1/analyses` requests. Record the start time, end time, and time zone.
-	2. Repeat with `GET /api/v1/analyses?include_image=false` using the same account and client. Keep the history unchanged.
-	3. Give the **Architect** both labeled intervals, the InfluxDB data source UID, and the [Section 01 query](./section-01.md#history-response-size). Ask it to compare the runs:
+	**Compare the responses (T003).** Once all uploads finish, ask the **Developer** to run the comparison. Grafana’s metrics omit the query string, so the two runs need separate time intervals.
 
 	```text
-	/performance-analysis Create Grafana Explore links for response_bytes and
-	duration_ms in each interval. Check Loki for failed history requests.
+	Use Artillery to send five GET /api/v1/analyses requests, then five
+	with ?include_image=false. Use the same account and client without uploads.
+	Check that IDs, order, and results match and only the default response
+	includes image_base64. Save both reports and label each run with its
+	response mode, start time, end time, and time zone.
+	```
+
+	Give the **Architect** both labeled intervals, the InfluxDB data source UID, and the [Section 01 query](./section-01.md#history-response-size). If you haven’t configured the [performance analysis skill](./section-03.md#agent-skills), omit the slash command.
+
+	```text
+	/performance-analysis Compare response_bytes and duration_ms across the runs.
+	Link both charts in Grafana Explore for each interval. Check Loki for failures.
 	Flag missing or extra reads. If you can’t see the values, ask for an export.
 	```
 
-	Open the links and match the readings to the successful requests. A missing `Content-Length` can leave `response_bytes` empty; don’t count it as zero. Compare bytes per response and API handling time separately. If only the response size fell, report less traffic, not a faster dashboard.
+	Check the Architect’s conclusions against the charts and successful requests. A missing `Content-Length` can leave `response_bytes` empty; don’t count it as zero. If only the response size fell, report less traffic, not a faster dashboard. Save the measurements and mark T003 complete only if the evidence meets your acceptance criteria.
 
 === "Task 2"
 
-	1. Before implementation, confirm that sign-in succeeds and the five newest cards appear. Save the failure report showing that users cannot reach the next page.
-	2. [Implement dashboard pagination](./section-06.md#implement-tasks-sequentially) without changing the API. Rerun the same test with the same account.
+	1. Open the failure report from Section 03. Check that the test reached the five newest cards but could not reach older results.
+	2. In the latest report, confirm that **Next** now shows five older results and then the last two. Check that navigation stops at both ends.
 	3. Check that all 12 results appear exactly once on the forward trip, **Previous** restores each page, and the totals never change. Save both reports for review.
 
-Attach the test reports and any relevant charts and time windows to the pull request for [AI-assisted review](./section-10.md).
+	If the reports disagree with what you see, repeat the [manual pagination check](./section-01.md#check-dashboard-pagination) with the same account.
+
+Attach the test reports and any relevant charts and time windows to the pull request for [AI-assisted review](./section-05.md).
