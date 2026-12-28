@@ -10,6 +10,13 @@ Please read the [docs](https://valentintwin1206.github.io/modern-python-devops-e
 
 ---
 
+## Contributing
+
+To update the course, use either OpenCode or GitHub Copilot in VS Code.
+The [Contributing Guide](CONTRIBUTING.md) walks you through setup and your first review.
+
+---
+
 ## License
 
 [Modern Python Engineering Course Material License](./LICENSE)

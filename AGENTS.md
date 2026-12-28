@@ -17,7 +17,7 @@ and source synchronization need no plan.
 
 Load `irislab-writer` to write, review or statically verify `docs/` or
 `mkdocs.yml`. Follow the approved layout or existing chapter conventions. All three skills share
-`.opencode/references/irislab-source.md` and one IrisLab snapshot per task.
+`.agents/references/irislab-source.md` and one IrisLab snapshot per task.
 
 ## Reader workflows
 

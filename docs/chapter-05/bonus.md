@@ -79,7 +79,7 @@ Use a read-only account for the training database. Grant only the permissions ne
 ### Configure the Gateway in VS Code
 
 1. Start Docker Desktop, enable the MCP Toolkit if needed, and create an IrisLab profile.
-2. Add GitHub and Grafana for the [history investigation](./section-01.md#trace-the-request) and MongoDB for the [storage analysis](./section-01.md#compare-storage-and-traffic). Add Context7 when you need library documentation.
+2. Add GitHub to [investigate the issue](./section-01.md#analyse-the-issue), Grafana to [check the test results](./section-01.md#reproduce-the-issue), and MongoDB to inspect storage metadata. Add Context7 when you need library documentation.
 3. Add the following entry to `.vscode/mcp.json`, replacing `<your-profile>` with the profile identifier. Run VS Code where the Docker CLI is available.
 
 ```json
@@ -134,6 +134,6 @@ Before configuring MongoDB or Grafana:
         - Docker Desktop: `http://host.docker.internal:3001`
         - IrisLab Compose network: `http://grafana:3000`
     - Use a Grafana service account with the **Viewer** role. Save its token in the toolkit's secret field. Keep the account read-only.
-    - **Check:** Give the Architect the InfluxDB data source UID from the data source settings URL and ask for its name. Compare the answer with Grafana, then [generate the visualization](./section-01.md#generate-the-grafana-visualization).
+    - **Check:** Give the Architect the InfluxDB data source UID from the data source settings URL and ask for its name. Compare the answer with Grafana, then [check the test results](./section-01.md#reproduce-the-issue).
 
 Apply these tools in [Testing and Observability](./section-07.md).

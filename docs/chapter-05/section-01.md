@@ -2,9 +2,19 @@
 
 **AI-assisted software development life cycle (AI-SDLC)** means using AI throughout the process of developing and maintaining software. An assistant can help a team understand a customer report, investigate the cause, plan a change, write and test code, and check the result after release. The team decides what to build and whether the evidence shows that it works.
 
+The **SDLC** describes how a team takes a request from the first report to a verified change. The stages can repeat. For example, a test may reveal that the team misunderstood the request and needs to ask the customer another question.
+
+| Stage | How AI can help | What the team decides |
+|---|---|---|
+| Investigation | Summarize the issue and trace the request through the code. | Which observations can we reproduce? |
+| Specification and planning | Draft acceptance criteria and compare approaches. | What should change, and what must keep working? |
+| Implementation | Suggest a small change and matching tests. | Does the change follow the approved plan? |
+| Testing and review | Compare test results and flag missing cases. | Is the evidence strong enough to release? |
+| Monitoring and acceptance | Compare measurements before and after release. | Does the customer confirm the improvement? |
+
 ## Applied Project
 
-Six months after IrisLab went live, Alice receives two GitHub issues. She asks Bob to investigate the API report first. The second issue describes a feature a customer wants on the dashboard.
+In the sections ahead, you’ll follow two GitHub issues for IrisLab through every stage of the AI-SDLC, from the initial investigation to customer acceptance. The first reports slow API responses. The second asks for a way to browse older analyses on the dashboard.
 
 === "Task 1"
 	**Bug report: Slow API responses**
@@ -38,41 +48,26 @@ Six months after IrisLab went live, Alice receives two GitHub issues. She asks B
 
 ### Project Layout
 
-Start with the project overview and the tools from Chapter 4. Use the route and service to check what happens during a history request.
+The project continues the irislab-api sources from [Chapter 4](./../chapter-04/index.md). The two Github issues mainly focus on chnages of the following folders.
 
 ```text
 irislab-compose-project/
 ├── README.md                             # Project overview
 ├── tests/load/
-│   └── helpers/performance-flow.cjs       # Login, upload and history checks
-└── services/api/src/irislab_api/
-	├── api/routes/analysis.py            # History endpoint
-	├── api/middleware/metrics_middleware.py  # Request measurements
-	└── services/analysis.py              # Loads saved analyses
+│   └── helpers/performance-flow.cjs      # Login, upload and history checks
+├── services/frontend/                    # Streamlit dashboard
+└── services/api                          # FastAPI backend 
 ```
-
-!!! info "Generated history tests"
-	Neither `history-repro.yml` nor `history.yml` is required to start. The Developer creates `tests/load/history-repro.yml` during the investigation. After review, the Developer can save the approved scenario as `tests/load/history.yml`. If that file already exists, compare the two instead of overwriting it.
 
 ## Building Blocks
 
-### Understanding the SDLC
-
-The **SDLC** describes how a team takes a request from the first report to a verified change. The stages can repeat. For example, a test may reveal that the team misunderstood the request and needs to ask the customer another question.
-
-| Stage | How AI can help | What the team decides |
-|---|---|---|
-| Investigation | Summarize the issue and trace the request through the code. | Which observations can we reproduce? |
-| Specification and planning | Draft acceptance criteria and compare approaches. | What should change, and what must keep working? |
-| Implementation | Suggest a small change and matching tests. | Does the change follow the approved plan? |
-| Testing and review | Compare test results and flag missing cases. | Is the evidence strong enough to release? |
-| Monitoring and acceptance | Compare measurements before and after release. | Does the customer confirm the improvement? |
+This overview introduces the tools and concepts you’ll explore in more detail as you work through the two IrisLab issues in later sections.
 
 ### Assistants and Agents
 
 A **coding assistant** can explain a function you paste into chat. An **agent** can also use tools to find the function, follow its calls, and check what it returns.
 
-A **custom agent** has instructions and tools for a specific role. [AI-Assisted Implementation](./section-06.md#custom-agents) explains how to configure these three roles in VS Code.
+A **custom agent** has instructions and tools for a specific role. [Section 03](./section-03.md#custom-agents) explains how to configure these three roles in VS Code.
 
 | Agent | Role in IrisLab |
 |---|---|
@@ -82,11 +77,16 @@ A **custom agent** has instructions and tools for a specific role. [AI-Assisted 
 
 ### Playwright Test Agents
 
-[Playwright Test Agents](./section-07.md#playwright-test-agents) help test the IrisLab dashboard. The **Planner** outlines the steps, the **Generator** writes the browser test, and the **Healer** suggests fixes when it fails.
+[Playwright Test Agents](./section-04.md#playwright-test-agents) help test the IrisLab dashboard. The **Planner** outlines the steps, the **Generator** writes the browser test, and the **Healer** suggests fixes when it fails.
+
+!!! info "Configure Playwright Agents"
+	Check [Section 04](./section-04.md) how to configure Playwright Test Agents
 
 ### Model Context Protocol
 
-The [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) gives agents a standard way to use tools outside the editor. Each **MCP server** provides tools for a particular service. In Docker Desktop, the [Docker MCP Gateway](https://docs.docker.com/ai/mcp-catalog-and-toolkit/mcp-gateway/) connects VS Code to several servers and sends each request to the right one.
+The [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) gives agents a standard way to use tools outside the editor. Each **MCP server** provides tools for a particular service. 
+
+In Docker Desktop, the [Docker MCP Gateway](https://docs.docker.com/ai/mcp-catalog-and-toolkit/mcp-gateway/) connects VS Code to several servers and sends each request to the right one.
 
 | MCP server | What the agent can do in IrisLab |
 |---|---|
@@ -95,102 +95,169 @@ The [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) gives agent
 | Context7 | Look up the documentation for the project’s version of FastAPI. |
 | MongoDB | Check the sizes of stored images without downloading them. |
 
-The Architect investigates the GitHub issue using read-only MongoDB and Grafana tools. The Developer writes the Artillery test. You review and run it yourself.
+The [Architect](./section-03.md#custom-agents) investigates the GitHub issue using read-only MongoDB and Grafana tools. The [Developer](./section-03.md#custom-agents) writes the Artillery test. You review and run it yourself.
 
-### Choosing Relevant Context
-
-**Context engineering** means choosing the information an agent needs for a specific task. For this investigation, provide the customer report, the current project code and measurements from a known test run.
-
-For example, the customer sees five results. That tells you what their application displays, but not what the API sends. Ask the agent whether the API limits the response to five results and what evidence supports its answer.
+!!! info "Configure MCP Server"
+	Check [Bonus](./bonus.md) how to configure the relevenat MCP Servers
 
 ## Development Workflow
 
-### Read the Report
+### Configure the Building Blocks
 
-Read the issue yourself first. Write down the two symptoms, the steps to reproduce them and one question you would ask the customer. Keep possible causes separate from these notes.
+Open `irislab-compose-project` in VS Code. Follow the [Bonus section](./bonus.md#configure-the-gateway-in-vs-code) to connect GitHub, Grafana, and MongoDB through the Docker MCP Gateway. Use the checks in each server’s tab to verify the connection.
 
-### Trace the Request
+To configure custom agents follow the next steps.
 
-Open `irislab-compose-project` in VS Code. If needed, [connect GitHub, Grafana, and MongoDB](./bonus.md#development-workflow) and [configure the custom agents](./section-06.md#configure-custom-agents). Select **Architect** in Chat. Give it the GitHub issue URL or paste the customer report above.
+1. Open `.github/agents/` at the project root. The folder contains the `.agent.md` files for the **Architect**, **Developer**, and **Reviewer** described in [Section 03](./section-03.md#custom-agents).
+2. In **Chat → Configure Tools**, select the read-only GitHub, Grafana, and MongoDB tools listed in the Architect example.
+3. Run `Chat: Open Customizations` from the Command Palette. Check that all three roles appear under **Agents**.
 
-```text
-Investigate the customer report without changing files or posting to GitHub.
-Summarize the symptoms. Trace GET /api/v1/analyses from the route to storage
-and back to the client. Cite the files, functions and lines you followed.
-Explain the most likely cause of each symptom and what evidence supports it.
-Separate confirmed findings from assumptions. If measurements are missing,
-say what you would measure next. Do not propose a fix yet.
-```
+### Analyse the Issue
 
-### Generate the History Test
-
-Switch to **Developer**. Give it the customer report and the Architect’s findings. Approve only the creation of the reproduction test.
+Read your [assigned issue](#applied-project). Note what happens now, what the customer expects, and one question you would ask them. Start a new chat, select **Architect**, and replace `<number>` with the GitHub issue number. Use the same prompt for either task.
 
 ```text
-Based on this issue, create only tests/load/history-repro.yml. Use the
-Playwright setup from moderation.yml and reuse runAnalysisJourney from
-helpers/performance-flow.cjs. Start one user, upload the same sample 30
-times and check the history after each upload. Fail the run if the user
-fails. Explain which part of the report this does not reproduce.
-Do not run the test or change the application.
+Investigate GitHub issue #<number> and its comments. Summarize the problem
+and the expected behavior. Give the Developer steps to reproduce it with
+Artillery and explain what to visualize in Grafana. Cite the relevant code.
+Don’t run tests, change files, or propose a fix.
 ```
 
-[Review and run the history test](#review-and-run-the-history-test), then give the Architect the recorded test interval.
+The tabs show example Architect reports, not test results. Check the code references in your own report before passing it to the Developer.
 
-### Generate the Grafana Visualization
+=== "Task 1"
 
-Switch back to **Architect**. Give it the test interval and the UID of the [InfluxDB data source](../chapter-04/section-02.md#grafana). Ask it to derive the queries from the middleware rather than guessing metric names.
+	!!! quote "Bug report: Slow API responses"
+
+		**Problem:** The customer displays only five results, but loading them takes longer and transfers more data as the history grows. They expect a quick refresh, even with many saved analyses.
+
+		**Reproduce with Artillery:**
+
+		1. Start one virtual user with an empty history. Request `GET /api/v1/analyses` twice.
+		2. Upload the same sample 30 times. Request the history after each upload.
+		3. Repeat the last request without uploading anything. Compare the two reads of the unchanged history.
+
+		**Grafana:** Plot response size and API handling time for each history request. Compare the empty and full histories, then check whether the last two responses transfer similar amounts of data.
+
+=== "Task 2"
+
+	!!! quote "Feature request: Dashboard pagination"
+
+		**Problem:** The customer can see the five newest analyses but cannot reach older ones from **Recent analyses**. They want to browse five results at a time.
+
+		**Reproduce with Artillery:**
+
+		1. Use Artillery’s [Playwright engine](../chapter-04/section-03.md#artillery-playwright-integration) to open the dashboard with a training account that has 12 distinct analyses.
+		2. Check for the five newest results. Try **Next** twice, then **Previous** twice. Expect pages of five, five, and two results, with no gaps or duplicates.
+		3. If a control is missing or a page shows the wrong results, record the first failing step.
+
+		**Grafana:** Plot history requests during the test. Compare their timestamps with the browser steps. The chart shows when the API was called, not which results the user could see.
+
+### Reproduce the Issue
+
+Switch to **Developer** in the same chat. If you start a new chat, include the Architect’s report.
 
 ```text
-Use the issue and the API metrics middleware to create two Grafana Explore
-links via MCP for this interval. Plot the body size and API handling time
-of each GET /api/v1/analyses separately. Exclude uploads, keep individual
-requests and show the Flux queries. Do not save or modify dashboards.
+Use the Architect’s plan to create a repeatable test and prepare the queries
+for the charts. Explain how to run the test and compare the results with
+the customer’s expectations. Leave the application unchanged.
+Wait for my approval before running the test.
 ```
 
-Open both links. Check for 30 history reads from the test client. If points are missing or there are extra reads, check the interval, client IP and backend logs before comparing values.
+Choose your task and check the Developer’s work against the Architect’s report.
 
-### Compare Storage and Traffic
+=== "Task 1"
 
-Give the **Architect** the training account ID and this prompt:
+	- **Artillery:** Check that the test requests the history before and after uploads, then repeats the last request without another upload.
+	- **Grafana:** Check that the charts show response size and API handling time for each history request.
+
+=== "Task 2"
+
+	- **Artillery:** Check that the Playwright steps record which results appear and where navigation stops.
+	- **Grafana:** Match history requests to the browser steps by timestamp. Only the browser test shows which results the user saw.
+
+### Summarize the Findings
+
+Switch back to **Architect**. Share the test output and your observations from Grafana. Ask for a short report and a prompt you can use in the next section.
 
 ```text
-Use MongoDB MCP to count this account’s distinct GridFS images and sum
-their length in bytes. Read only metadata. Show the aggregation pipeline
-and stop if you can’t verify the account filter.
+Compare the issue with our test results. What did we reproduce, what
+evidence supports it, and what remains unclear? Separate facts from
+possible causes. Draft a short prompt describing what users need and why.
+Don’t propose a solution or change the application.
 ```
 
-1. Check the filter and record the file count and total bytes.
-2. Upload one sample and ask the Architect to repeat the query. Expect one more file.
-3. Reload the dashboard twice without uploading. Note both times and repeat the query.
+These examples illustrate possible findings. Use your own measurements, even if you couldn’t reproduce the reported problem.
 
-Give the Architect both [response sizes from Grafana](#history-response-size). Did the API send data on each reload while storage stayed the same? Check the response fields before attributing the traffic to images.
+=== "Task 1"
 
-### Verify the Findings
+	!!! quote "Slow API responses"
+		**Finding:** The customer needs only five results, but the response grew as we added analyses. The last two requests transferred about the same amount of data even though nothing changed.
 
-1. Open the cited files. Check that the history route calls the functions the agent named.
-2. Compare the first and last Artillery reads in both charts. `duration_ms` measures API handling time, not the customer’s full wait.
-3. Artillery uploads before every read. Use the two dashboard reloads to check whether the response size stays similar when the history doesn’t change.
+		**Open question:** How much of the delay occurs during transfer? Grafana’s `duration_ms` measures API handling time, not the customer’s full wait.
 
-Give Alice a short investigation note with the **confirmed observations**, **likely cause** and **open questions**. Use the reviewed findings as input to the [specification](./section-05.md), not as approval to change the code.
+	**Handoff prompt:**
+
+	```text
+	Let users check their five latest results quickly without downloading
+	older analyses or images they haven’t asked to see. Keep the original
+	images available when users need them.
+	```
+
+=== "Task 2"
+
+	!!! quote "Dashboard pagination"
+		**Finding:** The test account had 12 analyses. The browser showed the five newest results, but there was no **Next** button. We couldn’t reach the other seven from the list.
+
+		**Open question:** What should happen if a new analysis arrives while someone is browsing older results?
+
+	**Handoff prompt:**
+
+	```text
+	Let users review analyses from earlier shifts without leaving the
+	dashboard. Show five results per page, newest first. Next and Previous
+	should let users browse all 12 results in groups of five, five, and two
+	without skipping or repeating results.
+	```
+
+Check the report against your evidence and the prompt against the customer’s request. Take the reviewed prompt and any open questions to [Section 02](./section-02.md). Do not implement a fix yet.
 
 ## Steps to Reproduce Manually
 
-Start with the [Chapter 4 setup](../chapter-04/section-03.md#prepare-the-setup) and connect [Grafana to InfluxDB](../chapter-04/section-02.md#grafana). Use Artillery to measure how responses change as the history grows, or [check repeated refreshes](#check-repeated-refreshes) without Artillery or an agent.
+Choose your task to check what the customer reported. You can use the dashboard directly or run the Developer’s Artillery test yourself. Record what you observe so you can [summarize your findings](#summarize-the-findings).
+
+=== "Task 1"
+
+	Start with an empty history and [connect Grafana to InfluxDB](../chapter-04/section-02.md#grafana).
+
+	- **Dashboard:** [Check repeated refreshes](#check-repeated-refreshes) before and after uploading samples.
+	- **Artillery:** [Review and run the test](#review-and-run-the-history-test). Expect 33 history requests: two before the uploads, one after each of the 30 uploads, and one final repeat. The uploads remain in the account.
+
+	For either method, [compare response sizes and handling times](#history-response-size) in Grafana.
+
+=== "Task 2"
+
+	Start with exactly 12 distinct analyses.
+
+	- **Dashboard:** [Check dashboard pagination](#check-dashboard-pagination) using **Next** and **Previous**.
+	- **Artillery:** Check that the test records which results appear and where navigation stops. Then [review and run the test](#review-and-run-the-history-test).
 
 ### Review and Run the History Test
 
-Review the [generated scenario](#generate-the-history-test) before running it. Check for `arrivalCount: 1`, `uploads: 30`, `fixedSample: 1` and the condition `vusers.failed == 0`. The helper gives each upload of `blue-eyes.png` a new filename and checks that it appears in the history. Keeping the image fixed lets you vary the number of saved analyses without varying the image size.
+Check that the [generated scenario](#reproduce-the-issue) uses one virtual user and reports failed steps. Use a dedicated training account and avoid other activity during the run.
 
-Use a fresh test account if possible. The 30 analyses remain in its history. Avoid other activity on the account during the run. From the repository root in the [Dev Container](../chapter-04/section-03.md#create-the-environment), note the start time and run:
+From the repository root in the [Dev Container](../chapter-04/section-03.md#create-the-environment), note the start time. Replace `path/to/scenario.yml` with the scenario path from the Developer’s response:
 
 ```bash
-artillery run tests/load/history-repro.yml
+artillery run path/to/scenario.yml
 ```
 
-Record the end time and time zone. Check that one user completed the scenario without failures. Use this interval to [generate the Grafana visualization](#generate-the-grafana-visualization) or [run the query yourself](#history-response-size).
+Record the end time and time zone. If a step failed, check whether it reproduced the issue or the test setup failed. Use this interval to [compare the charts with the test output](#reproduce-the-issue). For Task 1, you can also [check the response size manually](#history-response-size).
 
 ### Check Repeated Refreshes
+
+!!! info "Task 1 only"
+	Compare two refreshes before uploading samples with two more afterward.
 
 1. Sign in to [IrisLab](http://localhost:8501) with a fresh test account. Note the time and reload **Dashboard** twice. Each load asks the API for the history.
 2. Upload `tests/samples/blue-eyes.png` one analysis at a time until **Recent analyses** reports more than five saved results. Use 30 for a closer comparison with Artillery.
@@ -199,7 +266,10 @@ Record the end time and time zone. Check that one user completed the scenario wi
 
 ### History Response Size
 
-In [Grafana](http://localhost:3001), open **Explore**, select **InfluxDB** and set the time range to the manual check or the Artillery run. Run this Flux query and compare it with the Architect’s query:
+!!! info "Task 1 only"
+	Use the time range of your manual check or Artillery run.
+
+Open **Explore** in [Grafana](http://localhost:3001) and select **InfluxDB**. Run this Flux query and compare it with the Developer’s query if available:
 
 ```flux
 from(bucket: "api_metrics")
@@ -213,3 +283,12 @@ Each point represents one history response with a declared `Content-Length`. `re
 To keep a copy in your own training dashboard, choose **Dashboards > New > New dashboard > Add visualization** and select **InfluxDB**. Paste the query, choose **Time series** and name the panel **History response size**. Set **Unit** to **bytes (IEC)** and **Show points** to **Always**. In the legend, **Last** shows the latest response size and **Total** sums all responses in the interval for each client IP. Save the dashboard yourself, not through MCP.
 
 Compare the two refreshes before and after the uploads. Does the body grow as history grows? Replace `response_bytes` with `duration_ms` to compare handling times for the same reads. Report what you measured, even if you cannot reproduce the customer’s exact delay.
+
+### Check Dashboard Pagination
+
+!!! info "Task 2 only"
+	Open [IrisLab](http://localhost:8501) with a training account that has exactly 12 distinct analyses. If a control is missing, record where you stopped.
+
+1. Under **Recent analyses**, check for the five newest results. **Previous** should not take you past the first page.
+2. Select **Next** twice. Expect five older results, then the last two, with no gaps or duplicates. You should not be able to advance further.
+3. Select **Previous** twice. Check that each page shows the same results as before.

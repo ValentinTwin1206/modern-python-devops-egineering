@@ -1,89 +1,110 @@
-# Maintain the course with OpenCode
+# Contributing
 
-Start OpenCode at the repository root. Restart it after adding or changing
-skills or commands. Use Python 3.12+, `uv` and an authenticated GitHub CLI.
-For reader tests, also install local Docker with Compose v2 and the
-[Dev Container CLI](https://github.com/devcontainers/cli) (`devcontainer`).
+Choose **[OpenCode](#set-up-opencode)** or **[GitHub Copilot in VS Code](#set-up-github-copilot-in-vs-code)**.
+You only need one. Both use the same commands to plan, edit and check the course.
 
-## Skills
+## Prerequisites
 
-Skills tell OpenCode how to handle a task. OpenCode loads the relevant
-instructions when you enter a prompt or use a custom command.
+Install [Git](https://git-scm.com/downloads), [Python 3.12 or later](https://www.python.org/downloads/),
+[uv](https://docs.astral.sh/uv/getting-started/installation/) and the [GitHub CLI](https://cli.github.com/).
+Clone this repository and open a terminal in the folder that contains `AGENTS.md`.
 
-### `irislab-planner`
+Sign in to GitHub so the agent can read the IrisLab source code:
 
-The planner turns a topic or draft into `plans/plan-chapter-NN.md`. It checks
-the course and IrisLab source for prerequisites, gaps and overlap. Each plan
-records the section order, shared headings, source evidence, exercises and
-expected results. Commit plans with the course so others can review them.
-MkDocs publishes only the course pages. For existing chapters, the planner
-records structural changes separately in `plans/refactor-chapter-NN.md`.
-
-Prefer a short explanation of the building blocks and how they fit together,
-followed by guided practice with a visible result. Adapt the order to the topic.
-For CI/CD, it may be clearer to explain, inspect and verify one pipeline stage
-at a time. The plan explains why an alternative fits.
-
-### `irislab-writer`
-
-The writer creates or restructures chapters from approved plans, adds sections and updates
-existing pages. It keeps explanations concise, matches the chapter layout
-and checks code against IrisLab. It also handles review and static verification.
-
-Ask OpenCode to compare headings without editing the chapter.
-
-```text
-Use irislab-writer to compare the sections in chapter-04 and suggest a shared heading structure.
+```bash
+gh auth login
 ```
 
-### `irislab-validator`
+Install the documentation tools, including MkDocs, from the lockfile:
 
-The validator runs reader steps in a fresh local IrisLab Dev Container. It keeps
-temporary scripts in `.work/` and reports results and blockers in a short chat
-table. The stack needs its configured ports and subnet available.
-
-Start a read-only test of the Python virtual environment instructions.
-
-```text
-/docs-test chapter-01/section-02.md
+```bash
+uv sync --frozen
 ```
 
-### Shared IrisLab source
+You only need Docker for [reader tests](#testing-and-validation).
 
-All three skills follow [the source selection rules](.opencode/references/irislab-source.md).
-The helper uses `gh api` to select the branch in
-`ValentinTwin1206/irislab-compose-project` that matches your documentation
-branch. It uses `main` if no match exists or you have a detached HEAD.
-GitHub errors stop the comparison. Each task uses one fixed commit, including
-any corrections and retests. Plans record the branch and commit for later use.
+## Set Up OpenCode
 
-## Custom Commands
+1. [Install OpenCode](https://opencode.ai/docs/). Run `opencode` in the repository root.
+2. Enter `/connect` to sign in to your AI provider if needed. Use `/models` to select a model.
+3. Type `/docs-` to find the project commands. Select `/docs-review` and try the example below.
 
-Enter these commands in OpenCode. Use paths relative to `docs/` for course
-pages. After editing pages or navigation, OpenCode runs a strict MkDocs build
-and recommends a reader check. Only an explicit
-`/docs-test` or `/docs-fix` runs reader steps. You can skip both.
+## Set Up GitHub Copilot in VS Code
 
-**New chapter**
+1. [Install VS Code](https://code.visualstudio.com/download). Use **File → Open Folder** to open the repository root, not just `docs/`.
+2. [Set up GitHub Copilot](https://code.visualstudio.com/docs/copilot/setup) and sign in with a GitHub account that has Copilot access.
+3. Open **Chat** and type `/docs-` to see the project prompts. Select `/docs-review` and add the page path shown below.
 
-Review the saved plan and approve it before creating the chapter. You can
-resume in another OpenCode session.
+## Run Your First Review
+
+Enter this in **chat**, not in the terminal. Use paths relative to `docs/`.
+
+```text
+/docs-review chapter-04/section-02.md
+```
+
+The agent checks one page and reports any issues in chat. It does not edit files or run the exercises.
+
+## How the Commands Work
+
+OpenCode reads `.opencode/commands/`. VS Code reads `.github/prompts/`.
+Both follow [AGENTS.md](AGENTS.md) and use the same **skills**: instructions for specific tasks.
+You do not need to install the skills separately.
+
+| Skill | What it does |
+| --- | --- |
+| [irislab-planner](.agents/skills/irislab-planner/SKILL.md) | Creates and revises chapter plans. |
+| [irislab-writer](.agents/skills/irislab-writer/SKILL.md) | Writes, reviews and checks course pages. |
+| [irislab-validator](.agents/skills/irislab-validator/SKILL.md) | Runs the steps a reader would follow in a fresh Dev Container. |
+
+Each task uses one fixed version of IrisLab, including corrections and retests.
+The agent looks for a branch with the same name as your documentation branch.
+If there is no match, it uses `main`. See the [source selection rules](.agents/references/irislab-source.md).
+
+## Command Reference
+
+| To do this | Use this command in chat |
+| --- | --- |
+| Draft or revise a chapter plan | `/docs-outline chapter-06 Deploy IrisLab` |
+| Write an approved chapter | `/docs-chapter chapter-06` |
+| Plan a change to a chapter’s structure | `/docs-refactor chapter-04 Group sections by pipeline stage` |
+| Add a section | `/docs-section chapter-04 Pipeline triggers` |
+| Match code and explanations to IrisLab | `/docs-update chapter-04/section-02.md` |
+| Review without editing | `/docs-review chapter-04` |
+| Check sources, links, navigation and the build | `/docs-verify chapter-04` |
+| Run reader steps without editing | `/docs-test chapter-04/section-02.md` |
+| Fix confirmed documentation errors and retest | `/docs-fix chapter-04/section-02.md` |
+
+To compare against a local IrisLab checkout, append `--local ../irislab-compose-project`
+to `/docs-update`. Only committed changes are included.
+
+## Development Workflows
+
+### Create a Chapter
+
+1. Run `/docs-outline chapter-06 Deploy IrisLab` and read `plans/plan-chapter-06.md`.
+2. To request changes, run `/docs-outline chapter-06` with your feedback.
+3. When the plan is ready, enter `/docs-outline chapter-06 I approve the current plan.`
+4. Run `/docs-chapter chapter-06` to create the pages and update the navigation.
+
+Commit the plan with the chapter. If the plan changes substantially, review and approve it again.
 
 ```mermaid
 flowchart LR
-    A["/docs-outline"] --> P["plans/plan-chapter-NN.md"]
+    A["/docs-outline"] --> P{Review plan}
     P -->|Revise| A
     P -->|Approve| B["/docs-chapter"]
     B --> C["/docs-review"] --> D["/docs-verify"]
-    D --> E{Run reader steps?}
-    E -->|Check| F["/docs-test"]
-    E -->|Correct and retest| G["/docs-fix"]
-    E -->|Skip| H[Done]
 ```
 
-**Existing chapter**
+### Update an Existing Chapter
 
-Add a section or update existing pages without a plan, then review the changes.
+Use `/docs-section` or `/docs-update` for routine changes. Neither requires a plan.
+To reorganize a whole chapter, first create a plan:
+
+1. Run `/docs-refactor chapter-04 Group sections by pipeline stage`.
+2. Review `plans/refactor-chapter-04.md`. Request changes or enter `/docs-refactor chapter-04 I approve the current refactor plan.`
+3. Run `/docs-refactor chapter-04 --apply`. The flag applies an approved plan. It does not approve a draft.
 
 ```mermaid
 flowchart LR
@@ -94,131 +115,30 @@ flowchart LR
     R --> D
     B --> D["/docs-review"]
     C --> D
-    D --> E["/docs-verify"] --> F{Run reader steps?}
-    F -->|Check| G["/docs-test"]
-    F -->|Correct and retest| H["/docs-fix"]
-    F -->|Skip| I[Done]
+    D --> E["/docs-verify"]
 ```
 
-### `/docs-outline`
+## Testing and Validation
 
-Provide a topic, draft or file. Specify a chapter number or let the planner
-choose the next unused number. This example creates `plans/plan-chapter-05.md`
-with status `Draft`.
+After editing course pages or navigation, the agent runs a strict MkDocs build.
+This checks the site, **not the exercises**. To run just the build in a terminal:
 
-```text
-/docs-outline chapter-05 CI pipelines for IrisLab. Cover linting, tests and image builds.
+```bash
+uv run --frozen mkdocs build --strict
 ```
 
-Review the file and request changes by chapter number. Substantive revisions
-return the plan to `Draft`.
+Reader tests are optional. They require local [Docker with Compose v2](https://docs.docker.com/compose/install/)
+and the [Dev Container CLI](https://github.com/devcontainers/cli). The agent runs
+the exercises only in a fresh IrisLab Dev Container, never on your host.
 
-```text
-/docs-outline chapter-05 Split testing and image builds into separate sections.
-```
+- **Changed only the wording?** Skip reader tests.
+- **Changed the steps?** Use `/docs-test` to check them without editing the page.
+- **Suspect an error?** Use `/docs-fix` to reproduce it, correct the documentation and retest in a fresh container.
 
-To save approval for a later session, explicitly approve the current plan.
+## Troubleshooting
 
-```text
-/docs-outline chapter-05 I approve the current plan.
-```
-
-### `/docs-chapter`
-
-Use the saved `Approved` plan to create the overview, section pages and navigation.
-
-```text
-/docs-chapter chapter-05
-```
-
-You can also approve and write in one request:
-
-```text
-/docs-chapter chapter-05 I approve the current plan.
-```
-
-If IrisLab has changed since planning, the writer checks the exercises against
-the new revision. Material differences require a revised plan and renewed
-approval. The writer marks the plan `Implemented` after the pages, navigation
-and strict build pass their checks.
-
-### `/docs-refactor`
-
-Plan a whole-chapter restructure. The planner reads every page and maps current
-topics to their proposed destinations. It explains what to keep, move, merge,
-split, add or remove and identifies links that would need updating.
-
-```text
-/docs-refactor chapter-04 Organize the chapter around the CI/CD pipeline stages.
-```
-
-Review `plans/refactor-chapter-04.md`. Run the command again with feedback
-to revise the draft. Without `--apply`, only the plan changes.
-
-```text
-/docs-refactor chapter-04 I approve the current refactor plan.
-```
-
-Apply the saved approval in the same or a later session. The flag alone does
-not approve a draft. The writer checks the plan against the current chapter
-and IrisLab revision, updates pages, links and navigation, then runs the strict
-build. Material changes require a revised plan and renewed approval.
-
-```text
-/docs-refactor chapter-04 --apply
-```
-
-### `/docs-section`
-
-Add a section that follows the chapter's heading structure and update
-the overview and navigation.
-
-```text
-/docs-section chapter-04 Pipeline triggers
-```
-
-### `/docs-update`
-
-Synchronize complete code blocks and their explanations with IrisLab. Append
-`--local ../irislab-compose-project` to use committed local branches instead
-of GitHub. Uncommitted changes are excluded.
-
-```text
-/docs-update chapter-04/section-02.md
-```
-
-### `/docs-review`
-
-Find unclear explanations, inconsistent headings and technical errors without
-editing the pages.
-
-```text
-/docs-review chapter-04
-```
-
-### `/docs-verify`
-
-Compare the chapter with IrisLab, check links and navigation, and run a strict
-MkDocs build.
-
-```text
-/docs-verify chapter-04
-```
-
-### `/docs-test`
-
-Follow the documented instructions in order and check the expected results
-without changing the documentation.
-
-```text
-/docs-test chapter-04/section-02.md
-```
-
-### `/docs-fix`
-
-Reproduce a failure, correct verified documentation errors and rerun the steps
-in a fresh container. OpenCode reports environment or IrisLab issues separately.
-
-```text
-/docs-fix chapter-04/section-02.md
-```
+| Problem | What to check |
+| --- | --- |
+| Commands or skills are missing | Open the repository root. Start a new Copilot chat or restart OpenCode, then type `/docs-`. |
+| The agent cannot read IrisLab | Run `gh auth status` in the same terminal environment and check access to `ValentinTwin1206/irislab-compose-project`. |
+| The Dev Container fails to start | Check that Docker is running and that `docker compose version` and `devcontainer --version` work. Check for port or subnet conflicts. |
