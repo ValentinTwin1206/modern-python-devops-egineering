@@ -2,81 +2,374 @@
 
 ## Applied Project
 
-Review the pull request for your [assigned issue](./section-03.md#applied-project). Use the [test results and measurements from Section 04](./section-04.md#verify-the-change) to check each task against the specification.
+### Project Setup 
 
-## Building Blocks
+In [Section 02](./section-02.md), you created a specification, a technical plan and an ordered task list. In [Section 03](./section-03.md), the **Developer** implemented those tasks with the help of custom agents and skills. Now you will check the resulting changes independently.
 
-### Open Code Review
+You will use [Alibaba Open Code Review](https://github.com/alibaba/open-code-review) (OCR) for the AI-assisted review and a human review to decide what happens to each finding.
 
-[Alibaba’s Open Code Review](https://github.com/alibaba/open-code-review) is a command-line tool called `ocr`. It combines a fixed process for selecting and checking Git changes with an AI agent that reads surrounding code. It returns comments tied to specific files and lines.
+Before starting the review, make sure the implementation is ready to inspect.
 
-For example, `ocr` might flag a GridFS read that still happens before the API checks `include_image`. The response could look correct while the server still loads every picture. A test that fails on a file read can confirm or dismiss that finding.
+1. Open the IrisLab repository in VS Code.
+2. Check that the Developer has completed the task you want to review.
+3. Run the relevant tests and keep their output.
+4. Check that `spec.md`, `plan.md` and `tasks.md` are available in the feature directory.
+5. Check the Git status. Do not include unrelated changes in the review.
 
-### Independent Human Review
-
-For dashboard pagination, a test might count five cards on each of the first two pages without noticing a repeated result. Check the card IDs or other distinguishing details, not just the count. A review with no comments does not prove that the feature works.
-
-## Development Workflow
-
-### Configure the Tool
-
-With Node.js and npm installed, run these commands in the VS Code terminal:
-
-```bash
-npm install -g @alibaba-group/open-code-review
-ocr config provider
-ocr config model
-```
-
-Choose a [provider](https://open-codereview.ai/docs/configuration) approved for your source code, follow its authentication prompts, then select a model available to that account. Keep credentials out of the repository. The CLI runs locally, but the provider can receive code beyond the diff.
-
-### Review Changes Independently
-
-Start a **new chat** with the [Reviewer](./section-03.md#custom-agents) so it does not inherit the Developer’s reasoning. Share the pull request diff and the path to the feature directory containing `spec.md` and `plan.md`. Ask for findings in chat, not edits.
-
-=== "Task 1"
-
-	```text
-	Does the image-free path skip GridFS entirely? Can users see only their own
-	records and pictures? Check that the default response is unchanged.
-	Cite the file and line for any mismatch.
-	```
-
-=== "Task 2"
-
-	```text
-	Can users reach every result exactly once when paging forward? Does
-	Previous restore the same cards? Check keyboard access, page boundaries,
-	and dashboard totals. Cite the file and line for any mismatch.
-	```
-
-### Review the Branch
-
-From the IrisLab repository root, check out the feature branch and commit the changes you want reviewed. If the pull request targets `main`, run:
+Use a focused feature branch. If the pull request targets `main`, fetch the latest remote references:
 
 ```bash
 git fetch origin
-ocr review --from origin/main --to HEAD
+git status
 ```
 
-Open each cited line and check the surrounding function. For a confirmed issue, add a regression test, fix the code and rerun the test. Record why you dismissed any finding that would otherwise block approval.
+!!! warning "Review the intended changes"
+    OCR reviews the Git changes selected by the command. In workspace mode this includes staged, unstaged and non-ignored untracked changes. For a branch review, use an explicit base and target so unrelated local changes are not included.
 
-### Confirm Customer Acceptance
 
-In the pull request, link each acceptance criterion to its evidence. After review, summarize the results in the issue and ask the customer to confirm the change.
+### The Review Loop
+
+Code review is an iterative process. The reviewer checks the implementation, evaluates the findings and decides whether changes are needed. Confirmed issues are passed back to the Developer for correction. After each change, the tests and review are repeated to check that the issue is resolved and no new problems have been introduced.
+
+The loop continues until all relevant findings have been addressed and the implementation meets the specification.
+
+```mermaid
+flowchart TD
+    A[Developer completes a task] --> B[Run tests]
+    B --> C[AI code review]
+    C --> D[Human checks each finding]
+    D --> E{Finding confirmed?}
+    E -->|Yes| F[Hand finding to Developer]
+    F --> G[Add or update regression test]
+    G --> H[Fix the code]
+    H --> B
+    E -->|No| I[Record reason and dismiss]
+    I --> J{All findings handled?}
+    J -->|No| D
+    J -->|Yes| K[Final human review]
+    K --> L[Check acceptance criteria and evidence]
+    L --> M[Prepare pull request for approval]
+```
+
+The loop ends when the relevant tests pass, all material findings have been handled, and the final changes still meet the specification. A clean AI report alone is not enough.
+
+## Building Blocks
+
+### Alibaba Open Code Review
+
+[Alibaba Open Code Review](https://github.com/alibaba/open-code-review) is an open-source command-line tool. Its command is `ocr`. It reviews Git changes and can also scan complete files with `ocr scan`.
+
+OCR is designed to combine two approaches:
+
+- **Deterministic engineering** handles steps that should be predictable, such as selecting files, grouping related files and matching review rules.
+- **An AI agent** analyses the code, retrieves surrounding context and explains possible defects.
+
+This combination helps avoid a common problem with general-purpose coding agents: they may review only part of a large change or report a finding against the wrong line.
+
+### The Hybrid Approach
+
+A language model is useful when a review needs context and judgement. It can follow a call through several files, reason about a possible bug and explain its impact. But a prompt alone cannot guarantee that every changed file is reviewed or that a comment points to the correct line.
+
+OCR therefore keeps important review steps outside the language model.
+
+| Deterministic engineering | AI agent |
+|---|---|
+| Selects the changed files to review. | Understands what the code is trying to do. |
+| Filters files that should not be reviewed. | Reads surrounding code and follows relevant calls. |
+| Groups related files into review units. | Reasons about bugs, security and behaviour. |
+| Matches review rules to files. | Applies the rules to the actual implementation. |
+| Helps position and check review comments. | Explains the finding and its possible impact. |
+
+The deterministic part does not decide every code-quality question. It makes the review process more controlled. The agent handles the parts that need interpretation.
+
+OCR also provides several useful features:
+
+- ✅ Review the current workspace, a branch comparison or a single commit.
+- ✅ Apply different instructions to different files. You can add project-specific rules.
+- ✅ The agent can inspect complete files and search the repository, not only the changed lines.
+- ✅ Findings can include a file, line range, category, severity and explanation.
+- ✅ `ocr scan` checks complete files or directories when there is no useful Git diff.
+- ✅ Completed reviews can be inspected and compared.
+
+OCR supports several programming languages. Its rules and model analysis can still miss defects, so a completed review is evidence to inspect, not an approval by itself.
+
+### Native Mode and Delegation Mode
+
+OCR supports two ways to use an AI model.
+
+=== "Native Mode"
+
+    OCR uses its own review agent and review pipeline. You configure a supported model provider for OCR.
+
+    ```bash
+    ocr config provider
+    ocr config model
+    ocr llm test
+    ```
+
+    Use this mode when you have an API endpoint and credentials that can be used by OCR.
+
+=== "Delegation Mode"
+
+    Your coding agent performs the AI analysis using its existing model and authentication. OCR still selects the files and resolves the review rules.
+
+    ```bash
+    ocr delegate preview
+    ```
+
+    No separate LLM provider needs to be configured for OCR. The host agent's authentication, usage limits and costs still apply.
+
+
+!!! info "Important"
+	Delegation Mode does not run OCR's complete native review pipeline. The host agent performs the analysis and produces the report within OCR's review workflow.
+
+### Coding Agent Integrations
+
+You can use OCR with different coding agents. The installation method depends on the agent. The examples below show the documented integrations.
+
+=== "GitHub Copilot CLI"
+
+    Install the OCR CLI first:
+
+    ```bash
+    npm install -g @alibaba-group/open-code-review
+    ```
+
+    Install the Copilot CLI plugin from the repository:
+
+    ```bash
+    copilot plugin install alibaba/open-code-review:plugins/open-code-review
+    ```
+
+    The plugin provides the `open-code-review` and `open-code-review-delegate` skills. Ask Copilot CLI to delegate the review, for example:
+
+    ```text
+    Use Open Code Review in delegation mode to review
+    my current changes against the feature specification.
+    ```
+
+    This uses the Copilot CLI session for the AI analysis. It does not turn a Copilot subscription into an API key for OCR Native Mode.
+
+=== "Claude Code"
+
+    Install the OCR CLI first:
+
+    ```bash
+    npm install -g @alibaba-group/open-code-review
+    ```
+
+    Then add the marketplace and install the plugin from inside Claude Code:
+
+    ```text
+    /plugin marketplace add alibaba/open-code-review
+    /plugin install open-code-review@open-code-review
+    ```
+
+    The plugin provides review commands, including:
+
+    ```text
+    /open-code-review:delegate-review
+    ```
+
+    Use the delegated command when Claude Code should perform the analysis with its current model and authentication.
+
+=== "Other skill-compatible agents"
+
+    OCR also provides portable Agent Skills. If your coding agent supports the Agent Skills format and can run local commands, install the skills with:
+
+    ```bash
+    npx skills add alibaba/open-code-review
+    ```
+
+    Select the agent and the `open-code-review-delegate` skill in the installer.
+
+    Check the repository's integration guide for the current support and installation instructions for your agent.
+
+!!! info "VS Code and GitHub Copilot Chat"
+    The Copilot CLI plugin and GitHub Copilot Chat in VS Code are different integrations. This walkthrough uses the `ocr` CLI from the VS Code terminal. You can continue to use the **Reviewer** custom agent from Section 03 for a separate, read-only review. Do not assume that installing the Copilot CLI plugin automatically installs a skill into VS Code Copilot Chat.
+
+### Human Review
+
+An AI review can report a real defect, a false positive or an issue that is already covered by a test. A review with no findings does not prove that the change works.
+
+The human reviewer checks each finding against:
+
+- The expected behaviour in `spec.md`.
+- The technical decisions in `plan.md`.
+- The ordered work in `tasks.md`.
+- The tests and evidence from Section 04.
+- The surrounding code and the actual user workflow.
+
+For example, a review might report that the API still reads an image from GridFS before checking `include_image`. The response could look correct while the service still loads every picture. A test that fails if GridFS is opened can confirm or dismiss the finding.
+
+For dashboard pagination, a test might count five cards on each page without noticing a repeated result. Check the card IDs or other distinguishing details, not just the count.
+
+## Development Workflow
+
+### Install and Configure Open Code Review
+
+OCR requires Node.js 18 or later and Git 2.41 or later. Install it from the VS Code terminal:
+
+```bash
+npm install -g @alibaba-group/open-code-review
+```
+
+Check that the command is available:
+
+```bash
+ocr version
+```
+
+Choose one of the two modes below. For this course, Delegation Mode is useful when you want to use an existing coding-agent session, such as Copilot CLI, without configuring a second model provider.
+
+=== "Native Mode"
+
+    Configure a provider and a model:
+
+    ```bash
+    ocr config provider
+    ocr config model
+    ocr llm test
+    ```
+
+    Follow the prompts to select a supported provider, authenticate and select a model. The exact authentication steps depend on the provider.
+
+    Keep API keys and credentials outside the repository. The CLI runs locally, but code and context sent to the configured provider may leave your machine. Use only a provider approved for the source code you are reviewing.
+
+=== "Delegation Mode"
+
+    Install the appropriate Agent Skill or plugin for your coding agent as described in [Coding Agent Integrations](#coding-agent-integrations).
+
+    You do not need to run `ocr config provider` or `ocr config model`. The host agent supplies the model and authentication.
+
+    Check that OCR is available:
+
+    ```bash
+    ocr version
+    ```
+
+    Then start the supported coding agent in the IrisLab repository and ask it to use the `open-code-review-delegate` skill.
+
+### Select the Changes to Review
+
+Review the completed feature branch against the branch it will be merged into. For the IrisLab exercises, the target branch is `main`.
+
+First, inspect which files OCR would review:
+
+```bash
+ocr review --from origin/main --preview
+```
+
+The preview shows the selected files and exclusions without calling the model. Check that the list contains the files changed for your task and does not contain unrelated work.
+
+If the preview is not what you expect, stop and correct the Git state or review range before continuing.
+
+### Review the Changes
+
+Choose the command that matches the mode you configured.
+
+=== "Native Mode"
+
+    Pass the feature specification as background context so the review can consider the intended behaviour:
+
+    ```bash
+    ocr review \
+      --from origin/main \
+      --background-file specs/001-history-pagination/spec.md \
+      --format json \
+      --output review.json
+    ```
+
+    Replace the feature directory with the one created for your assigned issue. The JSON report contains the review status, file coverage and comments. An empty comments list is not proof that every file was reviewed; check the status and coverage summary.
+
+=== "Delegation Mode"
+
+    Start the coding agent with the IrisLab repository as its working directory. Ask it to review the branch against `origin/main` and use the feature specification and plan as context.
+
+    ```text
+    Use the open-code-review-delegate skill.
+
+    Review my current feature branch against origin/main.
+    Use specs/001-history-pagination/spec.md,
+    plan.md and tasks.md as the expected behaviour and scope.
+
+    Review every file selected by OCR. Do not edit files or fix
+    findings yet. Report each finding with its file, line,
+    severity, explanation and suggested next step.
+    Include the review coverage and any files you could not review.
+    ```
+
+    Replace the feature directory with the one for your assigned issue. The agent follows OCR's delegated workflow: preview the files, retrieve their review rules, inspect the diffs and surrounding code, then report the findings.
+
+### Review the Findings
+
+Do not ask the AI reviewer to fix every finding automatically. First decide whether each finding is real and whether it matters to the approved feature.
+
+For every finding:
+
+1. Open the cited file and line.
+2. Read the surrounding function and follow the relevant call if needed.
+3. Compare the behaviour with `spec.md` and `plan.md`.
+4. Check the relevant test or reproduce the problem.
+5. Decide whether to fix, dismiss or investigate the finding further.
+
+Use the severity as a prioritisation hint, not as proof that a finding is correct.
 
 === "Task 1"
 
-	- **T001:** Show that the default response still includes pictures and the image-free response returns the same results in the same order without reading GridFS.
-	- **T002:** Link the tests for the original file’s bytes, content type, and owner-only access.
-	- **T003:** Share the Artillery reports and Grafana charts. Report changes in response size and API handling time separately.
-
-	Ask the customer to refresh the list with `include_image=false`, compare the wait and data usage, and open one original picture.
+    ```text
+    Does the image-free path skip GridFS entirely?
+    Can users see only their own records and pictures?
+    Check that the default response is unchanged.
+    Cite the file and line for any mismatch.
+    ```
 
 === "Task 2"
 
-	- **T001:** Link the original Playwright report showing where navigation stopped.
-	- **T002:** Show that **Next** displays all 12 results in groups of five, five, and two without gaps or duplicates. **Previous** should restore the same cards.
-	- **T003:** Link the checks for empty, single-page, and multipage histories. Confirm that navigation stops at both ends and the totals stay unchanged.
+    ```text
+    Can users reach every result exactly once when paging forward?
+    Does Previous restore the same cards?
+    Check keyboard access, page boundaries and dashboard totals.
+    Cite the file and line for any mismatch.
+    ```
 
-	Ask the customer to find an analysis from an earlier shift and return to the newest results.
+### Handle a Finding
+
+A finding is a review comment, not an automatic change request. The **human reviewer** decides whether it is valid and what should happen next.
+
+| Decision | Next step |
+|---|---|
+| Confirmed defect | Give the finding to the Developer, add or update a regression test, then fix it. |
+| False positive | Record why the finding does not apply. Do not change working code just to satisfy the AI. |
+| Needs more evidence | Ask the Architect or Developer to investigate without changing the implementation yet. |
+| Improvement outside the approved scope | Record it as a separate task or issue. Do not silently expand the current change. |
+
+For a confirmed defect, give the Developer the finding and ask for a focused correction. You can copy the finding from the OCR report into the chat or save the reviewed findings in a Markdown file such as `review-findings.md`. The file is a handoff document you create; OCR does not automatically create a task file for another custom agent.
+
+Example handoff to the Developer:
+
+```text
+Fix the confirmed review finding below.
+
+Finding:
+- File: services/api/src/irislab_api/services/analysis.py
+- Location: <line>
+- Problem: The image-free path still reads the image from GridFS.
+- Expected behaviour: When include_image=false, do not open GridFS.
+
+First add or update a regression test that fails before the fix.
+Then implement the smallest change that satisfies the test.
+Follow the existing spec.md and plan.md.
+Run the relevant tests and report the changed files.
+Do not publish or commit the changes.
+```
+
+Use the **Developer** custom agent from Section 03 for the correction. Keep the **Reviewer** separate and read-only. Repeat the review loop if needed.
+
+## Useful Links
+
+- [Alibaba Open Code Review repository](https://github.com/alibaba/open-code-review)
+- [Open Code Review: Delegation Skill](https://github.com/alibaba/open-code-review/blob/main/skills/open-code-review-delegate/SKILL.md)
+- [Open Code Review: Coding Agent Integrations](https://github.com/alibaba/open-code-review/tree/main/plugins/open-code-review)
+- [Open Code Review: CLI Reference](https://github.com/alibaba/open-code-review/blob/main/pages/src/content/docs/en/cli-reference.md)
+- [Open Code Review: Quickstart](https://github.com/alibaba/open-code-review/blob/main/pages/src/content/docs/en/quickstart.md)
