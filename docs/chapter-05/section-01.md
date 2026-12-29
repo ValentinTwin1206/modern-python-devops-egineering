@@ -48,7 +48,7 @@ In the sections ahead, you’ll follow two GitHub issues for IrisLab through eve
 
 ### Project Layout
 
-The project continues the irislab-api sources from [Chapter 4](./../chapter-04/index.md). The two Github issues mainly focus on chnages of the following folders.
+The project uses the API and frontend from the [IrisLab Compose stack](../chapter-01/section-04.md#development-workflow). The two GitHub issues focus on changes in the following folders.
 
 ```text
 irislab-compose-project/
@@ -98,13 +98,13 @@ In Docker Desktop, the [Docker MCP Gateway](https://docs.docker.com/ai/mcp-catal
 The [Architect](./section-03.md#custom-agents) investigates the GitHub issue using read-only MongoDB and Grafana tools. The [Developer](./section-03.md#custom-agents) writes the Artillery test. You review and run it yourself.
 
 !!! info "Configure MCP Server"
-	Check [Bonus](./bonus.md) how to configure the relevenat MCP Servers
+	See [Docker MCP Gateway](../chapter-bonus/bonus-04.md) to configure the relevant MCP servers.
 
 ## Development Workflow
 
 ### Configure the Building Blocks
 
-Open `irislab-compose-project` in VS Code. Follow the [Bonus section](./bonus.md#configure-the-gateway-in-vs-code) to connect GitHub, Grafana, and MongoDB through the Docker MCP Gateway. Use the checks in each server’s tab to verify the connection.
+Open `irislab-compose-project` in VS Code. Follow [Configure the Gateway in VS Code](../chapter-bonus/bonus-04.md#configure-the-gateway-in-vs-code) to connect GitHub, Grafana, and MongoDB through the Docker MCP Gateway. Use the checks in each server’s tab to verify the connection.
 
 To configure custom agents follow the next steps.
 
@@ -228,7 +228,7 @@ Choose your task to check what the customer reported. You can use the dashboard 
 
 === "Task 1"
 
-	Start with an empty history and [connect Grafana to InfluxDB](../chapter-04/section-02.md#grafana).
+	Start with an empty history and [connect Grafana to InfluxDB](../chapter-bonus/bonus-03.md#grafana).
 
 	- **Dashboard:** [Check repeated refreshes](#check-repeated-refreshes) before and after uploading samples.
 	- **Artillery:** [Review and run the test](#review-and-run-the-history-test). Expect 33 history requests: two before the uploads, one after each of the 30 uploads, and one final repeat. The uploads remain in the account.

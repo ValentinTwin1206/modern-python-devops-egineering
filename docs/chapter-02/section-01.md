@@ -1,6 +1,6 @@
 # Python Wheels
 
-Python wheels are the standard built package format for Python projects. They let installers such as `pip` copy ready-to-install files instead of rebuilding the project every time.
+Python wheels are the standard built package format for Python projects, as defined by PEP 427. A wheel stores installable files and package metadata in a `.whl` archive, so installers such as `pip` can copy files into an environment instead of rebuilding the project from source. Its compatibility tags indicate which Python versions, ABIs, and platforms can use it.
 
 ## Applied Project
 

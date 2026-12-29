@@ -18,9 +18,9 @@ Kapitel 04 zeigt, wie IrisLab als Anwendung mit KI funktioniert. Kapitel 05 zeig
 
 | Bisheriger Inhalt | Ziel |
 |---|---|
-| Continuous Integration | [04.04](docs/chapter-04/section-04.md) |
-| Docker Model Runner, lokale Inferenz und OpenAI-kompatible API | [Bonus](docs/chapter-04/bonus.md), unabhängig von Kapitel 05 |
-| MCP-Grundlagen, Docker MCP Gateway und VS Code | [Bonus](docs/chapter-05/bonus.md) |
+| Continuous Integration | [04.02 · Quality Gates](docs/chapter-04/section-02.md), [04.03 · Integration Tests](docs/chapter-04/section-03.md) |
+| Docker Model Runner, lokale Inferenz und OpenAI-kompatible API | [Bonus 05](docs/chapter-bonus/bonus-05.md), unabhängig von Kapitel 05 |
+| MCP-Grundlagen, Docker MCP Gateway und VS Code | [Bonus 04](docs/chapter-bonus/bonus-04.md) |
 | Vertiefung der Auswertung mit Grafana MCP | [05.07](docs/chapter-05/section-07.md) |
 
 ## Ablauf in Kapitel 05

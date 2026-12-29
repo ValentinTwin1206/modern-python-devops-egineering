@@ -1,6 +1,6 @@
 # Python Dev Containers
 
-This page explains how a Dev Container turns a Python project environment into a complete editor-backed development environment.
+A Dev Container defines a reproducible, container-based development environment for a project. It can provide system tools, runtimes, editor integration, and setup commands in addition to Python dependencies, which is useful when development needs extend beyond a project-local Python environment.
 
 ## Applied Project
 

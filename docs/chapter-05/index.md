@@ -13,4 +13,4 @@ Follow the request from a GitHub issue to customer acceptance. Use coding agents
 | [Section 03](./section-03.md) | AI-Assisted Implementation | Custom agents, agent skills, AGENTS.md, DESIGN.md |
 | [Section 04](./section-04.md) | AI-Assisted Testing | pytest, Playwright, Grafana |
 | [Section 05](./section-05.md) | AI-Assisted Code Review | Alibaba Open Code Review, customer acceptance |
-| [Bonus](./bonus.md) | Model Context Protocol | Docker MCP Gateway, VS Code |
+| [Bonus 04](../chapter-bonus/bonus-04.md) | Model Context Protocol | Docker MCP Gateway, VS Code |

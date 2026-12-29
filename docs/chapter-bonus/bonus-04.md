@@ -1,4 +1,4 @@
-# Bonus: Model Context Protocol
+# Docker MCP Gateway
 
 ## Applied Project
 
@@ -35,7 +35,7 @@ flowchart LR
     GF <-->|Grafana HTTP API| G
 ```
 
-The diagram shows the intended tool connections, not additional Compose services. A server unavailable in your Docker catalog can also connect directly to VS Code. The [Docker Model Runner](../chapter-04/bonus.md) serves the application at runtime and is not required here.
+The diagram shows the intended tool connections, not additional Compose services. A server unavailable in your Docker catalog can also connect directly to VS Code. The [Docker Model Runner](bonus-05.md) serves the application at runtime and is not required here.
 
 ## Building Blocks
 
@@ -79,7 +79,7 @@ Use a read-only account for the training database. Grant only the permissions ne
 ### Configure the Gateway in VS Code
 
 1. Start Docker Desktop, enable the MCP Toolkit if needed, and create an IrisLab profile.
-2. Add GitHub to [investigate the issue](./section-01.md#analyse-the-issue), Grafana to [check the test results](./section-01.md#reproduce-the-issue), and MongoDB to inspect storage metadata. Add Context7 when you need library documentation.
+2. Add GitHub to [investigate the issue](../chapter-05/section-01.md#analyse-the-issue), Grafana to [check the test results](../chapter-05/section-01.md#reproduce-the-issue), and MongoDB to inspect storage metadata. Add Context7 when you need library documentation.
 3. Add the following entry to `.vscode/mcp.json`, replacing `<your-profile>` with the profile identifier. Run VS Code where the Docker CLI is available.
 
 ```json
@@ -102,7 +102,7 @@ Open the IrisLab profile in Docker MCP Toolkit. Follow the steps in each tab and
 
 Before configuring MongoDB or Grafana:
 
-- Start the [IrisLab development stack](https://github.com/ValentinTwin1206/irislab-compose-project#start-and-stop).
+- Start the [IrisLab development stack](../chapter-01/section-04.md#development-workflow).
 - Run `docker compose ps` from the project root to confirm the services are running.
 
 === "Context7"
@@ -129,11 +129,11 @@ Before configuring MongoDB or Grafana:
 
 === "Grafana"
 
-    - Open [Grafana](http://localhost:3001) and check the [InfluxDB connection](../chapter-04/section-02.md#grafana).
+    - Open [Grafana](http://localhost:3001) and check the [InfluxDB connection](bonus-03.md#grafana).
     - Select **Grafana** in the toolkit and set the server URL:
         - Docker Desktop: `http://host.docker.internal:3001`
         - IrisLab Compose network: `http://grafana:3000`
     - Use a Grafana service account with the **Viewer** role. Save its token in the toolkit's secret field. Keep the account read-only.
-    - **Check:** Give the Architect the InfluxDB data source UID from the data source settings URL and ask for its name. Compare the answer with Grafana, then [check the test results](./section-01.md#reproduce-the-issue).
+    - **Check:** Give the Architect the InfluxDB data source UID from the data source settings URL and ask for its name. Compare the answer with Grafana, then [check the test results](../chapter-05/section-01.md#reproduce-the-issue).
 
-Apply these tools in [AI-Assisted Testing](./section-04.md#verify-the-change).
+Apply these tools in [AI-Assisted Testing](../chapter-05/section-04.md#verify-the-change).

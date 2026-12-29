@@ -1,340 +1,203 @@
-# Testing
+# Integration Tests
 
-## Applied Project
+Integration tests verify that connected parts of an application work together in a running system. They exercise workflows that cross service boundaries, such as signing in through an identity provider, submitting a request through a frontend, and checking the API response. IrisLab's `integration.yml` tests the frontend and API against the same Compose services with Playwright and Artillery.
 
-This section builds on [Monitoring](./section-02.md). You’ll use a [Dev Container](../chapter-01/section-04.md) to run browser and API tests against the complete IrisLab stack.
+## Target Workflow
+
+The target workflow that implements the *Integration Tests* of `irislab` is [`integration.yml`](https://github.com/ValentinTwin1206/irislab/blob/b4619753d607f8c9852e42d2a16ff73ab61db362/.github/workflows/integration.yml), which builds the Compose stack on native AMD64 and ARM64 runners. It runs the Playwright GUI suite and an Artillery API smoke scenario, then scans the locally built service images. Together these checks tell contributors whether the assembled application works across service boundaries on each architecture.
+
+## Workflow Design
+
+### Workflow Triggers
+
+#### Workflow Events
+
+GitHub considers integration tests for pull requests targeting `main` and pushes to `main`. For either event, at least one changed file must match a stack-related path. Manual dispatch starts the workflow regardless of paths and accepts the optional `build_libs` input, which defaults to false. Every selected run uses the same two native architectures; the input changes the API build inputs, not the matrix.
 
 ```mermaid
 flowchart LR
-    F["Frontend"] --> K["Keycloak OIDC"]
-    K --> F
-    K --> P["PostgreSQL"]
-    F --> A["Backend"]
-    A --> M["MongoDB"]
-    A --> INFLUXDB["InfluxDB"]
-    INFLUXDB --> GRAFANA["Grafana"]
-    A -->|logs| ALLOY["Grafana Alloy"]
-    ALLOY --> LOKI["Loki"]
-    LOKI --> GRAFANA
-    subgraph DEVCONTAINER["Dev Container"]
-        PW["Playwright"]
-        ART["Artillery"]
-    end
-    PW --> F
-    ART --> PW
-    ART --> A
+    PR["PR targeting main"] --> Match{"Matching path?"}
+    Push["Push to main"] --> Match
+    Match -->|yes| W["integration.yml"]
+    Match -->|no| Skip["No run"]
+    Manual["Manual dispatch: build_libs defaults to false"] --> W
+    W --> A["AMD64 stack"]
+    W --> B["ARM64 stack"]
 ```
 
-!!! info "info"
-	This section uses Playwright and Artillery, both JavaScript-based tools. Rather than covering them in depth, it focuses on the infrastructure and setup needed to integrate them into the development and testing workflow.
+#### Changed Paths
 
-### Project Setup
-
-The [Compose configuration](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/compose.yml) connects the `devcontainer` service to the application network. The tests call the API at `http://backend:8080`.
+GitHub applies the identical native `paths` lists below before creating a push or PR run. A change under `libs/paiguard/` selects the whole stack, but does not enable `build_libs`. A change to the root `README.md` alone selects no integration run. Unlike the [component gates](section-02.md#changed-paths), no job needs to inspect the diff after the workflow starts.
 
 ```yaml
-services:
-  devcontainer:
-    build:
-      context: .devcontainer
-      dockerfile: Dockerfile
-    command: sleep infinity
-    volumes:
-      - .:/workspace:cached
-    working_dir: /workspace
-    extra_hosts:
-      - "keycloak.localhost:172.30.0.1"
-    environment:
-      PLAYWRIGHT_HOST_GATEWAY: 172.30.0.1
-      KEYCLOAK_TEST_USERNAME: ${KEYCLOAK_TEST_USERNAME}
-      KEYCLOAK_TEST_PASSWORD: ${KEYCLOAK_TEST_PASSWORD}
-      IRIS_PERF_CLIENT_SECRET: ${IRIS_PERF_CLIENT_SECRET:-}
-      IRIS_PERF_UPLOADS: ${IRIS_PERF_UPLOADS:-50}
-      IRIS_OIDC_ISSUER: http://keycloak.localhost:8081/realms/iris-analysis
-      IRIS_CLI_CLIENT_ID: iris-analysis-cli
-      IRIS_API_URL: http://backend:8080
-      IRIS_API_TIMEOUT: ${IRIS_API_TIMEOUT:-60}
-    networks:
-      irislab_network:
-
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'services/**'
+      - 'libs/**'
+      - 'config/**'
+      - 'tests/**'
+      - '.devcontainer/**'
+      - 'compose.yml'
+      - '.github/actions/load-versions/action.yml'
+      - '.env.example'
+      - 'versions.env'
+      - '.github/workflows/integration.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'services/**'
+      - 'libs/**'
+      - 'config/**'
+      - 'tests/**'
+      - '.devcontainer/**'
+      - 'compose.yml'
+      - '.github/actions/load-versions/action.yml'
+      - '.env.example'
+      - 'versions.env'
+      - '.github/workflows/integration.yml'
+  workflow_dispatch:
+    inputs:
+      build_libs:
+        description: Build irislab-tools and paiguard from libs/ instead of installing them from their package indexes
+        type: boolean
+        default: false
 ```
 
-The [Dockerfile](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/.devcontainer/Dockerfile) installs Node.js, Playwright and Artillery.
+### Workflow Steps
 
-**devcontainer.json**
+#### Read the production API build argument
 
-The [integration configuration](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/.devcontainer/integration/devcontainer.json) tells VS Code which container to open (`service`) and which services to start (`runServices`).
+Each runner needs the version of IrisLab Tools to install in the production API image. The workflow gets it from the checkout rather than duplicating the recipe version:
 
-```json
-{
-  "name": "IrisLab (CI)",
-  "dockerComposeFile": "../../compose.yml",
-  "service": "devcontainer",
-  "workspaceFolder": "/workspace",
-  "initializeCommand": "sh \"${localWorkspaceFolder}/.devcontainer/initializeCmd.sh\"",
-  "postCreateCommand": "sh .devcontainer/postCreateCmd.sh",
-  "runServices": [
-    "backend",
-    "mongodb",
-    "frontend",
-    "devcontainer",
-    "keycloak",
-    "keycloak-db",
-    "influxdb",
-    "grafana",
-    "alloy",
-    "loki"
-  ],
-  "remoteUser": "vscode",
-  "overrideCommand": false
-}
+```yaml
+- name: Read the production API build argument
+  run: |
+
+    set -eu
+
+    # Install "dev" dependencies
+    echo "::notice::Syncing the root virtual environment"
+    uv sync --locked --only-group dev
+
+    # Retrieve the version for "irislab-tools"
+    echo "::notice::Reading the production API build argument with Poe"
+    version=$(.venv/bin/poe -q irislab-tools-version)
+    echo "IRISLAB_TOOLS_VERSION=$version" >> "$GITHUB_ENV"
 ```
 
-### Project Layout
+- `run` installs the root dev tools from the lockfile and uses their Poe task to read the recipe.
+- `GITHUB_ENV` makes `IRISLAB_TOOLS_VERSION` available to the later Compose build. This is a library version, not an API image tag.
 
-IrisLab keeps its browser tests in `tests/e2e/` and its Artillery scenarios in `tests/load/`. Both use images from `tests/samples/`.
+#### Build, run and test the stack
 
-```text
-irislab-compose-project/
-├── .devcontainer/
-│   └── package.json                 # npm test commands
-└── tests/
-    ├── playwright.config.mjs        # Browser settings and reports
-    ├── e2e/
-    │   └── app.spec.mjs             # Login, logout, analysis and reference colors
-    ├── load/
-    │   ├── helpers/
-    │   │   ├── performance-flow.cjs # Keycloak login, upload and history checks
-    │   │   └── moderation-flow.cjs  # Upload and moderation checks
-    │   ├── performance.yml          # Concurrent uploads and history reads
-    │   ├── moderation.yml           # Check that pAIguard rejects flagged images
-    │   ├── rate-limit.yml           # Check the API request limit
-    │   └── smoke.yml                # One login, upload and history read in CI
-    └── samples/
-        ├── *-eyes.png               # Iris images for upload tests
-        └── paiguard/                # Images for moderation tests
+On AMD64 (`ubuntu-latest`) and ARM64 (`ubuntu-24.04-arm`), the same action starts the stack and executes both test suites:
+
+```yaml
+- name: Build, run and test the stack
+  id: stack
+  uses: devcontainers/ci@513af61f4de4f75d37e4438f184ba4358f0fc1ca # v0.3
+  env:
+    BUILDX_BAKE_ENTITLEMENTS_FS: '0'
+    COMPOSE_ENV_FILES: ${{ github.workspace }}/.env
+    INSTALL_PLAYWRIGHT_BROWSERS: '1'
+    IRISLAB_API_PLATFORM: linux/${{ matrix.arch }}
+    IRISLAB_API_DOCKERFILE: ${{ inputs.build_libs && 'Dockerfile.local' || 'Dockerfile' }}
+  with:
+    configFile: .devcontainer/integration/devcontainer.json
+    push: never
+    env: |
+      CI=true
+      CI_ARTIFACTS_DIR=/workspace/ci-artifacts
+      TEST_RESULTS_DIR=/workspace/ci-artifacts/playwright
+    runCmd: |
+
+      set -eu
+
+      # Readiness loop for backend and frontend services
+      for url in http://backend:8080/health/ready http://frontend:8501/_stcore/health; do
+        echo "Waiting for $url"
+        if ! timeout 60s curl --fail --silent --show-error --output /dev/null \
+          --max-time 5 --retry 30 --retry-all-errors --retry-delay 2 "$url"; then
+          echo "::error::$url did not become ready within 60 seconds"
+          exit 1
+        fi
+      done
+      status=0
+
+      # Run functional GUI tests
+      echo '::notice::Running functional GUI tests (Playwright)'
+      npm --prefix .devcontainer run gui-test || status=1
+
+      # Run API smoke tests using Artillery
+      echo '::notice::Running API smoke test (Artillery)'
+      npm --prefix .devcontainer run smoke-test || status=1
+      exit "$status"
 ```
 
-The [Dev Container’s package.json](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/.devcontainer/package.json) defines five shortcuts. The Artillery scripts use `cd ..` to run from the repository root.
+- `uses` runs the pinned Dev Containers CI action. `with.configFile` selects [the integration configuration](https://github.com/ValentinTwin1206/irislab/blob/b4619753d607f8c9852e42d2a16ff73ab61db362/.devcontainer/integration/devcontainer.json), whose `dockerComposeFile` points to `../../compose.yml`. Its `runServices` starts the development shell, backend, frontend, MongoDB, Keycloak and supporting services. Tests run in `/workspace` in the `devcontainer` service, not inside `backend`.
+- The step's `env` selects the architecture, Dockerfile and browser installation. `with.env` instead passes test settings into the running shell, including where Playwright should write artifacts.
+- `push: never` prevents image publication; it does not disable building. `runCmd` waits for both readiness endpoints, then records failures from either suite. A GUI failure does not suppress the smoke test.
 
-```json
-{
-  "scripts": {
-    "gui-test": "npx playwright test --config=../tests/playwright.config.mjs",
-    "moderation-test": "cd .. && npx artillery run tests/load/moderation.yml",
-    "performance-test": "cd .. && npx artillery run tests/load/performance.yml",
-    "rate-limit-test": "cd .. && npx artillery run tests/load/rate-limit.yml",
-    "smoke-test": "cd .. && npx artillery run tests/load/smoke.yml"
-  }
-}
-```
+**Is the API rebuilt?** Yes, on a fresh runner that reaches stack startup. In [the root Compose file](https://github.com/ValentinTwin1206/irislab/blob/b4619753d607f8c9852e42d2a16ff73ab61db362/compose.yml), `backend.build.context` is `./services/api`, and `dockerfile` is `${IRISLAB_API_DOCKERFILE:-Dockerfile}`. Compose builds the API image from the checkout and starts it; it does not simply pull a released API image or require every layer to be rebuilt without cache. The frontend has a separate `./services/frontend` build context.
 
-## End-To-End Testing 
+**Which libraries go into that image?** On a PR, push or default dispatch, the [production Dockerfile](https://github.com/ValentinTwin1206/irislab/blob/b4619753d607f8c9852e42d2a16ff73ab61db362/services/api/Dockerfile) installs published IrisLab Tools and pAIguard packages. On dispatch with `build_libs: true`, the action selects [`Dockerfile.local`](https://github.com/ValentinTwin1206/irislab/blob/b4619753d607f8c9852e42d2a16ff73ab61db362/services/api/Dockerfile.local). That file uses Compose's named `libs: ./libs` build context to build the Conda packages and pAIguard wheel from source. Both modes build the API; only the second tests it with libraries built from this checkout.
 
-### Playwright
-
-[Playwright](https://playwright.dev/) is an end-to-end testing framework for automating browsers and verifying web applications from a user's perspective. It supports Chromium, Firefox, and WebKit through one consistent API.
-
-In IrisLab, the `gui-test` script starts Playwright and runs the [GUI tests](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/tests/e2e/app.spec.mjs) against the running Compose services.
-
-```mermaid
-flowchart TD
-  Package["package.json: gui-test"] -->|starts| Runner["Playwright test runner"]
-  Config["tests/playwright.config.mjs"] -->|browser, URLs and reports| Runner
-  Spec["tests/e2e/app.spec.mjs"] -->|actions and assertions| Runner
-  Compose["compose.yml"] -->|test credentials and gateway| Runner
-  Runner -->|drives Chromium| Login["Streamlit → Keycloak → Streamlit callback"]
-  Runner -->|writes| Report["HTML report and failure artifacts"]
-```
-
-#### Playwright Configuration
-
-The [Playwright configuration](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/tests/playwright.config.mjs) selects Chromium and uses `FRONTEND_URL` as the starting address. During sign-in, the browser visits two services:
-
-| Address | Purpose |
-|---|---|
-| `http://localhost:8501` | Streamlit opens here by default. After sign-in, Keycloak sends the browser back to `/oauth2callback` at this address. |
-| `http://keycloak.localhost:8081` | Keycloak displays the sign-in page. |
-
-For GUI tests, Playwright reads `PLAYWRIGHT_HOST_GATEWAY` from Compose and builds the [Chromium hostname rules](#artillery-playwright-integration). Leave this variable unset when running Playwright directly on the host.
-
-#### Playwright Login Test
-
-Playwright gives each test an isolated browser page. In this shortened example, `page.goto('/')` opens the frontend. The test follows the redirect to Keycloak, signs in and checks that the username appears in the Streamlit sidebar before signing out.
-
-```javascript
-import { test, expect } from '@playwright/test';
-
-test('signs in through Keycloak', async ({ page }) => {
-  const username = process.env.KEYCLOAK_TEST_USERNAME;
-  const password = process.env.KEYCLOAK_TEST_PASSWORD;
-
-  if (!username || !password) {
-    throw new Error('Set KEYCLOAK_TEST_USERNAME and KEYCLOAK_TEST_PASSWORD in .env');
-  }
-
-  // Not signed in yet: no sign-out button.
-  await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Continue with Keycloak' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Sign out/ })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Continue with Keycloak' }).click();
-
-  // Sign in on the Keycloak login page.
-  await expect(page).toHaveURL(
-    /keycloak\.localhost:8081\/realms\/iris-analysis\/protocol\/openid-connect\/auth/,
-  );
-  await page.locator('#username').fill(username);
-  await page.locator('#password').fill(password);
-  await page.locator('#kc-login').click();
-
-  // The account section in the sidebar shows the user; sign out returns to the login screen.
-  const sidebarFooter = page.getByTestId('stSidebar').locator('.st-key-sidebar-footer');
-  await expect(sidebarFooter.getByText(username, { exact: true })).toBeVisible();
-  await sidebarFooter.getByRole('button', { name: /Sign out/ }).click();
-  await expect(page.getByRole('button', { name: 'Continue with Keycloak' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Sign out/ })).toHaveCount(0);
-});
-```
-
-The other two tests cover image analysis and the reference color gallery.
-
-### Artillery
-
-[Artillery](https://www.artillery.io/) is a load-testing tool for measuring how an application behaves when it receives requests from many concurrent users. It helps identify performance bottlenecks, high error rates, and slow response times before they affect users in production.
-
-Artillery runs a sequence of actions called a **scenario**. You choose how many virtual users start the scenario and when they start. Artillery reports how long the steps take and whether any users failed.
+The [Playwright suite](https://github.com/ValentinTwin1206/irislab/blob/b4619753d607f8c9852e42d2a16ff73ab61db362/tests/e2e/app.spec.mjs) exercises sign-in and sign-out, image analysis, and the reference color gallery in Chromium. The browser visits `localhost:8501` for the frontend and callback, and `keycloak.localhost:8081` for login. Inside the Dev Container those browser names must reach the **host's published ports**: `tests/playwright.config.mjs` uses `PLAYWRIGHT_HOST_GATEWAY` from Compose to map them to the gateway.
 
 #### Artillery Playwright Integration
 
-Artillery controls the workload. Its Playwright engine runs the [moderation test function](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/tests/load/helpers/moderation-flow.cjs) for each virtual user. It reaches IrisLab in two ways:
+Artillery controls how many users run a scenario. Its Playwright engine performs the browser login, then the helper uses an access token to call the API at `http://backend:8080`. Compose resolves `backend` directly on the service network. Artillery does not read the GUI suite's Playwright config, so [`tests/load/smoke.yml`](https://github.com/ValentinTwin1206/irislab/blob/b4619753d607f8c9852e42d2a16ff73ab61db362/tests/load/smoke.yml) sets its own Chromium hostname rules. It specifies one arrival and one upload, and checks that no virtual user failed.
 
-1. **Browser login:** Playwright opens Chromium and signs in through Keycloak.
-2. **API requests:** Playwright uses `page.request` and the access token to upload images directly to `http://backend:8080`. Docker resolves the service name `backend`, so these requests need no browser mapping.
+The scenario's `ensure` condition, `vusers.failed == 0`, makes a failed user fail the smoke test.
 
-**Chromium arguments in the Dev Container**
+### Workflow Results
 
-Artillery does not load `playwright.config.mjs`. Instead, the YAML below passes two arguments to Chromium through `engines.playwright.launchOptions.args`:
+After a successful stack step, Trivy scans both service images. If the step fails without cancellation, the workflow checks which images exist and selects each available image for scanning. A [version-loader failure](section-06.md#workflow-results) happens earlier, before the action builds the stack.
 
-- `--host-resolver-rules` maps `localhost` and `keycloak.localhost` to `172.30.0.1`, the [Compose network gateway](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/compose.yml). Without the mapping, Chromium would look inside the Dev Container for services running in other containers. The gateway lets it reach the host’s published ports while keeping the login and callback URLs unchanged.
-- `--disable-dev-shm-usage` tells Chromium to use temporary files when the container’s shared memory is limited. It does not affect networking.
+Look for `playwright-report-amd64` or `playwright-report-arm64` in the run's artifacts when report files exist. If readiness failed, the browser suites never started. If readiness succeeded, inspect the failing assertion or smoke scenario. The workflow uses development examples rather than publishing secrets. The [tests guide](https://github.com/ValentinTwin1206/irislab/blob/b4619753d607f8c9852e42d2a16ff73ab61db362/tests/README.md) also describes optional load scenarios beyond these two CI suites.
 
-The hostname rules apply only to Chromium. Other clients, such as Streamlit, use Compose’s `extra_hosts` entry to reach Keycloak.
+### Run the Commands Locally
 
-#### Artillery Moderation Test
+#### Prepare the Setup
 
-The [moderation test](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/tests/load/moderation.yml) checks whether pAIguard accepts a normal iris image and rejects flagged samples. `arrivalCount: 1` starts one virtual user during a one-second phase. The phase controls when the user starts, not when the test ends.
+Use Docker Desktop or Docker Engine with Compose 2.38+, VS Code with Dev Containers, and about 20 GB of free disk. At the IrisLab root **on the host**, create `.env` from `.env.example` if it is missing. Set `INSTALL_PLAYWRIGHT_BROWSERS=1` there before building. Set `IRISLAB_TOOLS_VERSION` to the recipe version from [GitHub Setup](section-01.md) (`0.2.0` at this revision). This build argument selects the published Conda library used by the backend image.
 
-```yaml
-config:
-  target: "http://backend:8080"
-  phases:
-    - duration: 1
-      arrivalCount: 1
-      name: "pAIguard rejects harmful uploads"
-  engines:
-    playwright:
-      launchOptions:
-        args:
-          - --disable-dev-shm-usage
-          - "--host-resolver-rules=MAP localhost 172.30.0.1, MAP keycloak.localhost 172.30.0.1"
-  processor: "./helpers/moderation-flow.cjs"
+Use the dev test user from `config/keycloak/realm-export.json`: `KEYCLOAK_TEST_USERNAME` and `KEYCLOAK_TEST_PASSWORD` in `.env` must match that account. `IRIS_PERF_CLIENT_SECRET` identifies the **frontend client**, not the user. It must match the realm's `iris-analysis-frontend` client and the `client_secret` in `services/frontend/.streamlit/secrets.toml`. The repository examples provide matching development values.
 
-scenarios:
-  - name: "Keycloak login, safe upload, harmful uploads"
-    engine: playwright
-    testFunction: runModerationJourney
-```
+#### Create the Environment
 
-`processor` points to the JavaScript module. `testFunction` names the function Artillery calls. After signing in, `runModerationJourney` performs two checks:
+Stop any source API and frontend processes using ports 8080 and 8501. Open **Dev Containers: Reopen in Container** and select **IrisLab (CI)** (`.devcontainer/integration/devcontainer.json`); rebuild if the image was built without Chromium. Unlike the local-development configuration, this one starts the backend and frontend containers. The initialize hook creates missing configuration files from the examples. The post-create hook runs `npm ci` in `.devcontainer` and links `node_modules` at the repository root.
 
-1. **Control:** Upload `blue-eyes.png` and expect HTTP `200`. This confirms that a normal upload works.
-2. **Moderation:** Upload each PNG or JPEG in `tests/samples/paiguard/`. Expect HTTP `422` and `content moderation` in the response. Checking the message rules out unrelated validation errors.
-
-!!! info "Artillery"
-	For more details on running and interpreting the tests, see the [README](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/tests/README.md).
-
-## Development Workflow
-
-### Prepare the Setup
-
-Install Docker and the [Dev Containers extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers) for VS Code. Start Docker and open `irislab-compose-project` locally in VS Code.
-
-Before building the container, configure the project’s `.env` file. If it does not exist, copy `.env.example` to `.env` in the repository root.
-
-1. **Set the API build version.** Set `IRISLAB_TOOLS_VERSION` to the `context.version` value in the [IrisLab tools recipe](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/libs/irislab-tools/recipe/recipe.yml).
-2. **Enable Chromium and configure the test account.** The build skips Chromium and its system dependencies by default. Use these settings for the local [Keycloak configuration](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/config/keycloak/realm-export.json):
-
-    ```dotenv
-    INSTALL_PLAYWRIGHT_BROWSERS=1
-    KEYCLOAK_TEST_USERNAME=example-user
-    KEYCLOAK_TEST_PASSWORD=example-password
-    IRIS_PERF_CLIENT_SECRET=streamlit-dev-secret
-    ```
-
-3. **Check the client secret.** The username and password identify the test user. `IRIS_PERF_CLIENT_SECRET` identifies the `iris-analysis-frontend` application. It must match both the Keycloak client secret and `client_secret` in `services/frontend/.streamlit/secrets.toml`. If the file is missing, VS Code creates it from `secrets.toml.example` during setup.
-
-### Create the Environment
-
-Run **Dev Containers: Reopen in Container** and select **IrisLab (CI)**. If you already built this container without Chromium, run **Dev Containers: Rebuild Container** instead.
-
-VS Code starts the services listed in `runServices` and runs [postCreateCmd.sh](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/.devcontainer/postCreateCmd.sh). The script installs the test dependencies with `npm ci` and links `node_modules` at the repository root so the tests can find Playwright.
-
-!!! info "Starting with Docker Compose instead"
-    If you start the stack outside VS Code, run these commands from the repository root on the host. Compose does not run the VS Code setup script automatically.
-
-    ```bash
-    docker compose up -d --build
-    docker compose exec devcontainer sh .devcontainer/postCreateCmd.sh
-    docker compose exec devcontainer bash
-    ```
-
-Inside the Dev Container, verify both tools from the repository root:
+In `/workspace` inside the integration container, check the API first:
 
 ```bash
-npx playwright --version
-artillery --version
+curl -fsS http://backend:8080/health/ready
 ```
 
-Open the [frontend](http://localhost:8501) or the [API](http://localhost:8080) in your browser. Run the following tests from the same container terminal.
-
-### Run the Moderation Test
-
-Run the [moderation scenario](#artillery-moderation-test) from the repository root in the Dev Container:
+Then check Streamlit. Both requests must succeed before the browser tests are meaningful:
 
 ```bash
-npm --prefix .devcontainer run moderation-test
+curl -fsS http://frontend:8501/_stcore/health
 ```
 
-Check that one virtual user completed the scenario and none failed. The `422` messages in the terminal are expected rejections. An unexpected status or rejection message fails the virtual user.
+#### Run the GUI Tests
 
-### Run the GUI Tests
-
-Run the Playwright suite from the repository root in the Dev Container:
+From `/workspace`, start Playwright through the npm script defined in `.devcontainer/package.json`:
 
 ```bash
 npm --prefix .devcontainer run gui-test
 ```
 
-Playwright lists the results in the terminal. For failed tests, it keeps screenshots, videos and traces in `/tmp/playwright-artifacts/results`. Open the HTML report to review each test and its attachments:
+#### Run the Smoke Test
+
+From the same directory, run the Artillery journey with the dev account:
 
 ```bash
-npx playwright show-report /tmp/playwright-artifacts/report
+npm --prefix .devcontainer run smoke-test
 ```
 
-### Run Other Tests in the Dev Container
+Look for passing Chromium assertions and one completed Artillery user with zero failures. Inspect the Playwright HTML report with `npx playwright show-report /tmp/playwright-artifacts/report` (Ctrl+C to exit). Failure screenshots, traces and videos are under `/tmp/playwright-artifacts/results` by default. If readiness succeeded but login failed, check the browser gateway, callback address, and test credentials before investigating the API.
 
-Run the performance test:
-
-```bash
-npm --prefix .devcontainer run performance-test
-```
-
-Run the rate-limit test, which sends enough requests to receive HTTP `429`:
-
-```bash
-npm --prefix .devcontainer run rate-limit-test
-```
-
-!!! info "Further reading"
-	For details about the test scenarios, configuration, generated reports, and result evaluation, see the [tests README](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/tests/README.md).
-
+One local run exercises one stack. After inspecting its reports, close the Dev Container and run `docker compose down` at the host checkout root to stop the stack while preserving its named volumes.

@@ -65,32 +65,33 @@ nav:
   - Chapter 01:
       - Overview: chapter-01/index.md
       - Sections:
-        - Section 01: chapter-01/section-01.md
-        - Section 02: chapter-01/section-02.md
-        - Section 03: chapter-01/section-03.md
-        - Section 04: chapter-01/section-04.md
+        - 01 · PythonSystem Environment: chapter-01/section-01.md
+        - 02 · Python `venv` Environments: chapter-01/section-02.md
+        - 03 · Python Conda Environments: chapter-01/section-03.md
+        - 04 · Python Dev Container: chapter-01/section-04.md
   - Chapter 02:
       - Overview: chapter-02/index.md
       - Sections:
-        - Section 01: chapter-02/section-01.md
-        - Section 02: chapter-02/section-02.md
-        - Section 03: chapter-02/section-03.md
-        - Section 04: chapter-02/section-04.md
+        - 01 · Python Wheels: chapter-02/section-01.md
+        - 02 · Debian Packages: chapter-02/section-02.md
+        - 03 · Conda Packages: chapter-02/section-03.md
+        - 04 · Python Containers: chapter-02/section-04.md
   - Chapter 03:
       - Overview: chapter-03/index.md
       - Sections:
-        - Section 01: chapter-03/section-01.md
-        - Section 02: chapter-03/section-02.md
-        - Section 03: chapter-03/section-03.md
-        - Section 04: chapter-03/section-04.md
+        - 01 · Project Scaffolding: chapter-03/section-01.md
+        - 02 · Dependency Management: chapter-03/section-02.md
+        - 03 · Cache Management: chapter-03/section-03.md
+        - 04 · Cache in CI: chapter-03/section-04.md
   - Chapter 04:
       - Overview: chapter-04/index.md
       - Sections:
-        - Section 01: chapter-04/section-01.md
-        - Section 02: chapter-04/section-02.md
-        - Section 03: chapter-04/section-03.md
-        - Section 04: chapter-04/section-04.md
-      - Bonus: chapter-04/bonus.md
+        - 01 · GitHub Repository Configuration: chapter-04/section-01.md
+        - 02 · Quality Gates: chapter-04/section-02.md
+        - 03 · Integration Tests: chapter-04/section-03.md
+        - 04 · Release and Publish: chapter-04/section-04.md
+        - 05 · Security: chapter-04/section-05.md
+        - 06 · Version Handling: chapter-04/section-06.md
   - Chapter 05:
       - Overview: chapter-05/index.md
       - Sections:
@@ -99,8 +100,10 @@ nav:
         - Section 03: chapter-05/section-03.md
         - Section 04: chapter-05/section-04.md
         - Section 05: chapter-05/section-05.md
-      - Bonus: chapter-05/bonus.md
   - Bonus:
       - Overview: chapter-bonus/index.md
       - Sections:
         - Bonus 02: chapter-bonus/bonus-02.md
+        - Bonus 03 · Monitoring: chapter-bonus/bonus-03.md
+        - Bonus 04 · Docker MCP Gateway: chapter-bonus/bonus-04.md
+        - Bonus 05 · Docker Model Runner: chapter-bonus/bonus-05.md

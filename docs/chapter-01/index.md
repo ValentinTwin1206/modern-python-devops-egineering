@@ -10,7 +10,7 @@ Use the navigation on the left to move through the chapter's sections:
 
 | Section | Summary | Project | Notebook |
 |---------|---------|---------|-----------|
-| [Section 01](./section-01.md) | Python system environment | - | [The Raise of Python](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/notebooks/nb1_python_system_lab/python_system_lab.ipynb) |
-| [Section 02](./section-02.md) | Python `venv` environment | [pAIguard](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/libs/paiguard/README.md) | [The Isolation Awakens](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/notebooks/nb2_python_venv_lab/python_venv_lab.ipynb) |
-| [Section 03](./section-03.md) | Python Conda environment | [IrisLab Tools](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/libs/irislab-tools/README.md) | |
-| [Section 04](./section-04.md) | Python Dev Containers | [IrisLab CLI](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/clients/cli/README.md) | |
+| [01 · Python System Environment](./section-01.md) | Python system environment | - | [The Raise of Python](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/notebooks/nb1_python_system_lab/python_system_lab.ipynb) |
+| [02 · Python `venv` Environments](./section-02.md) | Python `venv` environment | [pAIguard](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/libs/paiguard/README.md) | [The Isolation Awakens](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/notebooks/nb2_python_venv_lab/python_venv_lab.ipynb) |
+| [03 · Python Conda Environments](./section-03.md) | Python Conda environment | [IrisLab Tools](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/libs/irislab-tools/README.md) | |
+| [04 · Python Dev Containers](./section-04.md) | Python Dev Containers | [IrisLab CLI](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/clients/cli/README.md) | |

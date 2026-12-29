@@ -1,6 +1,6 @@
 # Python System Environment
 
-This page explains how Python is installed on common operating systems and where Python packages are live.
+System Python is the shared Python installation that an operating system, administrators, users, and sometimes projects may rely on. It includes the interpreter, standard library, and shared package locations, so installing packages there can affect more than one application.
 
 ## Applied Project
 

@@ -238,7 +238,7 @@ If you already [configured the agents in Section 01](./section-01.md#configure-t
 
 1. Open `irislab-compose-project` as the workspace folder in VS Code. In **Explorer**, create `.github/agents/` at the project root if it does not exist.
 2. Create `architect.agent.md` in that folder. Copy the contents of the [Architect example](#custom-agents), including both `---` lines but not the surrounding code fences. Save the file.
-3. In **Chat → Configure Tools**, match the GitHub, MongoDB, and Grafana tools to the `tools` list. The example uses the [Docker MCP Gateway](./bonus.md#configure-the-mcp-servers). If you connected the servers separately, select the equivalent read-only tools in the agent editor and save your changes.
+3. In **Chat → Configure Tools**, match the GitHub, MongoDB, and Grafana tools to the `tools` list. The example uses the [Docker MCP Gateway](../chapter-bonus/bonus-04.md#configure-the-mcp-servers). If you connected the servers separately, select the equivalent read-only tools in the agent editor and save your changes.
 4. Repeat step 2 for the **Developer** and **Reviewer** using their respective tabs and filenames. Keep command approvals enabled for the Developer.
 5. Open the Command Palette and run `Chat: Open Customizations`. Check that all three roles appear under **Agents**. In a new chat, select **Architect** from the agent picker and ask: “Which function handles `GET /api/v1/analyses`? Cite the file and line.” Open the cited route to verify the answer.
 

@@ -1,4 +1,4 @@
-# Bonus: Docker Model Runner
+# Docker Model Runner
 
 ## Applied Project
 
@@ -37,7 +37,7 @@ flowchart LR
 
 ### Project Setup
 
-Sentence generation is disabled by default. In `compose.yml`, uncomment both `models` blocks. The top-level entry selects the model artifact, and the frontend entry tells Compose which environment variables to inject.
+Sentence generation is disabled by default. In the [IrisLab Compose file](https://github.com/ValentinTwin1206/irislab/blob/b4619753d607f8c9852e42d2a16ff73ab61db362/compose.yml), uncomment both `models` blocks. The excerpt below shows them enabled. The top-level entry selects the model artifact, and the frontend entry tells Compose which environment variables to inject.
 
 ```yaml
 services:
@@ -80,7 +80,7 @@ docker model pull ai/smollm2:360M-Q4_K_M
 
 ### Verify Local Inference
 
-Start the [IrisLab development stack](https://github.com/ValentinTwin1206/irislab-compose-project#start-and-stop) with the updated Compose configuration. Confirm that the selected model is available:
+Start the [full IrisLab stack](../chapter-01/section-04.md#development-workflow) with the updated Compose configuration so the frontend receives the model endpoint. On the Docker host, confirm that the selected model is available:
 
 ```bash
 docker model ls

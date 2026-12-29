@@ -10,7 +10,7 @@ Use the navigation on the left to move through the chapter's sections:
 
 | Section | Summary | Project | Notebook |
 |---------|---------|---------|-----------|
-| [Section 01](./section-01.md) | Project scaffolding with uv | - | [A New Hope for Bob](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/notebooks/nb3_uv_proj_scaffolding_lab/uv_proj_scaffolding_lab.ipynb) |
-| [Section 02](./section-02.md) | Dependency management with uv | - | [Bob Discovers the Force of uv](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/notebooks/nb4_uv_dependency_lab/uv_dependency_lab.ipynb) |
-| [Section 03](./section-03.md) | Dependency caching with uv | [uv-cache-demo](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/notebooks/nb5_uv_cache_lab/pyproject.toml) | [Bob Follows the Cache](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/notebooks/nb5_uv_cache_lab/uv_cache_lab.ipynb) |
-| [Section 04](./section-04.md) | Using uv's cache in CI | [uv-cache.yml](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/.github/workflows/uv-cache.yml) | - |
+| [01 · Project Scaffolding](./section-01.md) | Project scaffolding with uv | - | [A New Hope for Bob](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/notebooks/nb3_uv_proj_scaffolding_lab/uv_proj_scaffolding_lab.ipynb) |
+| [02 · Dependency Management](./section-02.md) | Dependency management with uv | - | [Bob Discovers the Force of uv](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/notebooks/nb4_uv_dependency_lab/uv_dependency_lab.ipynb) |
+| [03 · Cache Management](./section-03.md) | Dependency caching with uv | [uv-cache-demo](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/notebooks/nb5_uv_cache_lab/pyproject.toml) | [Bob Follows the Cache](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/notebooks/nb5_uv_cache_lab/uv_cache_lab.ipynb) |
+| [04 · Cache in CI](./section-04.md) | Using uv's cache in CI | [uv-cache.yml](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/.github/workflows/uv-cache.yml) | - |
