@@ -57,7 +57,7 @@ The loop ends when the relevant tests pass, all material findings have been hand
 
 ### Alibaba Open Code Review
 
-[Alibaba Open Code Review](https://github.com/alibaba/open-code-review) is an open-source command-line tool. Its command is `ocr`. It reviews Git changes and can also scan complete files with `ocr scan`.
+[Alibaba Open Code Review](https://github.com/alibaba/open-code-review) is an open-source command-line tool written in GoLang. Its command is `ocr`. It reviews Git changes and can also scan complete files with `ocr scan`.
 
 OCR is designed to combine two approaches:
 
@@ -107,7 +107,7 @@ OCR supports two ways to use an AI model.
     ocr llm test
     ```
 
-    Use this mode when you have an API endpoint and credentials that can be used by OCR.
+    Use this mode when you have an API endpoint and credentials that can be used by OCR. The native mode would also be the recommended way to be used inside a standardized CI pipeline.
 
 === "Delegation Mode"
 
@@ -117,11 +117,11 @@ OCR supports two ways to use an AI model.
     ocr delegate preview
     ```
 
-    No separate LLM provider needs to be configured for OCR. The host agent's authentication, usage limits and costs still apply.
+    No separate LLM provider needs to be configured for OCR. The host agent's authentication, usage limits and costs still apply. Delegation mode might be more sufficient if the developer already has a paid plan for an coding agent. 
 
 
 !!! info "Important"
-	Delegation Mode does not run OCR's complete native review pipeline. The host agent performs the analysis and produces the report within OCR's review workflow.
+	Delegation Mode does not run OCR's complete native review pipeline. The host agent performs the analysis and produces the report within OCR's review workflow. A portable skill describes the review protocol and manages the host's agent. 
 
 ### Coding Agent Integrations
 
@@ -186,7 +186,7 @@ You can use OCR with different coding agents. The installation method depends on
     Check the repository's integration guide for the current support and installation instructions for your agent.
 
 !!! info "VS Code and GitHub Copilot Chat"
-    The Copilot CLI plugin and GitHub Copilot Chat in VS Code are different integrations. This walkthrough uses the `ocr` CLI from the VS Code terminal. You can continue to use the **Reviewer** custom agent from Section 03 for a separate, read-only review. Do not assume that installing the Copilot CLI plugin automatically installs a skill into VS Code Copilot Chat.
+    The Copilot CLI plugin and GitHub Copilot Chat in VS Code are different integrations. This walkthrough uses the `ocr` CLI from the VS Code terminal.
 
 ### Human Review
 
@@ -240,6 +240,14 @@ Choose one of the two modes below. For this course, Delegation Mode is useful wh
 
     Install the appropriate Agent Skill or plugin for your coding agent as described in [Coding Agent Integrations](#coding-agent-integrations).
 
+    For agents that support the portable Agent Skills format, you can install the OCR skills with:
+
+    ```bash
+    npx skills add alibaba/open-code-review
+    ```
+
+    Select your coding agent and the `open-code-review-delegate` skill during installation.
+
     You do not need to run `ocr config provider` or `ocr config model`. The host agent supplies the model and authentication.
 
     Check that OCR is available:
@@ -249,6 +257,7 @@ Choose one of the two modes below. For this course, Delegation Mode is useful wh
     ```
 
     Then start the supported coding agent in the IrisLab repository and ask it to use the `open-code-review-delegate` skill.
+
 
 ### Select the Changes to Review
 
@@ -263,6 +272,31 @@ ocr review --from origin/main --preview
 The preview shows the selected files and exclusions without calling the model. Check that the list contains the files changed for your task and does not contain unrelated work.
 
 If the preview is not what you expect, stop and correct the Git state or review range before continuing.
+
+For Delegation Mode, you can also inspect the review scope and the rules assigned to individual files before starting the analysis.
+
+Preview the delegated review scope:
+
+```bash
+ocr delegate preview --format json
+```
+
+This displays the files assigned to the delegated review.
+
+To inspect the review rules for specific files, run:
+
+```bash
+ocr delegate rule src/service.py src/worker.py
+```
+
+Replace the example paths with files from your feature branch. This shows which project-specific and language-specific instructions the agent will receive during the review.
+
+!!! info "Complete Repository check"
+    `ocr` provides the possibility to check the complete repository with its file content, use the following command:
+
+    ```bash
+    ocr scan --path src
+    ```
 
 ### Review the Changes
 

@@ -73,14 +73,17 @@ A **custom agent** has instructions and tools tailored to a specific role. For e
 |---|---|
 | Architect | Traces the history request through the code and plans changes. |
 | Developer | Writes tests and implements changes you approve. |
-| Reviewer | Checks the changes against the requirements without editing files. |
 
-### Playwright Test Agents
+### Test Agents
 
 [Playwright Test Agents](./section-04.md#playwright-test-agents) help test the IrisLab dashboard. The **Planner** outlines the steps, the **Generator** writes the browser test, and the **Healer** suggests fixes when it fails.
 
 !!! info "Configure Playwright Agents"
 	Check [Section 04](./section-04.md) how to configure Playwright Test Agents
+
+### Code Review Agents
+
+Alibaba's [Open Code Review](./section-05.md) is an opensource code review CLI tool based on an deterministic review pipeline and ai-assisted reasoning. With it's integration with local coding agents it is a powerfull addon for final code reviews.
 
 ### Model Context Protocol
 
@@ -102,9 +105,11 @@ The [Architect](./section-03.md#custom-agents) investigates the GitHub issue usi
 
 ## Development Workflow
 
-### Configure the Building Blocks
+### Configure MCP Servers
 
 Open `irislab-compose-project` in VS Code. Follow the [Bonus section](./bonus.md#configure-the-gateway-in-vs-code) to connect GitHub, Grafana, and MongoDB through the Docker MCP Gateway. Use the checks in each server’s tab to verify the connection.
+
+### Configure the Building Blocks
 
 To configure custom agents follow the next steps.
 

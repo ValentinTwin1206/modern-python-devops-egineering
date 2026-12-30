@@ -129,21 +129,6 @@ Compare the tools and responsibilities in each tab. Follow [Configure Custom Age
 	Do not publish changes.
 	```
 
-=== "Reviewer"
-
-	Save as `reviewer.agent.md`.
-
-	```markdown
-	---
-	name: Reviewer
-	description: Compare an IrisLab change with its acceptance criteria.
-	tools: [read, search]
-	---
-	Review the supplied diff without editing files.
-	For each issue, cite the file and line, explain the impact,
-	and suggest a fix. State what you could not verify.
-	```
-
 ### Agent Skills
 
 An **agent skill** describes **how to complete a task**. While a custom agent defines a role, a skill gives that agent a set of steps it can reuse. You write the steps once in `SKILL.md` instead of repeating them in every prompt.
@@ -232,6 +217,8 @@ Keep **working rules** separate from **visual guidelines**. Look at `render_dash
 !!! tip "Compare the results"
 	In two fresh chats, start from the same code and ask for a layout proposal for **Previous**, **Next**, and the page number. Give both chats the same prompt, but include the two frontend files only in the second. Which proposal reuses more of the dashboard, and which would need fewer manual changes?
 
+## Development Workflow
+
 ### Configure Custom Agents
 
 If you already [configured the agents in Section 01](./section-01.md#configure-the-building-blocks), skip to [Implement Tasks Sequentially](#implement-tasks-sequentially). Otherwise, set up the roles once for your project.
@@ -239,13 +226,11 @@ If you already [configured the agents in Section 01](./section-01.md#configure-t
 1. Open `irislab-compose-project` as the workspace folder in VS Code. In **Explorer**, create `.github/agents/` at the project root if it does not exist.
 2. Create `architect.agent.md` in that folder. Copy the contents of the [Architect example](#custom-agents), including both `---` lines but not the surrounding code fences. Save the file.
 3. In **Chat → Configure Tools**, match the GitHub, MongoDB, and Grafana tools to the `tools` list. The example uses the [Docker MCP Gateway](./bonus.md#configure-the-mcp-servers). If you connected the servers separately, select the equivalent read-only tools in the agent editor and save your changes.
-4. Repeat step 2 for the **Developer** and **Reviewer** using their respective tabs and filenames. Keep command approvals enabled for the Developer.
+4. Repeat step 2 for the **Developer**. Keep command approvals enabled for the Developer.
 5. Open the Command Palette and run `Chat: Open Customizations`. Check that all three roles appear under **Agents**. In a new chat, select **Architect** from the agent picker and ask: “Which function handles `GET /api/v1/analyses`? Cite the file and line.” Open the cited route to verify the answer.
 
 !!! info "Optional agent handoff"
 	For an optional [handoff](https://code.visualstudio.com/docs/agent-customization/custom-agents#_handoffs), enable `chat.agentHost.handoffs.enabled` in User Settings and start a new chat. If the setting is unavailable, omit `request_agent_handoff` and the handoff instructions from the Architect example. Switch to the Developer manually instead.
-
-## Development Workflow
 
 ### Implement Tasks Sequentially
 
