@@ -8,14 +8,14 @@ This chapter shows how CI/CD can support a multi-component Python project, using
 
 Use the navigation on the left to move through the chapter's sections:
 
-| Section | What you can verify |
-| --- | --- |
-| [01 · GitHub Repository Configuration](section-01.md) | Trace a proposed change to its reviewer policy, lockfile, and local Poe task. |
-| [02 · Quality Gates](section-02.md) | Run a component gate and interpret its test report. |
-| [03 · Integration Tests](section-03.md) | Trace the API build to its Dockerfile and library inputs, then exercise the stack with Playwright and Artillery. |
-| [04 · Release and Publish](section-04.md) | Preview a component version and identify what GitHub would publish. |
-| [05 · Security](section-05.md) | Scan the repository and interpret a Trivy result. |
-| [06 · Version Handling](section-06.md) | Validate shared tool versions and check where a value is consumed. |
+| Section | Summary | Target Workflow |
+| --- | --- | --- |
+| [01 · GitHub Repository Configuration](section-01.md) | Trace a proposed change to its reviewer policy, lockfile, and local Poe task. | - |
+| [02 · Quality Gates](section-02.md) | Run a component gate and interpret its test report. | `ci.yml` |
+| [03 · Integration Tests](section-03.md) | Trace the API build to its Dockerfile and library inputs, then exercise the stack with Playwright and Artillery. | `integration.yml` |
+| [04 · Release and Publish](section-04.md) | Preview a component version and identify what GitHub would publish. | `release.yml` |
+| [05 · Security](section-05.md) | Scan the repository and interpret a Trivy result. | `security.yml` |
+| [06 · Version Handling](section-06.md) | Validate shared tool versions and check where a value is consumed. | - |
 
 !!! info "Results in CI"
     The examples describe how the workflows are configured, not a guarantee that a hosted run is green. In particular, [Version Handling](section-06.md#workflow-results) explains why the version loader can stop a job before its tests begin.
