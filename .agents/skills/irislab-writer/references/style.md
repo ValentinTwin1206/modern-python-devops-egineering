@@ -1,45 +1,45 @@
-# Editorial conventions
+# Editorial style
 
-Write clear, compact English for developers learning the topic. Use active
-voice, present tense and consistent terms. Explain only the details needed to
-understand a decision or complete the task. Keep related sentences together.
-Avoid filler, fragmented paragraphs, excessive headings and colons in prose.
+Write concise, descriptive English for developers. The text should be easy to follow, engaging and technically accurate. Explain technical concepts in a natural, narrative way rather than presenting them as a sequence of isolated facts.
 
-Explain the problem before the solution. Introduce one concept at a time and
-connect it to the IrisLab project. Link to earlier explanations instead of
-repeating them. Make each workflow usable from its stated prerequisites.
+Use active voice and present tense. Prefer clear, direct sentences with familiar wording. Keep technical terminology where it adds precision, but explain its purpose through context. Avoid unnecessarily formal, abstract or specification-like language.
 
-Prefer concepts before practice. Explain the essential parts and their
-relationships, then guide readers through using them and checking the result.
-Use meaningful headings rather than mandatory “Theory” and “Practice” labels.
-Follow the approved sequence or established chapter layout when a different
-order works better, such as explaining and checking one pipeline stage at a time.
+## Explain through context
 
-Introduce every code block before it appears. Explain the purpose, important
-options and expected result first. Use an accurate fence language and a file
-title for complete files. Give each meaningful terminal command its own block.
-Chain only obvious preparation such as `mkdir demo && cd demo`. Omit prompts.
-Separate expected output from commands. State the starting directory and how
-to exit interactive steps. Verify results before stopping services.
+Describe what a component does, how it works and why it is needed. Connect individual operations into a coherent explanation so readers understand how the parts fit together.
 
-Prefer Material tabs for architecture or platform alternatives, equivalent
-commands and file comparisons. Keep sequential steps in reading order. Indent
-tab bodies by four spaces in addition to the original code indentation.
+Prefer explaining a process as a sequence of related actions. Show how one step enables or leads to the next, rather than describing each operation independently.
 
-For example, introduce both alternatives with one sentence.
+Introduce technical details where they become relevant. Explain the purpose of configuration, dependencies, commands and implementation choices instead of merely naming them.
 
-````markdown
-Build the image for the target architecture.
+Connect explanations to the IrisLab project and use concrete examples to make abstract concepts easier to understand.
 
-=== "AMD64"
+## Keep the writing concise and readable
 
-    ```bash
-    docker build --platform linux/amd64 .
-    ```
+Keep paragraphs focused on one related topic, but allow several connected sentences to build a complete explanation. Prefer a natural reading flow over artificially short paragraphs or fragmented statements.
 
-=== "ARM64"
+Remove repetition, unnecessary qualifications and details that do not help the reader understand the topic or complete the task. Avoid excessive headings, bullet lists and colons in prose.
 
-    ```bash
-    docker build --platform linux/arm64 .
-    ```
-````
+Vary sentence structure naturally. Use transitions to connect related ideas, but avoid repetitive introductory phrases and mechanical wording.
+
+## Structure explanations and practical guidance
+
+Explain concepts in a logical order, moving from the overall purpose to the relevant details. Introduce problems before presenting solutions and explain the reasoning behind important decisions.
+
+Combine conceptual explanations with practical guidance where appropriate. Make workflows understandable from their stated prerequisites and show how to verify their results.
+
+Use meaningful headings that describe the content. Follow the established chapter structure while allowing the explanation to determine the most natural order.
+
+## Present code and commands clearly
+
+Introduce every code block with a sentence explaining what it does and why it is needed. Describe important options and the expected result before or after the example, as appropriate.
+
+Use accurate fence languages and file titles for complete files. Give meaningful terminal commands their own code blocks. Chain simple preparation commands where appropriate.
+
+Omit terminal prompts and separate expected output from commands. State the starting directory when relevant, explain how to exit interactive steps and verify results before stopping services.
+
+## Use Material tabs appropriately
+
+Use Material tabs when presenting alternatives such as different architectures, platforms, equivalent commands or file variations. Introduce the alternatives with a sentence explaining what they demonstrate.
+
+Keep sequential instructions in reading order rather than placing them in tabs. Indent tab bodies by four spaces in addition to the original code indentation.

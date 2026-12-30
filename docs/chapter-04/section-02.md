@@ -170,7 +170,7 @@ The following table provides an overview of the quality gates executed for each 
 
 #### Aggregate CI Status
 
-The final `ci-ok` job aggregates the results of the dedicated `component` jobs into a single status check for the entire CI workflow. It must be configured as a required status check in the `main` branch protection rule. It runs regardless of whether individual jobs succeed or are skipped and fails only if any required CI job fails or is cancelled. This ensures that path-filtered jobs can be skipped without blocking pull requests.
+The final `ci-ok` job aggregates the results of the dedicated `component` jobs **into a single status check** for the entire CI workflow. It must be configured as a required status check in the `main` branch protection rule. It runs regardless of whether individual jobs succeed or are skipped and fails only if any required CI job fails or is cancelled. This ensures that path-filtered jobs can be skipped without blocking pull requests.
 
 ```yaml
 ci-ok:
@@ -186,16 +186,52 @@ ci-ok:
 
 ### Run the Commands Locally
 
-In **IrisLab (local development)**, start at `/workspace` with uv and network access to the package indexes. Run the [gate script](https://github.com/ValentinTwin1206/irislab/blob/b4619753d607f8c9852e42d2a16ff73ab61db362/.github/workflows/scripts/quality-gates.sh) used by the matrix. It syncs the root lock for Poe, sets up pAIguard, and runs lint, type checks, unit tests and a package build:
+It is common practice to make pipeline checks executable locally, allowing developers to validate changes before pushing them to the remote repository, catch issues early and increase the likelihood of a successful CI run. In IrisLab, [Poe](https://github.com/nat-n/poethepoet) provides named tasks for individual checks, defined in the root `pyproject.toml` and executed through the shared uv-managed environment. For example, the following excerpt from the root `pyproject.toml` defines a Poe task for the `irislab-api` component's quality gates:
 
-```bash
-bash .github/workflows/scripts/quality-gates.sh paiguard
+```toml
+irislab-api-build = { cmd = "docker compose build backend", uses = { IRISLAB_TOOLS_VERSION = "irislab-tools-version" }, executor = { type = "simple" } }
+irislab-api-setup = { cmd = "bash scripts/setup-api.sh", executor = { type = "simple" } }
+irislab-api-version-dump = { cmd = "semantic-release -v version --no-vcs-release", cwd = "services/api", executor = { type = "simple" } }
+irislab-api-lint = "ruff check -- services/api"
+irislab-api-typecheck = { cmd = "mypy", cwd = "services/api" }
 ```
 
-On success, expect `All quality gates passed for paiguard`. Inspect `ci-artifacts/paiguard-unit.xml` for individual test results. For a shorter edit-and-check cycle, run just the root lint task:
+To execute a single Poe task, run following command from the project root:
 
 ```bash
-uv run poe paiguard-lint
+uv run poe irislab-api-lint
 ```
 
-Lint alone checks style without producing a test report. Neither local command sets the PR's `ci-ok` status.
+The `quality-gates.sh` script, executed in [Run Component Quality Gates](http://127.0.0.1:8000/chapter-04/section-02/#run-component-quality-gates), uses these tasks to prepare and run the checks for a selected component, following the same approach as CI. To run the full quality-gate sequence for a component, execute `quality-gates.sh` from the project root and pass the component name. The script syncs the root environment, prepares the component’s required environments, and runs its applicable gates:
+
+=== "`irislab-api`"
+
+    ```bash
+    bash .github/workflows/scripts/quality-gates.sh irislab-api
+    ```
+
+=== "`frontend`"
+
+    ```bash
+    bash .github/workflows/scripts/quality-gates.sh frontend
+    ```
+
+=== "`irislab-cli`"
+
+    ```bash
+    bash .github/workflows/scripts/quality-gates.sh irislab-cli
+    ```
+
+=== "`irislab-tools`"
+
+    ```bash
+    bash .github/workflows/scripts/quality-gates.sh irislab-tools
+    ```
+
+=== "`paiguard`"
+
+    ```bash
+    bash .github/workflows/scripts/quality-gates.sh paiguard
+    ```
+
+> These commands assume you are in IrisLab’s local development environment at `/workspace` with network access to the package indexes.

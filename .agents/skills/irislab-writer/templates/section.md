@@ -1,15 +1,15 @@
 # <Section title>
 
-<Observable goal and prerequisites in one paragraph.>
+<Introduce the topic descriptively. Explain what it is, why it matters and which core concepts or mechanisms it involves. Keep the introduction concise, informative and focused.>
 
-## <Topic>
+## <Project or workflow context>
 
-<Explain the problem, the building blocks and how they work together.>
+<Connect the concepts to the relevant IrisLab component, target workflow or implementation. Explain how the concepts are applied in practice and link to the corresponding source where applicable.>
 
-## Applied Project
+## <Conceptual topic>
 
-<Connect the concepts to the IrisLab component and link its source.>
+<Explain the underlying problem, the relevant building blocks and how they work together. Use a natural, descriptive narrative to establish the concepts and their relationships.>
 
-## Development Workflow
+## <Practical section title>
 
-<Walk through setup, execution, verification and cleanup in order.>
+<Describe the relevant process, such as development, packaging, local reproduction or deployment. Guide readers through the necessary steps, including setup, execution and verification where applicable.>
