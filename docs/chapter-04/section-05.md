@@ -10,9 +10,8 @@ The target workflow that implements the *Security* checks of `irislab` is [`secu
 
 ### Workflow Triggers
 
-#### Workflow Events
-
-A pull request targeting `main` starts a scan of the PR checkout. A push to `main` scans the updated branch. The weekly schedule selects the default branch every Monday at 05:00 UTC, even when no new commit has landed. A manual dispatch scans the selected ref without requiring any input.
+The workflow starts for pull requests targeting `main` and pushes to `main`, regardless of which files changed.
+Additionally, the weekly schedule (`on.schedule`) selects the default branch (`main`) every Monday at 05:00 UTC, even when no new commit has landed. A manual dispatch scans the selected ref without requiring any input.
 
 ```mermaid
 flowchart LR
@@ -23,25 +22,9 @@ flowchart LR
     W --> J["trivy-fs"]
 ```
 
-#### Changed Paths
-
-Neither branch event has a changed-path condition. Every qualifying event selects the same `trivy-fs` job, even for a documentation-only change. The scanner's `scan-ref` sets the directory to inspect after checkout; it does not decide whether the workflow starts.
-
-```yaml
-on:
-  pull_request:
-    branches: [main]
-  push:
-    branches: [main]
-  schedule:
-    # Weekly, to catch vulnerabilities published after the last change.
-    - cron: '0 5 * * 1'
-  workflow_dispatch:
-```
-
 ### Workflow Steps
 
-The `trivy-fs` job checks out the repository and executes the local composite action `load-versions` to validate (`with.validate: true`) and export the tool version pins to the *GitHub Environment*:
+The `trivy-fs` job checks out the repository and executes the local composite action `load-versions` to validate (`with.validate: true`) the tool version pins in `versions.env` and export them to the *GitHub Environment*:
 
 ```yaml
 - name: Load shared tool versions
@@ -50,9 +33,9 @@ The `trivy-fs` job checks out the repository and executes the local composite ac
     validate: true
 ```
 
-#### Trivy repository scan
+#### Trivy Repository Scan
 
-If export succeeds, the next step selects the catalog's scanner version. Its inputs specify the scan target, scanners and failure policy:
+If the export succeeds, the next step runs Trivy to scan the repository for known vulnerabilities and exposed secrets. It selects the scanner version defined in the shared catalog and configures the scan target, enabled scanners, severity threshold, and failure policy. The following configuration shows how these settings are passed to the Trivy GitHub Action:
 
 ```yaml
 - name: Trivy repository scan
@@ -80,7 +63,7 @@ If export succeeds, the next step selects the catalog's scanner version. Its inp
 
 #### Scan the Repository
 
-From the IrisLab repository root on the **Docker host**, run this filesystem scan with Docker running and network access to download Trivy and its vulnerability database. The image tag matches `TRIVY_VERSION` in the checked-in version catalog. The scan checks repository files for secrets and lock files for critical vulnerabilities with fixes, following the workflow's failure policy:
+From the IrisLab repository root on the host, run the following filesystem scan with Docker running and network access to download Trivy and its vulnerability database. Trivy scans the repository for exposed secrets and known vulnerabilities in dependency files such as `uv.lock`. The scan is limited to `CRITICAL` vulnerabilities with available fixes. If a matching finding is detected, Trivy returns a nonzero exit code, allowing the scan to act as a quality gate.
 
 ```bash
 docker run --rm \
@@ -95,11 +78,22 @@ docker run --rm \
 
 > Replace `${TRIVY_VERSION}` with the version provided in `versions.env` file
 
-Review the findings and exit status together. A completed scan exits zero when it finds no issues matching the configured policy. With `--exit-code 1`, Trivy returns status `1` when a completed scan finds a policy match; inspect the table to see whether it is a vulnerability or a secret. A scanner, network, or database error can also stop the command, so check Trivy's diagnostics before interpreting a nonzero status as a finding. Local files that are not in the GitHub checkout, including untracked files, can make the report differ from CI.
+!!! warning "Exit Code and Result"
+    Review the findings and exit status together. A completed scan exits with code `0` if no findings match the configured policy. An exit code of `1` indicates a policy violation, but can also result from scanner, network, or database errors. Always check Trivy's diagnostic output before interpreting a nonzero exit code as a security finding.
+
+#### Example Vulnerability Finding
+
+The following is an illustrative example of how Trivy reports a vulnerability (not an actual finding from the attached lock file):
+
+```text
+Library          Vulnerability    Severity   Status    Installed Version   Fixed Version
+---------------- ---------------- ---------- --------- ------------------- -------------
+example-package  CVE-20XX-0000    CRITICAL   affected  1.2.0               1.2.1
+```
 
 #### Scan the Irislab API Image
 
-This separate example scans packages in a locally built API image. `security.yml` scans the repository, not images; the [integration](section-03.md) and [release](section-04.md) workflows scan images they build. The example requires a local image tagged `irislab-api:dev`; if Compose gave it another tag, use the reference shown by `docker compose images`. Trivy reads the image through the host Docker socket:
+To scan a locally built IrisLab API image instead of the repository files, you can run a separate Trivy image scan. While `security.yml` focuses on repository files, the [`integration.yml`](section-03.md) and [`release.yml`](section-04.md) workflows also scan the Docker images they build. The following example assumes that the API image is tagged `irislab-api:dev`. If *Docker Compose* uses a different tag, retrieve the correct image reference with `docker compose images`. Trivy accesses the local image through the mounted Docker socket (`/var/run/docker.sock`) and checks it for critical vulnerabilities with available fixes.
 
 ```bash
 docker run --rm \
@@ -113,6 +107,3 @@ docker run --rm \
 ```
 
 > Replace `${TRIVY_VERSION}` with the version provided in `versions.env` file
-
-!!! warning "CVE Database Updates"
-    A newer vulnerability database can change results for the same repository or image.
