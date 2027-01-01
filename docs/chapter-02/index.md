@@ -13,7 +13,7 @@ Use the navigation on the left to move through the chapter's sections:
 
 | Section | Summary | Project | Notebook |
 |---------|---------|---------|-----------|
-| [Section 01](./section-01.md) | Python wheels | [pAIguard](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/libs/paiguard/README.md) | |
-| [Section 02](./section-02.md) | Debian packages | [IrisLab CLI](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/clients/cli/README.md) | |
-| [Section 03](./section-03.md) | Conda packages | [IrisLab Tools](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/libs/irislab-tools/README.md) | |
-| [Section 04](./section-04.md) | Python containers | [IrisLab API](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/services/api/README.md) | |
+| [01 · Python Wheels](./section-01.md) | Python wheels | [pAIguard](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/libs/paiguard/README.md) | |
+| [02 · Debian Packages](./section-02.md) | Debian packages | [IrisLab CLI](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/clients/cli/README.md) | |
+| [03 · Conda Packages](./section-03.md) | Conda packages | [IrisLab Tools](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/libs/irislab-tools/README.md) | |
+| [04 · Python Containers](./section-04.md) | Python containers | [IrisLab API](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/services/api/README.md) | |

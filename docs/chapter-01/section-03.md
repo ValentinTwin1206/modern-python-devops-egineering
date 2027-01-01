@@ -1,6 +1,6 @@
 # Python Conda Environments
 
-This page covers Conda environments and the Conda package ecosystem. In this project, use the `micromamba` command-line tool to create and manage those environments. This workflow can replace the usual `pip` plus `venv` setup when one environment needs Python, Python packages, native libraries, and other non-Python dependencies.
+Conda environments manage Python alongside dependencies from Conda channels, including native libraries and other non-Python packages. This section uses the `micromamba` command-line tool to create and manage an environment, showing when Conda can replace the usual `pip` plus `venv` setup.
 
 ## Applied Project
 

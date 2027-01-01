@@ -1,252 +1,66 @@
-# Python Service Orchestration
+# GitHub Repository Configuration
 
-## Applied Project
+## Follow a Frontend Lockfile Change
 
-The applied project is an integrated iris lab analyzation for analyzing incoming pictures of the iris. It consists of four main application components:
+Imagine a pull request that updates `services/frontend/uv.lock`. Before running tests, establish who should review the change, which environment owns the lock, and how the team decides whether to merge it.
 
-* A [Streamlit](https://streamlit.io/) frontend provides the browser-based user interface. Users sign in through the frontend and upload images for iris analysation. 
-* A [Keycloak](https://www.keycloak.org/) provides the OpenID Connect (OIDC) identity service. It authenticates users, manages the configured realm and client, and issues tokens for authenticated requests.
-* A [FastAPI](https://fastapi.tiangolo.com/) backend analyzes incoming pictures of the iris, authorizes protected operations, stores the data in MongoDB, and returns the response.
-* The [pAIGuard](https://github.com/ValentinTwin1206/modern-python-devops-egineering/blob/main/projects/proj1_paiguard/README.md) library scans every uploaded image with local AI models and rejects NSWF or violent content before the backend analyzes it.
+The [contributor guide](https://github.com/ValentinTwin1206/irislab/blob/b4619753d607f8c9852e42d2a16ff73ab61db362/CONTRIBUTING.md#workflow-github-flow) calls for a short-lived branch and a focused pull request. Before squash-merging to `main`, the PR needs one review, a green `ci-ok` and a Conventional Commit title such as `fix(frontend): update the image decoder`. The title becomes the commit message used in release decisions.
 
-```mermaid
-flowchart LR
-    B["Browser"] --> UI["Streamlit Frontend"]
-    UI -->|login| K["Keycloak OIDC"]
-    K -->|access token| UI
-    UI -->|Bearer token| A["FastAPI backend"]
-    A --> D["MongoDB/GridFS"]
-    K --> P["User DB"]
-```
-
-!!! info "For more information"
-    The individual components are documented in their own README files:
-
-    * [Frontend README](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/frontend/README.md)
-    * [Backend README](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/backend/README.md)
-    * [Keycloak README](https://github.com/ValentinTwin1206/irislab-compose-project/blob/main/keycloak/README.md)
-
-### Project Setup
-
-Docker Compose defines separate `dev` and `prod` profiles. The `prod` profile contains the API, frontend, databases, and monitoring services. Choose one profile when starting the stack:
-
-```bash
-docker compose --env-file .env --profile dev up -d # only starts the devcontainer
-docker compose --env-file .env --profile prod up -d
-```
-
-The Compose configuration is stored in `projects/bonus1_license_service_oidc/docker-compose.yml`. 
+The [title check](https://github.com/ValentinTwin1206/irislab/blob/b4619753d607f8c9852e42d2a16ff73ab61db362/.github/workflows/pr-title.yml) has no base-branch filter. Editing the title alone reruns it:
 
 ```yaml
-services:
-  backend:
-    profiles: [prod]
-    image: docker.io/pravilicious89/irislab-api:0.0.2
-    depends_on:
-      mongodb:
-        condition: service_healthy
-    ports:
-      - "8080:8080"
-    environment:
-      MONGODB_URI: mongodb://${MONGODB_ROOT_USERNAME}:${MONGODB_ROOT_PASSWORD}@mongodb:27017/?authSource=admin
-      MONGODB_DATABASE: ${MONGODB_DATABASE}
-      OIDC_ISSUER_URL: ${OIDC_ISSUER_URL}
-      OIDC_JWKS_URL: ${OIDC_JWKS_URL}
-      OIDC_REQUIRED_ROLE: ${OIDC_REQUIRED_ROLE:-}
-      IRISLAB_API_RATE_LIMIT: ${IRISLAB_API_RATE_LIMIT:-100/minute}
-      KEYCLOAK_INTERNAL_URL: ${KEYCLOAK_INTERNAL_URL:-http://keycloak:8080}
-      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-iris-analysis}
-      KEYCLOAK_ADMIN_CLIENT_ID: ${KEYCLOAK_ADMIN_CLIENT_ID:-iris-admin-service}
-      KEYCLOAK_ADMIN_CLIENT_SECRET: ${KEYCLOAK_ADMIN_CLIENT_SECRET:?Set KEYCLOAK_ADMIN_CLIENT_SECRET in .env}
-    networks:
-      irislab_network:
-        ipv4_address: ${IRIS_API_IP}
-
-  mongodb:
-    profiles: [prod]
-    image: mongo:8.0
-    environment:
-      MONGO_INITDB_ROOT_USERNAME: ${MONGODB_ROOT_USERNAME}
-      MONGO_INITDB_ROOT_PASSWORD: ${MONGODB_ROOT_PASSWORD}
-    ports:
-      - "127.0.0.1:${MONGODB_HOST_PORT}:27017"
-    volumes:
-      - mongodb_data:/data/db
-    healthcheck:
-      test:
-        - CMD-SHELL
-        - mongosh --quiet --eval 'db.adminCommand("ping").ok' --username "$$MONGO_INITDB_ROOT_USERNAME" --password "$$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin
-      interval: 5s
-      timeout: 5s
-      retries: 20
-    networks:
-      irislab_network:
-        ipv4_address: ${MONGODB_IP}
-
-  frontend:
-    profiles: [prod]
-    build: ./frontend
-    depends_on:
-      backend:
-        condition: service_started
-      keycloak:
-        condition: service_healthy
-    ports:
-      - "8501:8501"
-    extra_hosts:
-      - "keycloak.localhost:172.30.0.1"
-    volumes:
-      - ./frontend/.streamlit/secrets.toml:/run/secrets/streamlit-secrets.toml:ro
-    networks:
-      irislab_network:
-        ipv4_address: ${FRONTEND_IP}
-    environment:
-      IRIS_API_URL: http://backend:8080
-
-  keycloak-db:
-    profiles: [prod]
-    image: postgres:16
-    environment:
-      POSTGRES_DB: ${KEYCLOAK_DB_NAME:-keycloak}
-      POSTGRES_USER: ${KEYCLOAK_DB_USERNAME:-keycloak}
-      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Set KEYCLOAK_DB_PASSWORD in .env}
-    volumes:
-      - keycloak_db_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-    networks:
-      irislab_network:
-        ipv4_address: ${KEYCLOAK_DB_IP:-172.30.0.5}
-
-  keycloak:
-    profiles: [prod]
-    image: quay.io/keycloak/keycloak:26.3
-    command: start-dev --import-realm
-    depends_on:
-      keycloak-db:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "bash", "-c", ":</dev/tcp/127.0.0.1/8080"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
-      start_period: 15s
-    environment:
-      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN}
-      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
-      KC_HOSTNAME: ${KEYCLOAK_HOSTNAME}
-      KC_DB: postgres
-      KC_DB_URL_HOST: keycloak-db
-      KC_DB_URL_DATABASE: ${KEYCLOAK_DB_NAME:-keycloak}
-      KC_DB_USERNAME: ${KEYCLOAK_DB_USERNAME:-keycloak}
-      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Set KEYCLOAK_DB_PASSWORD in .env}
-      IRIS_ADMIN_USERNAME: ${IRIS_ADMIN_USERNAME:-iris-admin}
-      IRIS_ADMIN_PASSWORD: ${IRIS_ADMIN_PASSWORD:?Set IRIS_ADMIN_PASSWORD in .env}
-      KEYCLOAK_ADMIN_CLIENT_SECRET: ${KEYCLOAK_ADMIN_CLIENT_SECRET:?Set KEYCLOAK_ADMIN_CLIENT_SECRET in .env}
-    ports:
-      - "8081:8080"
-    volumes:
-      - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
-    networks:
-      irislab_network:
-        ipv4_address: ${KEYCLOAK_IP}
-
-networks:
-  irislab_network:
-    ipam:
-      config:
-        - subnet: 172.30.0.0/24
-
-volumes:
-  keycloak_db_data:
-  mongodb_data:
+pull_request:
+  types: [opened, edited, reopened, synchronize]
 ```
 
-The most important Compose configuration keys are:
+## Request Reviewers with CODEOWNERS
 
-| Key | Purpose |
-| --- | --- |
-| `services` | Defines the containers that make up the application. |
-| `image` and `build` | Use a prebuilt image or build a service image from a local Dockerfile. |
-| `depends_on` | Defines service startup order; `condition: service_healthy` waits for a health check. |
-| `healthcheck` | Tells Compose when a service, such as PostgreSQL, is ready. |
-| `ports` | Maps host ports to container ports. |
-| `environment` | Passes configuration values into a container. `${VAR:?message}` stops Compose when a required value is missing. |
-| `profiles` | Starts a service only when its named profile is selected. |
-| `volumes` | Mounts the Keycloak realm and Streamlit secrets, and keeps MongoDB and PostgreSQL data in named volumes. |
-| `networks` | Connects services to a shared Docker network. |
-| `ipam` and `subnet` | Configure the address range of that network. |
-
-The project `.env` file supplies values for Compose variable substitution. Only variables listed under a service's `environment` section are passed into that container.
-
-
-
-## Orchestration with Compose
-
-### Services
-
-Each entry under `services` describes one container role. Compose also gives each service a network identity that other services can use.
-
-The `backend` service exposes port `8080`, the `frontend` service exposes port `8501`, and Keycloak exposes port `8081` to the host. The frontend declares a dependency on the backend so Compose starts the backend first. Keycloak waits until `keycloak-db` is healthy, then imports the realm definition from `keycloak/realm-export.json` into PostgreSQL. The import runs only once; later starts keep the users and roles stored in the database.
-
-`depends_on` expresses startup order, but it does not prove that a dependency is ready to accept requests. Applications that need readiness guarantees should use health checks, retries, or an explicit readiness check.
-
-### Networking
-
-The frontend, backend, MongoDB, Keycloak, and PostgreSQL services join the
-`irislab_network` network. The network uses the `172.30.0.0/24` subnet, with
-configurable addresses for the services.
-
-Published ports are different from internal service addresses. Port `8501`
-makes the frontend available to the host, while port `8080` makes the backend
-available to the host. Container-to-container traffic uses service names on
-the internal Compose network.
-
-### Discovery
-
-Compose provides internal DNS-based service discovery. A container can resolve
-another service using the service name from the Compose file:
+No CODEOWNERS file is tracked at this revision. To request review when this lock changes, a maintainer could add the following rule to `.github/CODEOWNERS`, replacing the placeholder with a team that has write access:
 
 ```text
-http://backend:8080
-http://keycloak:8080
+/services/frontend/uv.lock @example-org/frontend-maintainers
 ```
 
-This is more stable than hard-coding an IP address because containers may be
-recreated and receive different private addresses.
+GitHub uses the file on the PR's base branch. If several rules match, the last one wins. Requesting that team's review does not by itself make its approval mandatory.
 
-## Development Workflow
-### Create the Environment
+## Protect `main` on GitHub
 
-To start the application stack without a Dev Container, select `prod` profile:
+An administrator can inspect **Settings → Rules → Rulesets** or **Settings → Branches** for the rules targeting `main`. To enforce the contributor policy, require a pull request, one approving review and the stable [`ci-ok` check](section-02.md#workflow-results). With ownership rules in place, require code-owner approval if the matching team must sign off. Under **Settings → General → Pull Requests**, inspect the squash-merge option and the default squash commit title. Only the GitHub settings show which rules are actually enforced.
+
+## Guide the PR Description with a Template
+
+IrisLab does not track a pull request template at this revision. A proposed `.github/pull_request_template.md` could prefill three prompts:
+
+- What changed, and why?
+- Which components and lockfiles did you update?
+- Which checks did you run, and what did they report?
+
+For the frontend PR, the author could name `services/frontend/uv.lock` and report the frontend gate result. A template prompts the author for evidence; it does not run a check or enforce the policy in `CONTRIBUTING.md`.
+
+## Locate the uv Environments and Poe Tasks
+
+The root [pyproject.toml](https://github.com/ValentinTwin1206/irislab/blob/b4619753d607f8c9852e42d2a16ff73ab61db362/pyproject.toml) defines a development environment, not a distributable package. Its `[tool.uv.sources]` entries install the API, frontend, and pAIguard from editable local paths. These are **not uv workspace members**: each uv-based component keeps a project manifest and lock for its own builds. IrisLab Tools uses Conda and CMake. The root lock supplies Poe, the task runner; the root manifest names its tasks and shares Ruff and mypy settings across components.
+
+The three editable entries in `[tool.uv.sources]` point to directories in this checkout:
+
+```toml
+paiguard = { path = "libs/paiguard", editable = true }
+irislab-api = { path = "services/api", editable = true }
+iris-analysis-frontend = { path = "services/frontend", editable = true }
+```
+
+## Inspect the Checkout
+
+From the root of a Git clone, use the [Dev Container setup](../chapter-01/section-04.md), selecting **IrisLab (local development)**. In `/workspace`, list tracked ownership files, PR templates and Python locks:
 
 ```bash
-docker compose --env-file .env --profile prod up -d
+git ls-files '*CODEOWNERS*' ':(icase,glob)**/pull_request_template*' '*uv.lock'
 ```
 
-Stop and remove the containers and network with:
+Read `[tool.uv.sources]` and `[tool.poe.tasks.irislab-tools-version]` in the root manifest. Use the dev group from the root lock to run the task without starting the API:
 
-```shell
-docker compose --env-file .env --profile prod down
+```bash
+uv run --locked --only-group dev poe irislab-tools-version
 ```
 
-!!! warning
-    `docker compose --env-file .env --profile prod down -v` also deletes the named volumes, including all
-    Keycloak users in PostgreSQL. Omit `-v` to keep the data.
-
-The application is then available at `http://localhost:8501`. Keycloak is
-available at `http://localhost:8081`, and the backend API is available at
-`http://localhost:8080`.
-
-### Inspect the Environment
-
-Inspect service output with:
-
-```shell
-docker compose logs -f frontend
-docker compose logs -f backend
-docker compose logs -f keycloak
-```
+The five locks belong to the root, `clients/cli`, `libs/paiguard`, `services/api`, and `services/frontend`; neither an ownership file nor a PR template appears. The API combines its uv environment with native dependencies from Conda. The task prints `0.2.0`, the Tools recipe's `context.version`. Keep it for the full-stack build in [Integration Tests](section-03.md). Which part of the merge policy would you still need GitHub settings to verify?

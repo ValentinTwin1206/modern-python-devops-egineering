@@ -1,6 +1,6 @@
 # Python `venv` Environments
 
-This page covers Python's standard-library `venv` module.
+A virtual environment created with Python's standard-library `venv` module isolates a project's installed packages from other projects. By default, it has its own package directory and command-line scripts while using a base Python interpreter.
 
 ## Applied Project
 

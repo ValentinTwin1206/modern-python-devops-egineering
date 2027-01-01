@@ -1,8 +1,6 @@
 # Conda Packages
 
-Conda packages distribute Python projects together with managed dependencies from the Conda ecosystem. Unlike Python wheels, which primarily distribute Python packages, Conda packages can bundle Python modules, native libraries, command-line tools, and software from multiple language ecosystems.
-
-The Conda ecosystem covers dependency management, package building, distribution, and installation. A YAML recipe defines metadata, dependencies, and build instructions. Channels distribute the resulting packages, and a package manager installs them together into a single environment.
+Conda packages distribute Python projects together with managed dependencies from the Conda ecosystem. Unlike Python wheels, which primarily distribute Python packages, Conda packages can bundle Python modules, native libraries, command-line tools, and software from multiple language ecosystems. YAML recipes define how packages are built, channels distribute them, and package managers install them into environments.
 
 ## Applied Project
 
