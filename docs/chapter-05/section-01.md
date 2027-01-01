@@ -102,12 +102,6 @@ The [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) lets a clie
 
 For example, when you ask for an issue title, the client sends the repository and issue number to the gateway. The gateway routes the request to the GitHub server, which uses its own credentials. You can compare the returned title with the issue in your browser. The model doesn’t need your token.
 
-### Tokens and Costs
-
-A **token** is a unit of text processed by a model. The **context window** limits how much input and output fit in one exchange. Instructions, tool descriptions, earlier messages, and tool results all use space. An agent may make several model requests for one task.
-
-For a failed test, start with its name, assertion, and a few relevant log lines rather than the entire log. Ask for more evidence only if needed. Compare usage before and after the task. A provider may bill input and output at different rates or deduct credits. A context limit isn’t a spending limit, and a GitHub credit isn’t a model token.
-
 ### Tools for Later Stages
 
 Later in this chapter, you’ll extend the AI workplace with tools for planning, testing, and code review. Each tool supports a specific task; you remain responsible for checking the results.
@@ -119,6 +113,26 @@ Later in this chapter, you’ll extend the AI workplace with tools for planning,
 | [Alibaba Open Code Review](./section-06.md) | The `ocr` tool reviews a Git diff and reports findings by file and line. It’s separate from the OpenCode coding agent. |
 
 Install these tools in their respective sections, not during workplace setup.
+
+### Context Engineering
+
+**Context engineering** means choosing and organizing the information a model needs for a task. It goes beyond writing a good question: the model may also need project rules, a procedure, relevant code, and results from tools. More context isn't always better. Unrelated files and long logs can distract from the task and use up the context window.
+
+In our setup, **GitHub Copilot acts as the harness** that assembles the model request. The previous building blocks contribute in different ways:
+
+- **Instructions** supply applicable project rules, such as which coding patterns to follow.
+- **Skills** supply task-specific procedures. Copilot first makes their names and descriptions available, then loads the detailed steps when a skill is selected or requested.
+- **Custom agents** supply role-specific instructions. Their settings also tell the harness which tools to make available and can specify a preferred model.
+- **MCP tools** provide access to external information. The model receives tool descriptions so it can request a call. The harness handles permitted calls and returns their results.
+- **Your question, selected files, and conversation history** explain the current task and provide evidence.
+
+These inputs form the model's context. They aren't necessarily all inserted into a single **system prompt**, which contains high-level instructions. A model request can contain several messages and separate tool definitions. The exact arrangement depends on the harness and model API.
+
+For example, you select an Architect agent and ask it to investigate an issue. Copilot includes the applicable project rules and Architect instructions, makes its selected tools available, and provides access to relevant skills. As the investigation continues, a loaded skill, inspected code, and issue data can become context for later model requests.
+
+The distinction is important: **instructions and loaded skills guide the model's behavior; tool settings and permissions control what the harness can execute**. A written instruction such as “Don't edit files” isn't a technical access restriction.
+
+Good context engineering brings these building blocks together: give the model a clear task, supply the evidence it needs, load procedures when relevant, and limit tools to the job. Then check the result—well-chosen context improves the answer but doesn't guarantee correctness.
 
 ## Development Workflow
 
