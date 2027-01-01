@@ -1,82 +1,163 @@
-# AI-Assisted Code Review
+# AI-Assisted Testing
+
+Compare the change with the original failure under the same conditions. Bring the [diff, tests, and results from Section 04](./section-04.md#prepare-for-testing) and reuse the [Chapter 04 test setup](../chapter-04/section-03.md#prepare-the-setup).
 
 ## Applied Project
 
-Review the pull request for your [assigned issue](./section-03.md#applied-project). Use the [test results and measurements from Section 04](./section-04.md#verify-the-change) to check each task against the specification.
+Follow the tab for your [assigned issue](./section-02.md#applied-project). Use the IDs from your [approved tasks](./section-03.md#break-the-plan-into-tasks).
+
+=== "Task 1"
+
+    Verify that image-free history returns the same results and that only the owner can download an original picture. Use Artillery and Grafana to compare response size and API handling time separately. Leave T003 open until you have measurements.
+
+=== "Task 2"
+
+    Compare the [original failing Playwright run](./section-04.md#implement-tasks-sequentially) with the updated dashboard. Before the change, **Recent analyses** showed the five newest rows without inline navigation. **History** already showed all 12.
 
 ## Building Blocks
 
-### Open Code Review
+### Repeatable Regression Tests
 
-[Alibaba’s Open Code Review](https://github.com/alibaba/open-code-review) is a command-line tool called `ocr`. It combines a fixed process for selecting and checking Git changes with an AI agent that reads surrounding code. It returns comments tied to specific files and lines.
+Keep a test that reproduces the original failure so you can catch it if it returns. Use pytest to check the API contract and Playwright to check what users see. A smaller response doesn’t prove that the API skipped a database read. Test the read directly and use monitoring to measure the effect.
 
-For example, `ocr` might flag a GridFS read that still happens before the API checks `include_image`. The response could look correct while the server still loads every picture. A test that fails on a file read can confirm or dismiss that finding.
+### Playwright Test Agents
 
-### Independent Human Review
+Use [Playwright Test Agents](https://playwright.dev/docs/test-agents) to extend the existing browser tests. Once saved, the tests can run in CI without an agent.
 
-For dashboard pagination, a test might count five cards on each of the first two pages without noticing a repeated result. Check the card IDs or other distinguishing details, not just the count. A review with no comments does not prove that the feature works.
+| Agent | What it does | What you check |
+|---|---|---|
+| Planner | Explores the running app and writes a Markdown test plan. | Does the plan distinguish current behavior from expected behavior? |
+| Generator | Turns the plan into code and tries the steps in the browser. | Does the test identify the expected results, not just count rows? |
+| Healer | Replays a failed test and suggests a repair. | Is the test outdated, or is the feature missing or broken? |
 
 ## Development Workflow
 
-### Configure the Tool
+### Install Playwright Agents
 
-With Node.js and npm installed, run these commands in the VS Code terminal:
+Use VS Code 1.105 or later and the [IrisLab (CI) Dev Container](../chapter-04/section-03.md#create-the-environment). Check that the running services use the revision you want to test. The container includes Playwright, but Chromium installation depends on `INSTALL_PLAYWRIGHT_BROWSERS=1` at build time.
+
+From the IrisLab root in the container, check that Playwright is version 1.56 or later:
 
 ```bash
-npm install -g @alibaba-group/open-code-review
-ocr config provider
-ocr config model
+npx playwright --version
 ```
 
-Choose a [provider](https://open-codereview.ai/docs/configuration) approved for your source code, follow its authentication prompts, then select a model available to that account. Keep credentials out of the repository. The CLI runs locally, but the provider can receive code beyond the diff.
+Generate the agent definitions for VS Code using IrisLab’s browser configuration:
 
-### Review Changes Independently
+```bash
+npx playwright init-agents --loop=vscode --config=tests/playwright.config.mjs
+```
 
-Start a **new chat** with the [Reviewer](./section-03.md#custom-agents) so it does not inherit the Developer’s reasoning. Share the pull request diff and the path to the feature directory containing `spec.md` and `plan.md`. Ask for findings in chat, not edits.
+### Configure in VS Code
+
+1. Inspect the generated definitions and find `playwright-test` under `servers` in `.vscode/mcp.json`. If missing from the server’s `args` list, append `"--config=tests/playwright.config.mjs"`. Leave other servers unchanged.
+2. Run **MCP: List Servers** from the Command Palette. Select **playwright-test** and choose **Start** or **Restart**. Review the command before trusting the server.
+3. Check the VS Code Chat agent picker for **Planner**, **Generator**, and **Healer**. If they’re missing, run **Developer: Reload Window** and check again.
+
+### Automate the Checks
 
 === "Task 1"
 
-	```text
-	Does the image-free path skip GridFS entirely? Can users see only their own
-	records and pictures? Check that the default response is unchanged.
-	Cite the file and line for any mismatch.
-	```
+    Ask the [Developer](./section-04.md#configure-the-developer) to inspect `services/api/tests/test_api.py` before adding tests:
+
+    ```text
+    Use pytest to compare the default history response with include_image=false
+    for the same account and records. Check IDs, timestamps, order, and results.
+    Only the default should include image_base64. Fail the image-free test if
+    the service opens a GridFS download stream. Check that neither list exposes
+    another user's records. Compare the owner's downloaded PNG or JPEG with
+    the original bytes and content type. Reject access by a second account
+    and unauthenticated requests. Add only missing checks. Run the relevant
+    tests and report the commands and results.
+    ```
+
+    Compare the assertions with the approved filters and page boundaries. Check the actual pytest output before accepting the report.
 
 === "Task 2"
 
-	```text
-	Can users reach every result exactly once when paging forward? Does
-	Previous restore the same cards? Check keyboard access, page boundaries,
-	and dashboard totals. Cite the file and line for any mismatch.
-	```
+    Reuse the baseline test and training account from Section 04. Keep the same 12 distinct analyses. Record their order, newest first, and the summary values for the full list. In `dashboard.py`, check that `dashboard_stats(history)` still receives all rows and `render_cards()` displays those statistics.
 
-### Review the Branch
+### Plan the Browser Test
 
-From the IrisLab repository root, check out the feature branch and commit the changes you want reviewed. If the pull request targets `main`, run:
-
-```bash
-git fetch origin
-ocr review --from origin/main --to HEAD
-```
-
-Open each cited line and check the surrounding function. For a confirmed issue, add a regression test, fix the code and rerun the test. Record why you dismissed any finding that would otherwise block approval.
-
-### Confirm Customer Acceptance
-
-In the pull request, link each acceptance criterion to its evidence. After review, summarize the results in the issue and ask the customer to confirm the change.
+A **seed test** gives the Planner a starting point. Reuse the sign-in setup from `tests/e2e/app.spec.mjs` with an isolated training account. Keep credentials out of chat. Select **Planner** and attach the seed test and `tests/playwright.config.mjs`.
 
 === "Task 1"
 
-	- **T001:** Show that the default response still includes pictures and the image-free response returns the same results in the same order without reading GridFS.
-	- **T002:** Link the tests for the original file’s bytes, content type, and owner-only access.
-	- **T003:** Share the Artillery reports and Grafana charts. Report changes in response size and API handling time separately.
+    Use a separate account for this upload so the measurement data stays unchanged:
 
-	Ask the customer to refresh the list with `include_image=false`, compare the wait and data usage, and open one original picture.
+    ```text
+    Plan one dashboard test. Upload tests/samples/blue-eyes.png and identify
+    the new result in Recent analyses. Reload and find the same result again.
+    Explain how to distinguish it from earlier uploads of the same sample.
+    Save the steps and expected results in specs/dashboard-history.md.
+    ```
 
 === "Task 2"
 
-	- **T001:** Link the original Playwright report showing where navigation stopped.
-	- **T002:** Show that **Next** displays all 12 results in groups of five, five, and two without gaps or duplicates. **Previous** should restore the same cards.
-	- **T003:** Link the checks for empty, single-page, and multipage histories. Confirm that navigation stops at both ends and the totals stay unchanged.
+    Attach the existing test, the [manual pagination check](./section-02.md#check-dashboard-pagination), and your ordered list of results:
 
-	Ask the customer to find an analysis from an earlier shift and return to the newest results.
+    ```text
+    Review the existing test for Recent analyses. Identify missing checks for
+    row order, Next and Previous, page boundaries, unchanged totals, and the
+    full History view. Include empty and single-page histories separately.
+    Save the plan in specs/dashboard-pagination.md.
+    ```
+
+### Generate and Run the Browser Test
+
+Compare the plan with the specification. Give **Generator** the approved plan and seed test. Prefer [locators](https://playwright.dev/docs/locators) that find controls by role or label rather than position.
+
+=== "Task 1"
+
+    Ask Generator to extend the existing dashboard test in `tests/e2e/`. Check that it finds the specific upload after reload. A check for any result could pass even if the upload failed.
+
+=== "Task 2"
+
+    Ask Generator to extend the baseline test without changing the application:
+
+    ```text
+    Add only missing Playwright checks. Verify the 12 expected results in
+    Recent analyses in order across pages of five, five, and two. Use Next
+    twice, then Previous twice. Verify the same rows on the way back and
+    check that navigation stops at either end. Check totals on every page
+    and all 12 rows in History. Use separate accounts for empty and single-page
+    histories. Report missing controls instead of skipping checks.
+    ```
+
+[Run the GUI tests](../chapter-04/section-03.md#run-the-gui-tests) and confirm that the expected checks ran. If you suspect a test problem, give **Healer** the test name and failure report. Review any proposed repair before rerunning the test.
+
+!!! warning "Keep the expected result"
+    A renamed heading may need a new locator. A missing upload or an unimplemented **Next** button is not a locator problem. Report the failing step to the Developer rather than accepting a skipped test or a weaker assertion.
+
+### Verify the Change
+
+=== "Task 1"
+
+    **Compare the responses (T003).** The flow in `tests/load/helpers/performance-flow.cjs` includes uploads. Use the [repeated-read check](./section-02.md#check-repeated-refreshes) instead. Compare the original default run with the updated default first. Then isolate the effect of omitting pictures on the updated branch. Ask the Developer to run the comparison:
+
+    ```text
+    Use Artillery to send five GET /api/v1/analyses requests, then five
+    with ?include_image=false in a separate, nonoverlapping interval.
+    Use the same account, client, data, and request spacing. No uploads.
+    Check successful responses, matching IDs, order, and results. Only the
+    default should include image_base64. Save both reports with the revision,
+    response mode, start time, end time, and time zone.
+    ```
+
+    The endpoint label omits the query string. In Grafana Explore, run the [Section 02 Flux query](./section-02.md#history-response-size) for each interval, first with `response_bytes`, then with `duration_ms`. Give the Architect the intervals, query, and InfluxDB data source UID. Omit the slash command if you haven’t configured the [performance analysis skill](./section-04.md#agent-skills).
+
+    ```text
+    /performance-analysis Compare response_bytes and duration_ms across the runs.
+    Link both charts in Grafana Explore for each interval. Check Loki for failures.
+    Flag missing or extra reads. If you can't see the values, ask for an export.
+    ```
+
+    Match the points to successful requests. Repeat contaminated runs. As `services/api/tests/test_metrics_middleware.py` shows, a missing `Content-Length` can leave `response_bytes` absent, not zero. If only size fell, report fewer bytes, not a faster dashboard. API handling time isn’t the customer’s full wait. Mark T003 complete only when the evidence meets the agreed criteria.
+
+=== "Task 2"
+
+    1. Check that the original report from Section 04 reached the newest five rows and failed at missing inline navigation, not sign-in.
+    2. In the passing run, verify that **Next** shows five older rows and then the last two. Each result must appear exactly once going forward. **Previous** must restore the same rows. Check both navigation limits.
+    3. Compare totals on every page with the baseline and confirm that **History** still shows all 12 rows together. Save both reports. If they disagree with the app, repeat the [manual check](./section-02.md#check-dashboard-pagination) with the same account.
+
+Attach the reports, relevant charts, and time windows to the pull request for [AI-assisted review](./section-06.md#review-changes-independently).

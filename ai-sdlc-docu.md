@@ -21,21 +21,21 @@ Kapitel 04 zeigt, wie IrisLab als Anwendung mit KI funktioniert. Kapitel 05 zeig
 | Continuous Integration | [04.02 · Quality Gates](docs/chapter-04/section-02.md), [04.03 · Integration Tests](docs/chapter-04/section-03.md) |
 | Docker Model Runner, lokale Inferenz und OpenAI-kompatible API | [Bonus 05](docs/chapter-bonus/bonus-05.md), unabhängig von Kapitel 05 |
 | MCP-Grundlagen, Docker MCP Gateway und VS Code | [Bonus 04](docs/chapter-bonus/bonus-04.md) |
-| Vertiefung der Auswertung mit Grafana MCP | [05.07](docs/chapter-05/section-07.md) |
+| Vertiefung der Auswertung mit Grafana MCP | [05.05 · Verify the Change](docs/chapter-05/section-05.md#verify-the-change) |
 
 ## Ablauf in Kapitel 05
 
 | Abschnitte | Aufgabe und Ergebnis |
 |---|---|
-| 05.01 + Bonus | Auftrag verstehen, Architektur prüfen und die vier MCP-Server mit je einer kleinen Aufgabe testen. |
-| 05.03–04 | Frontend/Backend-Regeln in `services/frontend/AGENTS.md` bzw. `services/backend/AGENTS.md` und `DESIGN.md` festlegen. Architect, Developer und Reviewer definieren. `frontend.instructions.md` nur bei Bedarf als Verweis ergänzen. |
-| 05.05 | Der Architect liest das Issue über GitHub MCP. Mit GitHub Spec Kit entstehen `spec.md`, `plan.md` und `tasks.md`. Das Skill `.github/skills/issue-assessment/SKILL.md` bereitet eine Antwort vor. Veröffentlichung erst nach menschlicher Freigabe. |
-| 05.06–07 | Der Developer setzt die freigegebene Änderung um. Mit Context7 die API prüfen, im Browser ein Bild hochladen und mit MongoDB MCP die gespeicherten Testdaten kontrollieren. |
-| 05.07 | Mit pytest und Playwright das Verhalten prüfen. In Grafana Antwortgröße und Bearbeitungszeit mit und ohne Bilder vergleichen. |
-| 05.10 | Alibaba Open Code Review konfigurieren, den Diff prüfen und die Befunde mit Tests und Messwerten für die Kundenabnahme belegen. |
+| [05.01](docs/chapter-05/section-01.md) + [Bonus 04](docs/chapter-bonus/bonus-04.md) | GitHub Copilot und OpenCode einrichten und in beiden Clients einen lesenden MCP-Aufruf prüfen. |
+| [05.02](docs/chapter-05/section-02.md) | Mit dem Architect das Issue untersuchen, das Problem reproduzieren und den Ausgangszustand dokumentieren. |
+| [05.03](docs/chapter-05/section-03.md) | Mit GitHub Spec Kit `spec.md`, `plan.md` und `tasks.md` erstellen und die Reihenfolge der Aufgaben freigeben. |
+| [05.04](docs/chapter-05/section-04.md) | Mit dem Developer die freigegebenen Aufgaben einzeln umsetzen und die Änderungen anhand der Projektregeln und Tests prüfen. |
+| [05.05](docs/chapter-05/section-05.md) | Mit pytest und Playwright das Verhalten prüfen. In Grafana Antwortgröße und Bearbeitungszeit vor und nach der Änderung vergleichen. |
+| [05.06](docs/chapter-05/section-06.md) | Den Reviewer und Alibaba Open Code Review konfigurieren, den Diff unabhängig prüfen und die Befunde mit Tests und Messwerten für die Kundenabnahme belegen. |
 
 ## Redaktionelles Muster
 
-Die Übersicht folgt `Introduction` und `Overview`. Alle zehn Seiten verwenden `Applied Project`, `Building Blocks` und `Development Workflow`. Nur die Unterüberschriften variieren. Ausführbare Konfigurationen und Tests bleiben im IrisLab-Repository.
+Die Übersicht folgt `Introduction` und `Overview`. Alle sechs Abschnittsseiten verwenden `Applied Project`, `Building Blocks` und `Development Workflow`. Nur die Unterüberschriften variieren. Ausführbare Konfigurationen und Tests bleiben im IrisLab-Repository.
 
 - [ ] **Agent Security & Governance:** Für 05.02 Rollenrechte, Freigaben, Schutz von Secrets und den Umgang mit nicht vertrauenswürdigen Issue- und Log-Inhalten recherchieren.

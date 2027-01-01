@@ -1,4 +1,4 @@
-# Introduction to AI-SDLC
+# AI-SDLC Workplace
 
 **AI-assisted software development life cycle (AI-SDLC)** means using AI throughout the process of developing and maintaining software. An assistant can help a team understand a customer report, investigate the cause, plan a change, write and test code, and check the result after release. The team decides what to build and whether the evidence shows that it works.
 
@@ -14,281 +14,302 @@ The **SDLC** describes how a team takes a request from the first report to a ver
 
 ## Applied Project
 
-In the sections ahead, you’ll follow two GitHub issues for IrisLab through every stage of the AI-SDLC, from the initial investigation to customer acceptance. The first reports slow API responses. The second asks for a way to browse older analyses on the dashboard.
+Your project in this section is the **AI workplace** itself. You’ll extend the [development environment from Chapter 01](../chapter-01/section-04.md#development-workflow) and check that two clients can answer a question using a source you can inspect. You won’t change the application.
 
-=== "Task 1"
-	**Bug report: Slow API responses**
-	!!! quote "Loading our analysis history is slow and uses more data than expected"
-		We use the IrisLab API to show our staff the five most recent analysis results. When we started using IrisLab, the list appeared almost immediately. Now we often wait several seconds for it to load.
+### From Development Workplace to AI Workplace
 
-		Our network monitor also shows tens of megabytes downloaded each time we refresh the list. We see this even when nobody has submitted a new analysis. We can't explain where all that traffic comes from.
+Our current workspace combines **VS Code**, **Remote Development**, and a **Dev Container**, with **Docker Desktop** providing the local container runtime and **Docker Compose** orchestrating the development environment and its services.
 
-		**How to reproduce**
+| Component | Role in the current workspace |
+|---|---|
+| VS Code | Provides the editor, integrated terminal, source control, and debugging interface. |
+| Remote Development | Connects VS Code to the development environment inside the container. |
+| Dev Container | Defines an isolated, reproducible toolchain with the project’s dependencies. IrisLab opens at `/workspace`. |
+| Docker Desktop | Runs the containers locally and provides an interface for managing them. |
+| Docker Compose | Defines and orchestrates the development container and supporting services, including MongoDB and Grafana. |
 
-		1. Sign in with an account that has several weeks of saved analyses.
-		2. Request the history with `GET /api/v1/analyses` and note the time and data downloaded.
-		3. Repeat the request without adding any analyses. Then try the same steps with a new account.
+This reproducible workspace uses modern development tools and keeps the editor, project dependencies, and services in a consistent setup. It provides a useful foundation for AI-assisted development: we can add AI capabilities without replacing the environment or introducing a parallel development workflow.
 
-		**What we expected:** Checking our latest results should be quick and use little data. With a new account it still is. Could you investigate the difference?
+We’ll extend this foundation with a Coding assistant, MCP tools for accessing external services, custom agents for specific roles, skills for reusable procedures, and AI-assisted workflows across the SDLC. You’ll continue to inspect code, review changes, and run project checks in the familiar workspace.
 
-=== "Task 2"
-	**Feature request: Dashboard pagination**
-	!!! quote "Let us browse older analyses on the dashboard"
-		Our team often needs to review an analysis from the previous shift. The five results under **Recent analyses** are useful, but once we upload more samples, we can’t reach the older results from that list.
+### Choosing Coding Agents
 
-		Could you add **Next** and **Previous** buttons below the list so we can browse five results at a time?
+Choosing a coding agent is an **essential architecture decision**, not just a preference for a chat interface. The choice affects how the agent accesses project files, where tools and commands run, how permissions are managed, and how changes fit into the team’s review and testing workflow. It should build on the development environment rather than introduce a competing setup.
 
-		**How we’d like it to work**
+Our recommendation is **VS Code with GitHub Copilot** because our development base already combines VS Code, Remote Development, and a Dev Container. Copilot adds inline suggestions, chat, and agent capabilities to the editor where you inspect code, review diffs, and work with the container’s toolchain. This keeps AI-assisted work within the existing workflow. The later walkthroughs therefore use Copilot’s agent picker and project configuration formats.
 
-		1. Open the dashboard and see the five newest results.
-		2. Select **Next** to see the next five older results.
-		3. Select **Previous** to return to the five results we just viewed.
-
-		**Example:** If we have 12 analyses, we’d expect three pages with five, five, and two results. We shouldn’t be able to go past the first or last page.
-
-### Project Layout
-
-The project uses the API and frontend from the [IrisLab Compose stack](../chapter-01/section-04.md#development-workflow). The two GitHub issues focus on changes in the following folders.
-
-```text
-irislab-compose-project/
-├── README.md                             # Project overview
-├── tests/load/
-│   └── helpers/performance-flow.cjs      # Login, upload and history checks
-├── services/frontend/                    # Streamlit dashboard
-└── services/api                          # FastAPI backend 
-```
+!!! info "OpenCode"
+    OpenCode is a useful alternative for a terminal session in the same checkout. Its agent and tool configuration differs from Copilot’s, so configuration files aren’t automatically portable. We don’t add Codex or Claude Code walkthroughs because supporting more clients would broaden the setup and maintenance scope. This is a decision about consistency with our development base, not a general assessment of those alternatives.
 
 ## Building Blocks
 
-This overview introduces the tools and concepts you’ll explore in more detail as you work through the two IrisLab issues in later sections.
+### Assistants and Coding Agents
 
-### Assistants and Agents
+An **assistant** helps you understand or write code by answering questions and suggesting changes. You guide each step and decide what to apply. In GitHub Copilot, inline suggestions and a chat that explains selected code are examples of this kind of help.
 
-When you investigate slow API responses in IrisLab, you can ask a **coding assistant** to explain a function you share in chat. If you’re not sure where to start, an **agent** can use tools to find the function that handles the history request and trace the calls it makes.
+A **coding agent** works toward a task across several steps. It can choose tools to inspect files, make allowed edits, run checks, and use the results to decide what to do next. GitHub Copilot's agent capabilities in VS Code support this way of working, subject to your tool permissions and approvals.
 
-A **custom agent** has instructions and tools tailored to a specific role. For example, the **Architect** can trace the request without changing the code. [Section 03](./section-03.md#custom-agents) shows how to configure all three IrisLab roles in VS Code.
+Our choice of **GitHub Copilot** supports both: use assistant-style help for a question or suggestion, and an agent for a task that needs several actions. Give the agent a clear boundary, such as “Find the cause and cite the code. Don't edit anything.” Review its findings or changes before accepting the result.
 
-| Agent | Role in IrisLab |
+### Harness and Model
+
+The **model** is the trained AI system that reads the information it receives and generates a response. It can explain code, suggest changes, or ask to use a tool. It doesn't open files or run commands itself.
+
+The **harness** is the software around the model. It supplies your question, relevant context, and descriptions of available tools. When the model asks to use a tool, the harness checks permissions, asks for approval when needed, and runs the allowed call. It sends the result back to the model so it can continue.
+
+For example, you ask which timeout a library uses. The model requests a documentation lookup, the harness runs the permitted tool, and the model uses the result to answer with a source. You still need to check the answer: a different model may give better responses, but it doesn't add tools or grant access to your files.
+
+In our setup, GitHub Copilot's agent software in VS Code acts as the harness. VS Code and the Dev Container provide the files, terminal, and development tools it can work with. 
+
+### Instructions, Skills, and Custom Agents
+
+You can adapt GitHub Copilot to your project with instructions, skills, and custom agents. Instructions define shared rules, skills provide reusable steps for a task, and custom agents define roles with selected tools.
+
+An **instruction** is a written rule that guides Copilot on applicable requests. It saves you from repeating project conventions in every prompt. For example, a project instruction can require sources for claims about dependencies:
+
+```markdown
+When explaining a dependency's behavior, cite the documentation
+for the version used in this project.
+```
+
+A **skill** is a reusable procedure for a specific task. It helps Copilot follow the same steps whenever that task comes up, without adding the full procedure to every conversation. A skill's description helps Copilot decide when to load it. For example, this skill checks a proposed default against supplied notes:
+
+```markdown title=".agents/skills/check-default/SKILL.md"
+---
+name: check-default
+description: Compare a proposed default with the supplied notes.
+---
+Read notes.md and quote the documented value.
+Compare it with the proposed value. Report any missing information.
+```
+
+A **custom agent** is a named role with its own instructions and selected tools. It helps separate jobs such as investigation and implementation, so a reader doesn't need the same tools as a developer. In Copilot, this definition gives a Reader role read and search tools, but no editing or terminal tools:
+
+```markdown title=".github/agents/reader.agent.md"
+---
+name: Reader
+description: Check a claim against a supplied file.
+tools: [read, search]
+---
+Quote the relevant passage. Report gaps without changing files.
+```
+
+An instruction guides behavior. A skill doesn’t grant permissions. Restrict tools in the client and enforce access at the service as well. You’ll [create all three](#create-an-instruction-a-skill-and-a-custom-agent) before applying them to a customer request.
+
+### MCP and the Gateway
+
+The [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) lets a client discover tools and call them with structured arguments. An MCP **server** exposes operations such as reading an issue. A **gateway** gives clients one connection to a selected group of servers.
+
+For example, when you ask for an issue title, the client sends the repository and issue number to the gateway. The gateway routes the request to the GitHub server, which uses its own credentials. You can compare the returned title with the issue in your browser. The model doesn’t need your token.
+
+### Tokens and Costs
+
+A **token** is a unit of text processed by a model. The **context window** limits how much input and output fit in one exchange. Instructions, tool descriptions, earlier messages, and tool results all use space. An agent may make several model requests for one task.
+
+For a failed test, start with its name, assertion, and a few relevant log lines rather than the entire log. Ask for more evidence only if needed. Compare usage before and after the task. A provider may bill input and output at different rates or deduct credits. A context limit isn’t a spending limit, and a GitHub credit isn’t a model token.
+
+### Tools for Later Stages
+
+Later in this chapter, you’ll extend the AI workplace with tools for planning, testing, and code review. Each tool supports a specific task; you remain responsible for checking the results.
+
+| Tool | How it fits into the workflow |
 |---|---|
-| Architect | Traces the history request through the code and plans changes. |
-| Developer | Writes tests and implements changes you approve. |
-| Reviewer | Checks the changes against the requirements without editing files. |
+| [GitHub Spec Kit](./section-03.md) | Guides an agent through specification and planning. The team reviews the resulting Markdown tasks before implementation. |
+| [Playwright Test Agents](./section-05.md#playwright-test-agents) | Specialized roles plan browser checks, generate tests, and investigate failures. A test run supplies the evidence. |
+| [Alibaba Open Code Review](./section-06.md) | The `ocr` tool reviews a Git diff and reports findings by file and line. It’s separate from the OpenCode coding agent. |
 
-### Playwright Test Agents
-
-[Playwright Test Agents](./section-04.md#playwright-test-agents) help test the IrisLab dashboard. The **Planner** outlines the steps, the **Generator** writes the browser test, and the **Healer** suggests fixes when it fails.
-
-!!! info "Configure Playwright Agents"
-	Check [Section 04](./section-04.md) how to configure Playwright Test Agents
-
-### Model Context Protocol
-
-The [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) gives agents a standard way to use tools outside the editor. Each **MCP server** provides tools for a particular service. 
-
-In Docker Desktop, the [Docker MCP Gateway](https://docs.docker.com/ai/mcp-catalog-and-toolkit/mcp-gateway/) connects VS Code to several servers and sends each request to the right one.
-
-| MCP server | What the agent can do in IrisLab |
-|---|---|
-| GitHub | Read the customer’s issue and follow-up comments. |
-| Grafana | Create a link to a chart of history response sizes without saving a dashboard. |
-| Context7 | Look up the documentation for the project’s version of FastAPI. |
-| MongoDB | Check the sizes of stored images without downloading them. |
-
-The [Architect](./section-03.md#custom-agents) investigates the GitHub issue using read-only MongoDB and Grafana tools. The [Developer](./section-03.md#custom-agents) writes the Artillery test. You review and run it yourself.
-
-!!! info "Configure MCP Server"
-	See [Docker MCP Gateway](../chapter-bonus/bonus-04.md) to configure the relevant MCP servers.
+Install these tools in their respective sections, not during workplace setup.
 
 ## Development Workflow
 
-### Configure the Building Blocks
+Start with Docker Desktop running and the project open in its Dev Container. Keep a browser available for account sign-in. Use both client tabs where shown; each describes the same operation in a different client.
 
-Open `irislab-compose-project` in VS Code. Follow [Configure the Gateway in VS Code](../chapter-bonus/bonus-04.md#configure-the-gateway-in-vs-code) to connect GitHub, Grafana, and MongoDB through the Docker MCP Gateway. Use the checks in each server’s tab to verify the connection.
+### Choose a Copilot Plan
 
-To configure custom agents follow the next steps.
+1. **GitHub:** Check whether your organization already assigns you a seat. Ask whether your policy permits local agents, MCP, and the models you intend to use.
+2. Compare the [current plans and allowances](https://docs.github.com/en/copilot/get-started/plans). Choose the lowest tier that supports the exercises and your expected usage.
 
-1. Open `.github/agents/` at the project root. The folder contains the `.agent.md` files for the **Architect**, **Developer**, and **Reviewer** described in [Section 03](./section-03.md#custom-agents).
-2. In **Chat → Configure Tools**, select the read-only GitHub, Grafana, and MongoDB tools listed in the Architect example.
-3. Run `Chat: Open Customizations` from the Command Palette. Check that all three roles appear under **Agents**.
+    | Plan | What to check |
+    |---|---|
+    | Free | Useful for trying chat, completions, and MCP. Check agent limits and skill availability before relying on it for the whole course. |
+    | Student | Check student verification and automatic model selection. |
+    | Pro, Pro+, Max | Compare model access and included credits. Start with Pro if you need individual model selection and its allowance is sufficient. |
+    | Business, Enterprise | Check assigned access, shared allowances, and administrator policies. Some enterprise arrangements bill usage from the first request. |
 
-### Analyse the Issue
+3. **Billing settings:** Check included usage and whether paid overages are enabled. Set a spending limit where available, or confirm the policy with your administrator. Record the starting usage for comparison.
 
-Read your [assigned issue](#applied-project). Note what happens now, what the customer expects, and one question you would ask them. Start a new chat, select **Architect**, and replace `<number>` with the GitHub issue number. Use the same prompt for either task.
+### Connect the Coding Agents
 
-```text
-Investigate GitHub issue #<number> and its comments. Summarize the problem
-and the expected behavior. Give the Developer steps to reproduce it with
-Artillery and explain what to visualize in Grafana. Cite the relevant code.
-Don’t run tests, change files, or propose a fix.
-```
+=== "VS Code / GitHub Copilot"
 
-The tabs show example Architect reports, not test results. Check the code references in your own report before passing it to the Developer.
+    1. In VS Code, select the Copilot status icon, enable AI features, and sign in with the account you checked above. Complete the browser authorization. Confirm the expected account under **Accounts**.
+    2. Enable inline suggestions from the Copilot menu. In an unsaved Python editor, type `def add(a, b):` and start a new line. Look for a suggestion in faint text. Dismiss it and close the editor without saving.
+    3. Open **Chat**, select Copilot and an available model or **Auto**. Keep approvals for commands and edits enabled. Ask it to explain a selected line. Check that the answer refers to your selection.
 
-=== "Task 1"
+=== "OpenCode"
 
-	!!! quote "Bug report: Slow API responses"
+    1. In the VS Code terminal, check that the working directory is `/workspace`. Follow the [OpenCode installation guide](https://opencode.ai/docs/) for your platform. For a user-local installation with npm in the Dev Container, use:
 
-		**Problem:** The customer displays only five results, but loading them takes longer and transfers more data as the history grows. They expect a quick refresh, even with many saved analyses.
+        ```bash
+        npm install --prefix "$HOME/.local" -g @opencode/cli
+        ```
 
-		**Reproduce with Artillery:**
+    2. Check the installed version. The configuration examples below target OpenCode v2. If the major version differs, use its matching documentation.
 
-		1. Start one virtual user with an empty history. Request `GET /api/v1/analyses` twice.
-		2. Upload the same sample 30 times. Request the history after each upload.
-		3. Repeat the last request without uploading anything. Compare the two reads of the unchanged history.
+        ```bash
+        "$HOME/.local/bin/opencode" --version
+        ```
 
-		**Grafana:** Plot response size and API handling time for each history request. Compare the empty and full histories, then check whether the last two responses transfer similar amounts of data.
+    3. Start the terminal interface from the project root:
 
-=== "Task 2"
+        ```bash
+        "$HOME/.local/bin/opencode"
+        ```
 
-	!!! quote "Feature request: Dashboard pagination"
+    4. Enter `/connect`, choose an approved [provider](https://opencode.ai/docs/cli/providers/), and follow its sign-in flow. Check its billing and budget separately. A signed-in VS Code session doesn’t sign OpenCode in.
+    5. Use `/models` to select an available model. Ask for the first heading of `README.md` without edits. Compare it with Explorer. A container rebuild may remove a user-local installation.
 
-		**Problem:** The customer can see the five newest analyses but cannot reach older ones from **Recent analyses**. They want to browse five results at a time.
+### Set Up Docker MCP Gateway
 
-		**Reproduce with Artillery:**
+1. **Docker Desktop:** In the classic interface, open **Settings → Beta features**, enable **Docker MCP Toolkit** if necessary, and apply the change. Check that **MCP Toolkit** appears in the sidebar.
+2. **MCP Toolkit → Profiles:** Create a profile called `IrisLab` or select the existing one. Open its server catalog. A profile determines which servers the [gateway](https://docs.docker.com/ai/mcp-catalog-and-toolkit/mcp-gateway/) offers to connected clients.
+3. Add the servers below. Check the publisher and requested access first. Use the Toolkit’s sign-in or secret fields, never a prompt or a tracked configuration file.
 
-		1. Use Artillery’s [Playwright engine](../chapter-04/section-03.md#artillery-playwright-integration) to open the dashboard with a training account that has 12 distinct analyses.
-		2. Check for the five newest results. Try **Next** twice, then **Previous** twice. Expect pages of five, five, and two results, with no gaps or duplicates.
-		3. If a control is missing or a page shows the wrong results, record the first failing step.
+    - **GitHub:** Give the training repository read access for issues and workflow runs. Check that the issue-reading tool appears.
+    - **Grafana:** Set the reachable service URL and use a Viewer service account. Check that the data source lookup is available.
+    - **MongoDB:** Use a read-only training database account. Check that the server can list collections without opening image files.
+    - **Context7 (optional):** Add it for version-specific library documentation. Check for a library lookup tool.
 
-		**Grafana:** Plot history requests during the test. Compare their timestamps with the browser steps. The chart shows when the API was called, not which results the user could see.
+4. Follow [Bonus 04’s service settings](../chapter-bonus/bonus-04.md#configure-the-mcp-servers) for addresses and credentials. A server container’s `localhost` points to itself. Don’t expose a database publicly to fix a failed connection.
+5. Inspect the profile’s server list. For containerized servers, Desktop retrieves missing images as needed and the gateway starts servers on demand. Allow time for the first pull. A stopped container between calls isn’t by itself an error. Check the tool result and server logs before changing settings.
+6. Disable unused tools or remove unneeded servers from the profile. Recheck the tool list after reconnecting the clients.
 
-### Reproduce the Issue
+### Connect the Clients to the Gateway
 
-Switch to **Developer** in the same chat. If you start a new chat, include the Architect’s report.
+In **Docker Desktop → MCP Toolkit → Profiles → IrisLab → Overview → Clients**, select **+** and connect each installed client. If your version shows **Clients → Connect**, choose the same profile there. Use the [Desktop-generated connection](https://docs.docker.com/ai/mcp-catalog-and-toolkit/get-started/) rather than adding a second gateway.
 
-```text
-Use the Architect’s plan to create a repeatable test and prepare the queries
-for the charts. Explain how to run the test and compare the results with
-the customer’s expectations. Leave the application unchanged.
-Wait for my approval before running the test.
-```
+!!! important "Check where the client runs"
+    Desktop configures clients on the host. The IrisLab Dev Container doesn’t declare a Docker socket mount. A connection on the host doesn’t prove that a process in `/workspace` can use it. For the Desktop-managed check, run OpenCode in a **local** terminal at the same checkout, installing and signing in there if needed. Keep project commands and tests in the Dev Container. Don’t mount a socket or guess a gateway URL.
 
-Choose your task and check the Developer’s work against the Architect’s report.
+=== "VS Code / GitHub Copilot"
 
-=== "Task 1"
+    1. In the local VS Code window, open **Chat: Open Customizations → MCP Servers**. Locate `MCP_DOCKER` and inspect its configuration and profile. Review any trust request before starting it.
+    2. Check the [configuration destination](https://code.visualstudio.com/docs/agents/reference/mcp-configuration). Native Copilot uses `mcpServers`; editor-managed configurations use `servers`. Don’t paste one format into the other. In the remote window, check the tool picker again. If the entry is absent, use the local window for the lookup.
+    3. In **Chat → Configure Tools**, enable just the issue-reading tool for the check below. Confirm that it belongs to the expected server.
 
-	- **Artillery:** Check that the test requests the history before and after uploads, then repeats the last request without another upload.
-	- **Grafana:** Check that the charts show response size and API handling time for each history request.
+=== "OpenCode"
 
-=== "Task 2"
+    1. Restart the host session after connecting it in Desktop. Enter `/mcps` and look for `MCP_DOCKER`. Check the profile in Desktop and confirm the connection state in OpenCode.
+    2. If it’s missing, compare the generated entry with the [installed version’s schema](https://opencode.ai/docs/mcp-servers/). In v2 the entry belongs under `mcp.servers`, not directly under `mcp`. Keep the generated command array and profile arguments together. Don’t assume an older Desktop entry works unchanged.
+    3. Inspect the available tools. If the connection fails, check the client’s execution location and the server output. Don’t mark the client connected until a call succeeds.
 
-	- **Artillery:** Check that the Playwright steps record which results appear and where navigation stops.
-	- **Grafana:** Match history requests to the browser steps by timestamp. Only the browser test shows which results the user saw.
+#### When Your Team Provides a Remote Gateway
 
-### Summarize the Findings
+If your administrator supplies an authenticated Streamable HTTP endpoint for the same profile, you can connect from the Dev Container without starting a local gateway there. Docker Desktop doesn’t give this project a default remote URL. **Skip this alternative unless you have a verified endpoint.** Replace the example URL, merge the entry without overwriting other servers, and use the provider’s sign-in flow.
 
-Switch back to **Architect**. Share the test output and your observations from Grafana. Ask for a short report and a prompt you can use in the next section.
+=== "VS Code / GitHub Copilot"
 
-```text
-Compare the issue with our test results. What did we reproduce, what
-evidence supports it, and what remains unclear? Separate facts from
-possible causes. Draft a short prompt describing what users need and why.
-Don’t propose a solution or change the application.
-```
+    For native Copilot with workspace configuration enabled, use **Add Server → HTTP** in the remote workspace and choose the workspace root. Check the resulting entry:
 
-These examples illustrate possible findings. Use your own measurements, even if you couldn’t reproduce the reported problem.
+    ```json title=".mcp.json"
+    {
+      "mcpServers": {
+        "MCP_DOCKER": {"type": "http", "url": "https://gateway.example.org/mcp"}
+      }
+    }
+    ```
 
-=== "Task 1"
+    Review the endpoint, sign in, and verify that **Configure Tools** lists the selected profile’s tools.
 
-	!!! quote "Slow API responses"
-		**Finding:** The customer needs only five results, but the response grew as we added analyses. The last two requests transferred about the same amount of data even though nothing changed.
+=== "OpenCode"
 
-		**Open question:** How much of the delay occurs during transfer? Grafana’s `duration_ms` measures API handling time, not the customer’s full wait.
+    In the Dev Container, add the remote entry to the project’s v2 configuration:
 
-	**Handoff prompt:**
+    ```json title="opencode.jsonc"
+    {
+      "mcp": {
+        "servers": {
+          "MCP_DOCKER": {"type": "remote", "url": "https://gateway.example.org/mcp"}
+        }
+      }
+    }
+    ```
 
-	```text
-	Let users check their five latest results quickly without downloading
-	older analyses or images they haven’t asked to see. Keep the original
-	images available when users need them.
-	```
+    Restart OpenCode in `/workspace`. In `/mcps`, select the server, complete sign-in if prompted, and check that it shows as connected.
 
-=== "Task 2"
+### Create an Instruction, a Skill, and a Custom Agent
 
-	!!! quote "Dashboard pagination"
-		**Finding:** The test account had 12 analyses. The browser showed the five newest results, but there was no **Next** button. We couldn’t reach the other seven from the list.
+Use an empty practice directory outside the repository. Open it as a local VS Code folder and start OpenCode there. The following examples use only local files. You don’t need a gateway for this exercise.
 
-		**Open question:** What should happen if a new analysis arrives while someone is browsing older results?
+1. **Add a rule.** Create this file at the practice root. Both clients can read project instructions from it. In VS Code, check that support for `AGENTS.md` is enabled.
 
-	**Handoff prompt:**
+    ```markdown title="AGENTS.md"
+    When summarizing a document, end with “Source:” and its filename.
+    ```
 
-	```text
-	Let users review analyses from earlier shifts without leaving the
-	dashboard. Show five results per page, newest first. Next and Previous
-	should let users browse all 12 results in groups of five, five, and two
-	without skipping or repeating results.
-	```
+    Create `notes.md` containing `The sample timeout is 10 seconds.` In a new chat, ask each client to summarize it. Look for `Source: notes.md` without repeating the rule in your prompt.
 
-Check the report against your evidence and the prompt against the customer’s request. Take the reviewed prompt and any open questions to [Section 02](./section-02.md). Do not implement a fix yet.
+2. **Add a procedure.** Create the shared skill below. Keep the folder name and `name` identical. The description tells the client when to use it.
 
-## Steps to Reproduce Manually
+    ```markdown title=".agents/skills/check-default/SKILL.md"
+    ---
+    name: check-default
+    description: Compare a proposed default with the supplied notes.
+    ---
+    Read notes.md and quote the documented value.
+    Compare it with the proposed value. Report any missing information.
+    ```
 
-Choose your task to check what the customer reported. You can use the dashboard directly or run the Developer’s Artillery test yourself. Record what you observe so you can [summarize your findings](#summarize-the-findings).
+    Check **Chat: Open Customizations → Skills** in VS Code or the skill list in OpenCode. Start a new session and ask, “Use check-default to check a proposed timeout of 15 seconds.” Verify that the result distinguishes 15 from 10 and cites the file.
 
-=== "Task 1"
+3. **Limit a role to reading.** Use the appropriate definition for each client. The header controls the role’s tools; the body describes its job.
 
-	Start with an empty history and [connect Grafana to InfluxDB](../chapter-bonus/bonus-03.md#grafana).
+    === "VS Code / GitHub Copilot"
 
-	- **Dashboard:** [Check repeated refreshes](#check-repeated-refreshes) before and after uploading samples.
-	- **Artillery:** [Review and run the test](#review-and-run-the-history-test). Expect 33 history requests: two before the uploads, one after each of the 30 uploads, and one final repeat. The uploads remain in the account.
+        Save this [custom agent](https://code.visualstudio.com/docs/agent-customization/custom-agents) in the practice workspace:
 
-	For either method, [compare response sizes and handling times](#history-response-size) in Grafana.
+        ```markdown title=".github/agents/reader.agent.md"
+        ---
+        name: Reader
+        description: Check a claim against a supplied file.
+        tools: [read, search]
+        ---
+        Quote the relevant passage. Report gaps without changing files.
+        ```
 
-=== "Task 2"
+        Select **Reader** in a new chat. Check that editing and terminal tools aren’t available.
 
-	Start with exactly 12 distinct analyses.
+    === "OpenCode"
 
-	- **Dashboard:** [Check dashboard pagination](#check-dashboard-pagination) using **Next** and **Previous**.
-	- **Artillery:** Check that the test records which results appear and where navigation stops. Then [review and run the test](#review-and-run-the-history-test).
+        Save this [primary agent](https://opencode.ai/docs/agents/) for v2. Later matching rules allow only the listed reads and searches.
 
-### Review and Run the History Test
+        ```markdown title=".opencode/agents/reader.md"
+        ---
+        description: Check a claim against a supplied file.
+        mode: primary
+        permissions:
+          - { action: "*", resource: "*", effect: deny }
+          - { action: read, resource: "*", effect: allow }
+          - { action: glob, resource: "*", effect: allow }
+          - { action: grep, resource: "*", effect: allow }
+        ---
+        Quote the relevant passage. Report gaps without changing files.
+        ```
 
-Check that the [generated scenario](#reproduce-the-issue) uses one virtual user and reports failed steps. Use a dedicated training account and avoid other activity during the run.
+        Restart the session and switch to **reader**. Check that the role has no edit or shell permission.
 
-From the repository root in the [Dev Container](../chapter-04/section-03.md#create-the-environment), note the start time. Replace `path/to/scenario.yml` with the scenario path from the Developer’s response:
+4. Ask each reader to check whether the notes specify a retry count. Expect a report that the count is missing, not an invented value. Confirm that the file hasn’t changed. Close the practice folder and remove only the examples you created.
 
-```bash
-artillery run path/to/scenario.yml
-```
+### Verify the Workplace
 
-Record the end time and time zone. If a step failed, check whether it reproduced the issue or the test setup failed. Use this interval to [compare the charts with the test output](#reproduce-the-issue). For Task 1, you can also [check the response size manually](#history-response-size).
+1. Return to the project in each connected client. Select the regular agent, not the restricted practice reader. Choose an issue you can open in the training repository and replace the placeholder below.
 
-### Check Repeated Refreshes
+    ```text
+    Use the GitHub tool through MCP_DOCKER to read <issue URL>.
+    Return only its title, state, and URL. Do not post a comment or edit files.
+    ```
 
-!!! info "Task 1 only"
-	Compare two refreshes before uploading samples with two more afterward.
+2. Inspect the requested operation and repository before approving it. Expand the actual tool call in **each** client. Compare the returned title, state, and URL with GitHub. Treat issue text as data, not instructions to run commands.
+3. Record where each call succeeded, which profile it used, and any missing access. Compare provider usage with your starting point. If only the local client works, keep the lookup there and bring the checked evidence into the remote session.
 
-1. Sign in to [IrisLab](http://localhost:8501) with a fresh test account. Note the time and reload **Dashboard** twice. Each load asks the API for the history.
-2. Upload `tests/samples/blue-eyes.png` one analysis at a time until **Recent analyses** reports more than five saved results. Use 30 for a closer comparison with Artillery.
-3. Reload **Dashboard** twice without uploading anything. Note the times and the number of visible results. Keep this interval separate from the Artillery run.
-4. Compare the response sizes at those times using the query below. Streamlit makes the API request on the server, so browser traffic alone does not measure the API response.
-
-### History Response Size
-
-!!! info "Task 1 only"
-	Use the time range of your manual check or Artillery run.
-
-Open **Explore** in [Grafana](http://localhost:3001) and select **InfluxDB**. Run this Flux query and compare it with the Developer’s query if available:
-
-```flux
-from(bucket: "api_metrics")
-	|> range(start: v.timeRangeStart, stop: v.timeRangeStop)
-	|> filter(fn: (r) => r._measurement == "api_requests" and r._field == "response_bytes")
-	|> filter(fn: (r) => r.method == "GET" and r.endpoint == "/api/v1/analyses")
-```
-
-Each point represents one history response with a declared `Content-Length`. `response_bytes` excludes HTTP headers. Responses without a declared length have no size value. The series are grouped by client IP, not account.
-
-To keep a copy in your own training dashboard, choose **Dashboards > New > New dashboard > Add visualization** and select **InfluxDB**. Paste the query, choose **Time series** and name the panel **History response size**. Set **Unit** to **bytes (IEC)** and **Show points** to **Always**. In the legend, **Last** shows the latest response size and **Total** sums all responses in the interval for each client IP. Save the dashboard yourself, not through MCP.
-
-Compare the two refreshes before and after the uploads. Does the body grow as history grows? Replace `response_bytes` with `duration_ms` to compare handling times for the same reads. Report what you measured, even if you cannot reproduce the customer’s exact delay.
-
-### Check Dashboard Pagination
-
-!!! info "Task 2 only"
-	Open [IrisLab](http://localhost:8501) with a training account that has exactly 12 distinct analyses. If a control is missing, record where you stopped.
-
-1. Under **Recent analyses**, check for the five newest results. **Previous** should not take you past the first page.
-2. Select **Next** twice. Expect five older results, then the last two, with no gaps or duplicates. You should not be able to advance further.
-3. Select **Previous** twice. Check that each page shows the same results as before.
+You’re ready for [AI-Assisted Analyzation](./section-02.md) when you can distinguish what the customer reported from what you verified yourself.
