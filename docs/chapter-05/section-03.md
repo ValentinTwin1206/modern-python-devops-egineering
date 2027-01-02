@@ -1,278 +1,237 @@
-# AI-Assisted Implementation
+# AI-Assisted Specification-Driven Development
 
-Start with the `tasks.md` file you generated and reviewed in [Section 02](./section-02.md#break-the-plan-into-tasks). The **Developer** implements one approved task at a time. You check the tests and review each change against the specification before moving on.
+Turn the [reviewed findings and prompt from Section 02](./section-02.md#summarize-the-findings) into tasks you can approve. Keep what users need in the specification and how you intend to deliver it in the plan. That lets you change the design without moving the acceptance criteria.
 
 ## Applied Project
 
-Open `tasks.md` for your [assigned issue](./section-01.md#applied-project). Find the first unfinished task whose dependencies are complete. The tabs show the example tasks from Section 02.
+Follow the tab for your [assigned issue](./section-02.md#applied-project). Start with a clean IrisLab working tree in the Dev Container and the Copilot setup from [Section 01](./section-01.md#building-blocks).
 
 === "Task 1"
 
-	**Slow API responses**
-
-	```markdown
-	- [ ] T001 Test the current v1 response and add image-free history.
-	- [ ] T002 Return one original picture to its owner.
-	- [ ] T003 Verify reduced response sizes and API handling times with Artillery and Grafana.
-	```
+    In `services/api/src/irislab_api/services/analysis.py`, `_history_item()` reads each picture from GridFS and encodes it as Base64. A client that only lists results pays for those reads too. Preserve the default response for existing clients, including `get_analysis_history()` in `services/frontend/api/client.py`.
 
 === "Task 2"
 
-	**Dashboard pagination**
-
-	```markdown
-	- [ ] T001 Reproduce the missing navigation with the Playwright test.
-	- [ ] T002 Add Next and Previous to Recent analyses.
-	- [ ] T003 Test page boundaries and unchanged dashboard totals.
-	```
-
-You’ll use five [building blocks](#building-blocks) to implement the feature:
-
-1. **Spec Kit tasks** set the order of work.
-2. The **contribution guide** explains how to work on a feature branch.
-3. **Project instructions** guide implementation and protect existing clients.
-4. **Custom agents** divide the work between investigation, planning, implementation, and review.
-5. **Agent skills** help you assess the issue, trace the data, and check the evidence.
+    `services/frontend/app.py` opens the same dashboard in two modes. In `dashboard.py`, `render_dashboard()` already shows all rows in **History** but only the newest five under **Recent analyses**. Users want to reach older rows without leaving the dashboard.
 
 ### Project Layout
 
-The following tree shows the main files and folders used in this walkthrough.
+These are example files you generate with [GitHub Spec Kit](https://github.com/github/spec-kit), not files supplied by IrisLab. The feature name, checklist names, and optional planning files depend on your choices.
 
 ```text
 irislab-compose-project/
-├── tests/                                # Example paths for the Section 01 tests
-│   ├── load/history-repro.yml            # Task 1: API performance
-│   └── e2e/history-pagination.spec.mjs    # Task 2: dashboard navigation
-├── CONTRIBUTING.md                       # Team workflow
-├── .github/
-│   ├── agents/                           # Proposed roles
-│   │   ├── architect.agent.md
-│   │   ├── developer.agent.md
-│   │   └── reviewer.agent.md
-│   └── skills/                           # Proposed skills
-│       ├── issue-assessment/SKILL.md
-│       ├── performance-analysis/SKILL.md
-│       └── trace-data/SKILL.md
-├── clients/cli/skills/irislab-cli/SKILL.md  # Existing CLI skill
-├── specs/001-history-pagination/          # Example feature directory
-│   ├── spec.md                           # Expected behavior
-│   ├── plan.md                           # Technical decisions
-│   └── tasks.md                          # Work in order
-└── services/
-	├── frontend/
-	│   ├── AGENTS.md                     # Proposed frontend instructions
-	│   ├── DESIGN.md                     # Proposed dashboard design guidelines
-	│   ├── app.py                        # Dashboard and history list
-	│   └── api/client.py                 # HTTP client
-	└── api/
-		└── src/irislab_api/
-			├── api/routes/analysis.py    # FastAPI endpoints
-			├── schemas/analysis.py       # Response fields
-			└── services/analysis.py      # MongoDB and GridFS reads
+├── .github/skills/speckit-*/SKILL.md   # specify init
+├── .specify/
+│   ├── scripts/                        # specify init
+│   ├── templates/                      # specify init
+│   ├── memory/constitution.md          # /speckit-constitution
+│   └── feature.json                    # /speckit-specify
+└── specs/001-history-pagination/
+    ├── spec.md                         # /speckit-specify
+    ├── checklists/
+    │   ├── requirements.md             # /speckit-specify
+    │   └── ux.md                       # /speckit-checklist
+    ├── plan.md                         # /speckit-plan
+    ├── research.md
+    ├── data-model.md
+    ├── contracts/
+    ├── quickstart.md
+    └── tasks.md                        # /speckit-tasks
 ```
 
 ## Building Blocks
 
-### Spec Kit Tasks
+### Overview
 
-Spec Kit breaks a feature into small tasks. Each task describes one step in the implementation. The list shows where to start and helps you track progress.
+Review the project-wide constitution against `CONTRIBUTING.md`. Keep each feature’s specification, plan, and ordered tasks together under `specs/` so reviewers can trace a test back to a user need. Commit these Markdown files alongside the change. The optional Git extension can create a feature branch such as `001-history-pagination`.
 
-Use the task IDs in your file, which may differ from the [examples above](#applied-project). Keep `spec.md` and `plan.md` alongside `tasks.md` so the Developer can check the expected behavior and technical decisions.
+### When to Use Spec Kit?
 
-### Contribution Guide
+Use a written specification when several clients share an API or when a small change could affect two views. For a typo or a bug with a clear cause and an existing test, a short description and a focused test usually suffice.
 
-The `CONTRIBUTING.md` applies to every feature. Work on a short-lived branch and keep the pull request focused on your issue, its tests, and documentation.
+### Tradeoffs
 
-Read **Workflow: GitHub Flow** in `CONTRIBUTING.md`. In the VS Code branch picker, select the feature branch from the previous section. If Spec Kit did not create one, choose **Create new branch from...**, select `main`, and enter a name such as `feat/history-pagination`.
+#### Pros
 
-### Custom Agents
+Developers and reviewers agree on edge cases before coding. They can compare designs and plan dependencies, compatibility checks, and release order for independently released clients.
 
-A **custom agent** is a version of Copilot configured for a specific role. The YAML header in each `.agent.md` file limits available tools. The Architect investigates issues and plans changes. The Developer writes tests and implements approved changes. The Reviewer only reads and searches.
+#### Cons
 
-Compare the tools and responsibilities in each tab. Follow [Configure Custom Agents](#configure-custom-agents) to set up these roles in VS Code.
-
-=== "Architect"
-
-	Save as `architect.agent.md`.
-
-	```markdown
-	---
-	name: Architect
-	description: Analyze IrisLab issues and plan changes.
-	tools: [read, search, MCP_DOCKER/issue_read, MCP_DOCKER/aggregate, MCP_DOCKER/get_datasource, MCP_DOCKER/query_loki_logs, MCP_DOCKER/get_panel_image, MCP_DOCKER/generate_deeplink, request_agent_handoff]
-	---
-	Trace the GitHub issue through the code. Cite evidence and flag assumptions.
-	For performance issues, compare account-scoped GridFS metadata with Grafana metrics and Loki logs.
-	Use read-only tools and Grafana Explore links with shorten=false.
-	Check the specification and plan. Report open questions in chat.
-	Only after task approval, call request_agent_handoff:
-	- Label: Start implementation
-	  Agent: Developer
-	  Prompt: Implement only the approved task and summarize the change.
-	```
-
-=== "Developer"
-
-	Save as `developer.agent.md`.
-
-	```markdown
-	---
-	name: Developer
-	description: Implement one approved IrisLab task.
-	tools: [read, search, edit, execute]
-	---
-	Read and follow CONTRIBUTING.md at the repository root and any applicable project instructions.
-	Read the approved task in tasks.md and the spec.md and plan.md in the same directory.
-	Find the relevant tests in the repository and run them after making changes.
-	Implement only the approved task. Ask before changing the plan.
-	Report changed files and test results, then stop for review.
-	Do not publish changes.
-	```
-
-=== "Reviewer"
-
-	Save as `reviewer.agent.md`.
-
-	```markdown
-	---
-	name: Reviewer
-	description: Compare an IrisLab change with its acceptance criteria.
-	tools: [read, search]
-	---
-	Review the supplied diff without editing files.
-	For each issue, cite the file and line, explain the impact,
-	and suggest a fix. State what you could not verify.
-	```
-
-### Agent Skills
-
-An **agent skill** describes **how to complete a task**. While a custom agent defines a role, a skill gives that agent a set of steps it can reuse. You write the steps once in `SKILL.md` instead of repeating them in every prompt.
-
-A skill changes the steps an agent follows, not its permissions. For example, `performance-analysis` uses the Architect’s read-only Grafana tools.
-
-These skills are optional for implementation. To add a skill, create a folder under `.github/skills/` and save the example as `SKILL.md`. The `name` must match the folder name.
-
-=== "issue-assessment"
-
-	Compares the request with current behavior and the approved plan, then drafts a GitHub comment.
-
-	```markdown
-	---
-	name: issue-assessment
-	description: Use when assessing an IrisLab customer issue before implementation.
-	---
-	1. Summarize the request in one sentence.
-	2. Describe the current behavior. Cite files and lines.
-	3. Compare the proposed change with the plan and list affected components.
-	4. List acceptance criteria and open questions.
-	5. Return a draft GitHub comment in chat. Do not post it.
-	```
-
-=== "performance-analysis"
-
-	Compares history response sizes and API handling times across test runs.
-
-	```markdown
-	---
-	name: performance-analysis
-	description: Use when investigating slow IrisLab history reads or large responses.
-	---
-	1. Confirm the InfluxDB data source UID and labeled test intervals. Check Loki for errors.
-	2. Render available Grafana panels for each interval. If unavailable,
-	   ask for screenshots or exported measurements.
-	3. For each interval, create two Grafana Explore links using the supplied query for
-	   GET /api/v1/analyses. Change only the field: response_bytes or duration_ms.
-	4. Compare successful reads across intervals. Report size and handling time
-	   separately. Flag missing measurements. A link alone is not evidence.
-	```
-
-=== "trace-data"
-
-	Follows the history request from Streamlit through FastAPI to MongoDB and GridFS.
-
-	```markdown
-	---
-	name: trace-data
-	description: Trace a dashboard value from Streamlit to FastAPI.
-	---
-	1. Find the function that displays the value.
-	2. Follow the client call to the API route and service.
-	3. Identify database reads, image encoding and display limits. Do not edit files.
-	```
-
-### Instructions
-
-An **instruction** is a rule that tells a coding agent how to work in your project. You can save rules that apply across frontend features in `services/frontend/AGENTS.md` instead of repeating them in every prompt.
-
-For Task 1, the Developer can find the existing ownership checks in the API tests. Keep feature-specific rules such as `include_image=false` in the specification.
-
-### Frontend Instructions
-
-For Task 2, document the agreed design for **Previous** and **Next**. If you’re working on Task 1, skip to [Implement Tasks Sequentially](#implement-tasks-sequentially).
-
-Keep **working rules** separate from **visual guidelines**. Look at `render_dashboard()` in `services/frontend/app.py` and note how it displays captions, buttons, and analysis cards. Use those patterns to prepare two files in `services/frontend/`:
-
-=== "AGENTS.md"
-
-	```markdown
-	Reuse existing Streamlit controls and layouts.
-	Follow the dashboard patterns in DESIGN.md.
-	Keep HTTP requests in api/client.py.
-	```
-
-=== "DESIGN.md"
-
-	```markdown
-	Keep the dashboard's colors, text styles, and spacing.
-	Use captions for short summaries above the list.
-	Keep each analysis in a bordered card.
-	Give navigation buttons clear text labels and visible keyboard focus.
-	```
-
-!!! tip "Compare the results"
-	In two fresh chats, start from the same code and ask for a layout proposal for **Previous**, **Next**, and the page number. Give both chats the same prompt, but include the two frontend files only in the second. Which proposal reuses more of the dashboard, and which would need fewer manual changes?
-
-### Configure Custom Agents
-
-If you already [configured the agents in Section 01](./section-01.md#configure-the-building-blocks), skip to [Implement Tasks Sequentially](#implement-tasks-sequentially). Otherwise, set up the roles once for your project.
-
-1. Open `irislab-compose-project` as the workspace folder in VS Code. In **Explorer**, create `.github/agents/` at the project root if it does not exist.
-2. Create `architect.agent.md` in that folder. Copy the contents of the [Architect example](#custom-agents), including both `---` lines but not the surrounding code fences. Save the file.
-3. In **Chat → Configure Tools**, match the GitHub, MongoDB, and Grafana tools to the `tools` list. The example uses the [Docker MCP Gateway](../chapter-bonus/bonus-04.md#configure-the-mcp-servers). If you connected the servers separately, select the equivalent read-only tools in the agent editor and save your changes.
-4. Repeat step 2 for the **Developer** and **Reviewer** using their respective tabs and filenames. Keep command approvals enabled for the Developer.
-5. Open the Command Palette and run `Chat: Open Customizations`. Check that all three roles appear under **Agents**. In a new chat, select **Architect** from the agent picker and ask: “Which function handles `GET /api/v1/analyses`? Cite the file and line.” Open the cited route to verify the answer.
-
-!!! info "Optional agent handoff"
-	For an optional [handoff](https://code.visualstudio.com/docs/agent-customization/custom-agents#_handoffs), enable `chat.agentHost.handoffs.enabled` in User Settings and start a new chat. If the setting is unavailable, omit `request_agent_handoff` and the handoff instructions from the Architect example. Switch to the Developer manually instead.
+Each document takes time to review and can fall out of sync. Check new requirements against the issue. A plausible filter or default suggested by an agent is not a customer decision.
 
 ## Development Workflow
 
-### Implement Tasks Sequentially
+### Configure Spec Kit
 
-Start a new chat with the **Developer**. Attach your feature’s `tasks.md` or give its path so the Developer knows which feature you mean. The [Developer’s instructions](#custom-agents) tell it where to find the other files and tests. Replace `<task-id>` with the ID you approve.
+From the IrisLab root, run the [Specify CLI](https://github.github.io/spec-kit/installation.html). `--here` adds the Copilot integration to the current project. Review any overwrite prompt before accepting it.
 
-```text
-Implement only <task-id> from tasks.md.
+```bash
+uvx --from specify-cli specify init --here --integration copilot
 ```
 
-Use the examples below to check each task before approving the next one.
+Check the generated skills, scripts, and templates against the [project layout](#project-layout). In **Copilot Chat**, confirm the skills appear when you type `/speckit`. Run the following commands one at a time with an agent allowed to write the documents and run the reviewed scripts, not the read-only Architect.
+
+### Set the Constitution
+
+Use one constitution for both issues. Check existing principles before updating `.specify/memory/constitution.md`.
+
+```text
+/speckit-constitution Follow the project's coding conventions.
+Keep user interfaces simple and accessible by keyboard.
+Cover changes to user-facing behavior with automated tests.
+Document changes to public interfaces.
+```
+
+Check that the rules apply beyond this feature. A page size of five belongs in the specification, not the constitution.
+
+### Create the Specification
+
+Attach your checked report and put your reviewed prompt after `/speckit-specify`. Adapt the example to your evidence. Treat page sizes, filters, and sorting options beyond the original request as proposals until the customer confirms them.
 
 === "Task 1"
 
-	1. **List results without pictures (T001).** Check that the default v1 response still includes images in the original order. With `include_image=false`, verify that `id`, `created_at`, and `result` remain, `image_base64` is absent, and GridFS is never opened. Use a test double that fails on a file read.
-	2. **Fetch one original (T002).** For `GET /api/v1/analyses/{id}/image`, compare the bytes and content type with the uploaded PNG or JPEG. Verify that another user cannot retrieve it.
-	3. **Measure performance (T003).** Leave this task open until you [compare the responses in Section 04](./section-04.md#verify-the-change).
+    ```text
+    /speckit-specify Let users check their five latest results without downloading
+    older records or pictures. Let them request one original picture separately.
+    Keep existing clients working. Consider configurable page size, browsing
+    older results, date sorting, and filters for eye color, number of eyes
+    detected, and date range. Example: my ten latest green-eye results.
+    ```
 
 === "Task 2"
 
-	1. **Reproduce the issue (T001).** Run the [Playwright pagination test](./section-01.md#reproduce-the-issue) with 12 distinct analyses. Confirm that sign-in succeeds and the five newest cards appear, but older results are out of reach. Save the failure report for [Section 04](./section-04.md#verify-the-change).
-	2. **Add navigation (T002).** In `render_dashboard()`, keep the page number in Streamlit session state. Use **Next** and **Previous** to select five cards at a time, newest first. Pass the full history to `render_metrics()`.
-	3. **Check the boundaries (T003).** Rerun the same test after adding navigation. Check that **Previous** restores the same cards and that totals stay unchanged. Test empty, single-page, and multipage histories. Users should never be able to navigate past either end.
+    ```text
+    /speckit-specify Let users browse Recent analyses in place, newest first.
+    Next shows older results. Previous restores the same rows. With 12 analyses,
+    show pages of five, five, and two. Prevent navigation past either end.
+    Preserve dashboard totals and the full History view.
+    ```
 
-### Mark Completed Tasks
+Read `spec.md` and `checklists/requirements.md` together. The checklist checks whether the requirements are clear and testable. It cannot tell you whether the application passes.
 
-After each step, check the test results and mark only that step complete in `tasks.md`. Pause if the Developer proposes changing Streamlit for Task 1 or the API for Task 2. Check the proposal against `plan.md`.
+### Clarify Open Questions
 
-### Prepare for Testing
+Bring the questions from your report and any `[NEEDS CLARIFICATION]` markers to the customer.
 
-Keep the Developer’s test results with your task list. For dashboard pagination, save both the original failure report and the passing run. In [Section 04](./section-04.md), you’ll use these results to identify missing checks and verify the change.
+=== "Task 1"
+
+    Which filters are in scope? How does a client recognize the last page? Does the date range include both dates? What size or handling-time target would count as an improvement?
+
+=== "Task 2"
+
+    Should unavailable buttons be hidden or disabled? What should an empty list show? What happens if a new analysis arrives while someone browses older results?
+
+Record the agreed answers with the clarification command:
+
+```text
+/speckit-clarify
+```
+
+Check the revised criteria in `spec.md`. Leave unresolved decisions visible rather than accepting invented answers.
+
+### Plan the Change
+
+Use only the options approved above. The API example assumes the customer accepted the proposed filters and paging controls.
+
+=== "Task 1"
+
+    ```text
+    /speckit-plan Preserve the default v1 list, order, and images. With
+    include_image=false, return id, created_at, and result without opening GridFS.
+    Scope analyses to the signed-in user's user_id. Apply eye_color, eyes_detected,
+    from, to, sort, limit, and cursor before image reads. Use created_at and _id
+    together for stable date ordering. Return only the owner's original bytes
+    at GET /api/v1/analyses/{id}/image as image/png or image/jpeg, not JSON.
+    Test both response modes, ownership, filters, and page boundaries.
+    Leave Streamlit unchanged.
+    ```
+
+=== "Task 2"
+
+    ```text
+    /speckit-plan Keep the API unchanged. In services/frontend/dashboard.py,
+    keep the current page in Streamlit session state. Slice only Recent analyses
+    for Next and Previous. Keep all rows in History. Pass the full list to
+    dashboard_stats(history) and use render_cards() for the summary.
+    Test row order, boundaries, and unchanged totals with Playwright.
+    ```
+
+Check `plan.md` for affected files and the **Constitution Check**. Compare the choices in `research.md` with your report and the verification steps in `quickstart.md` with your baseline.
+
+### Check the Requirements
+
+Ask for a focused checklist. Open the new file under `checklists/` and resolve gaps in the specification before generating tasks.
+
+=== "Task 1"
+
+    ```text
+    /speckit-checklist Check image handling, compatibility, ownership, filters, and pagination.
+    ```
+
+=== "Task 2"
+
+    ```text
+    /speckit-checklist Check page size, row order, navigation at both ends,
+    empty history, dashboard totals, and the full History view.
+    ```
+
+### Break the Plan into Tasks
+
+Generate `tasks.md` for the selected feature:
+
+```text
+/speckit-tasks
+```
+
+Compare dependencies with these examples. Later sections use these IDs as shorthand. Map them to your actual IDs and include tests for every approved option.
+
+=== "Task 1"
+
+    ```markdown
+    - [ ] T001 Test v1 compatibility and add owner-scoped image-free history with agreed filters and paging.
+    - [ ] T002 Return one original picture and test owner-only access.
+    - [ ] T003 Compare response sizes and API handling times with Artillery and Grafana.
+    ```
+
+=== "Task 2"
+
+    ```markdown
+    - [ ] T001 Reproduce missing inline navigation with the baseline Playwright test.
+    - [ ] T002 Add Next and Previous only to Recent analyses.
+    - [ ] T003 Test boundaries, row order, unchanged totals, and full History.
+    ```
+
+### Check for Consistency
+
+Request a read-only comparison of the specification, plan, and tasks:
+
+```text
+/speckit-analyze
+```
+
+Review the chat report with the [Architect](./section-02.md#configure-the-architect). Trace each acceptance criterion to a task and a check.
+
+=== "Task 1"
+
+    Require tests for the unchanged default response and owner-only access to records and pictures. The image-free test must fail if the service opens a GridFS stream, even if the JSON omits the image.
+
+=== "Task 2"
+
+    Limit pagination to **Recent analyses**. Require checks for row identities and order, not just counts. Keep the API, full **History** view, and dashboard totals unchanged.
+
+Resolve conflicts and explicitly approve the ordered task IDs before handing them to the [Developer in Section 04](./section-04.md#configure-the-developer).
+
+### Implement the Feature
+
+Spec Kit offers `/speckit-implement` as an alternative. **Skip it for this exercise.** [Implement tasks sequentially](./section-04.md#implement-tasks-sequentially) instead so the same work doesn’t run twice.
+
+### Verify the Implementation
+
+After implementation, [verify the change in Section 05](./section-05.md#verify-the-change). Compare the API routes and tests with the agreed response modes, or compare `dashboard.py` and the browser report with the [manual pagination check](./section-02.md#check-dashboard-pagination).
+
+Optionally run `/speckit-converge` afterward to compare the implementation with the documents. Review any additions to `tasks.md` before approving more work. The report doesn’t replace the tests.
+
+## Useful Links
+
+- [GitHub Spec Kit Quickstart](https://github.github.io/spec-kit/quickstart.html)
+- [Spec Kit for GitHub Copilot](https://github.github.io/spec-kit/integrations/copilot.html)

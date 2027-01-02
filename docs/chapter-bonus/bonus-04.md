@@ -78,32 +78,19 @@ Use a read-only account for the training database. Grant only the permissions ne
 
 ### Configure the Gateway in VS Code
 
-1. Start Docker Desktop, enable the MCP Toolkit if needed, and create an IrisLab profile.
-2. Add GitHub to [investigate the issue](../chapter-05/section-01.md#analyse-the-issue), Grafana to [check the test results](../chapter-05/section-01.md#reproduce-the-issue), and MongoDB to inspect storage metadata. Add Context7 when you need library documentation.
-3. Add the following entry to `.vscode/mcp.json`, replacing `<your-profile>` with the profile identifier. Run VS Code where the Docker CLI is available.
-
-```json
-{
-  "servers": {
-    "MCP_DOCKER": {
-      "type": "stdio",
-      "command": "docker",
-      "args": ["mcp", "gateway", "run", "--profile", "<your-profile>"]
-    }
-  }
-}
-```
-
-VS Code launches the gateway; no separate terminal process is needed. Open **Chat → Configure Tools** and expand **MCP_DOCKER** to inspect the available tools.
+1. In Docker Desktop’s classic interface, open **MCP Toolkit → Profiles**. Reuse your IrisLab profile or follow [Set Up Docker MCP Gateway](../chapter-05/section-01.md#set-up-docker-mcp-gateway) to create one.
+2. In **Catalog**, use **Add to** to add any missing servers to the profile. Use GitHub to [investigate the issue](../chapter-05/section-02.md#analyse-the-issue), Grafana to [measure the baseline](../chapter-05/section-02.md#reproduce-the-issue), and MongoDB to inspect storage metadata. Add Context7 only if you need library documentation.
+3. In **Clients**, select **Connect** next to Visual Studio Code and choose the IrisLab profile when prompted.
+4. In the local VS Code window, open **Extensions** and look for **MCP_DOCKER** under installed MCP servers. A local connection does not confirm access from a Dev Container.
 
 ### Configure the MCP Servers
 
-Open the IrisLab profile in Docker MCP Toolkit. Follow the steps in each tab and run the final check in Copilot Chat. Keep secrets out of chat and version control.
+Open the IrisLab profile in Docker MCP Toolkit. For each server you added, follow its tab and run the check in Copilot Chat. Inspect the tool call and its result. Keep secrets out of chat and version control.
 
 Before configuring MongoDB or Grafana:
 
 - Start the [IrisLab development stack](../chapter-01/section-04.md#development-workflow).
-- Run `docker compose ps` from the project root to confirm the services are running.
+- In Docker Desktop, open **Containers**, expand the IrisLab Compose project, and confirm that `mongodb` and `grafana` are running.
 
 === "Context7"
 
@@ -134,6 +121,6 @@ Before configuring MongoDB or Grafana:
         - Docker Desktop: `http://host.docker.internal:3001`
         - IrisLab Compose network: `http://grafana:3000`
     - Use a Grafana service account with the **Viewer** role. Save its token in the toolkit's secret field. Keep the account read-only.
-    - **Check:** Give the Architect the InfluxDB data source UID from the data source settings URL and ask for its name. Compare the answer with Grafana, then [check the test results](../chapter-05/section-01.md#reproduce-the-issue).
+    - **Check:** Copy the InfluxDB data source UID from the Grafana settings URL. Ask Copilot to use the Grafana tool to look up its name. Compare the result with Grafana, then [check the baseline](../chapter-05/section-02.md#reproduce-the-issue).
 
-Apply these tools in [AI-Assisted Testing](../chapter-05/section-04.md#verify-the-change).
+Apply these tools in [AI-Assisted Testing](../chapter-05/section-05.md#verify-the-change).

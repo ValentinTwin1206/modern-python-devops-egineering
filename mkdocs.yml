@@ -94,11 +94,12 @@ nav:
   - Chapter 05:
       - Overview: chapter-05/index.md
       - Sections:
-        - Section 01: chapter-05/section-01.md
-        - Section 02: chapter-05/section-02.md
-        - Section 03: chapter-05/section-03.md
-        - Section 04: chapter-05/section-04.md
-        - Section 05: chapter-05/section-05.md
+        - 01 · AI-SDLC Workplace: chapter-05/section-01.md
+        - 02 · AI-Assisted Analyzation: chapter-05/section-02.md
+        - 03 · AI_Assisted Specification-Driven Development: chapter-05/section-03.md
+        - 04 · AI-Assisted Implementation: chapter-05/section-04.md
+        - 05 · AI-Assisted Testing: chapter-05/section-05.md
+        - 06 · AI-Assisted Code Review: chapter-05/section-06.md
   - Bonus:
       - Overview: chapter-bonus/index.md
       - Sections:

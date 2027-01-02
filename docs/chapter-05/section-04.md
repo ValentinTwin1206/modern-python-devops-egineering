@@ -1,162 +1,211 @@
-# AI-Assisted Testing
+# AI-Assisted Implementation
 
-**Testing** checks whether a change behaves as expected. **Monitoring** tracks measurements such as response size and handling time. Together with logs, these measurements help you explain what happened during a test.
+Implement one approved task at a time. Start with the [reviewed tasks from Section 03](./section-03.md#break-the-plan-into-tasks) and the [reproduction evidence from Section 02](./section-02.md#reproduce-the-issue). Check each diff and its tests against the specification before approving the next task.
 
 ## Applied Project
 
-Follow the tab for your [assigned issue](./section-01.md#applied-project).
+Open `tasks.md` for your [assigned issue](./section-02.md#applied-project). Find the first unfinished task whose dependencies are complete. Use the IDs in your file, which may differ from these examples.
 
 === "Task 1"
 
-	Verify that [image-free history](./section-03.md#implement-tasks-sequentially) returns the same results and that only the owner can download an original picture. Use Artillery and Grafana to measure the change in response size and API handling time.
+    For slow API responses, preserve the existing client contract before measuring the new option.
+
+    ```markdown
+    - [ ] T001 Test v1 compatibility and add owner-scoped image-free history with agreed filters and paging.
+    - [ ] T002 Return one original picture and test owner-only access.
+    - [ ] T003 Compare response sizes and API handling times with Artillery and Grafana.
+    ```
 
 === "Task 2"
 
-	Compare the [original failing Playwright run](./section-03.md#implement-tasks-sequentially) with the updated dashboard. Check that users can browse all results without changing the totals.
+    For dashboard pagination, reproduce the missing controls before changing the view.
+
+    ```markdown
+    - [ ] T001 Reproduce missing inline navigation with the baseline Playwright test.
+    - [ ] T002 Add Next and Previous only to Recent analyses.
+    - [ ] T003 Test boundaries, row order, unchanged totals, and full History.
+    ```
+
+### Project Layout
+
+These files connect the approved plan to the code and tests. The feature directory and reproduction test names are examples from your workspace, not files supplied by IrisLab.
+
+```text
+irislab-compose-project/
+├── CONTRIBUTING.md
+├── .github/agents/
+│   ├── architect.agent.md                  # Investigation and task review
+│   └── developer.agent.md                  # Approved implementation tasks
+├── clients/cli/skills/irislab-cli/SKILL.md  # Existing CLI skill
+├── specs/001-history-pagination/            # Example Spec Kit output
+│   ├── spec.md
+│   ├── plan.md
+│   └── tasks.md
+├── tests/
+│   ├── load/history-repro.yml               # Example Task 1 scenario
+│   └── e2e/history-pagination.spec.mjs       # Example Task 2 test
+└── services/
+    ├── frontend/
+    │   ├── app.py                           # Selects the view
+    │   ├── dashboard.py                     # Renders the rows and totals
+    │   └── api/client.py                    # HTTP client
+    └── api/
+        ├── tests/test_api.py
+        └── src/irislab_api/
+            ├── api/routes/analysis.py       # FastAPI endpoints
+            ├── schemas/analysis.py          # Response fields
+            └── services/analysis.py         # MongoDB and GridFS reads
+```
 
 ## Building Blocks
 
-### Repeatable Regression Tests
+### Contribution Guide
 
-A **regression test** checks that a change hasn’t broken existing behavior. Use **pytest** to compare API responses and **Playwright** to check what users see. You can also write a test for a missing feature. Once the feature works, keep the test to catch regressions.
+Read **Workflow: GitHub Flow** in `CONTRIBUTING.md`. In the VS Code branch picker, select the short-lived feature branch from Section 03. If Spec Kit didn’t create one, choose **Create new branch from...**, select `main`, and enter a name such as `feat/history-pagination`.
 
-### Playwright Test Agents
+Check the branch and existing changes in **Source Control**. Keep the pull request focused on the issue, its tests, and documentation. Keep `spec.md`, `plan.md`, and `tasks.md` together so the Developer can compare each task with its acceptance criteria and technical decisions.
 
-[Playwright Test Agents](https://playwright.dev/docs/test-agents) help you turn a user action into a browser test. Once you save the test, CI can run it without an AI agent.
+### Custom Agent: Developer
 
-| Agent | What it does | What you check |
-|---|---|---|
-| Planner | Explores the running app and writes a Markdown test plan. | Does the plan distinguish current behavior from expected behavior? |
-| Generator | Turns the plan into code and tries the steps in the browser. | Does the test identify the expected results, not just count cards? |
-| Healer | Replays a failed test and suggests a repair. | Is the test outdated, or is the feature missing or broken? |
+The **Developer** turns one approved task into a scoped code change and matching tests. Unlike the [Architect](./section-02.md#custom-agent-architect), which investigates and checks the plan, it can edit files and execute project commands. It follows the specification and technical decisions, reports the diff and test results, and stops for your review before the next task.
+
+The existing project agent file defines this role. Its YAML header names the agent, describes its purpose, and selects its tools. The instructions below the header limit the work to an approved task; they don't authorize publication or changes to the plan.
+
+```markdown title=".github/agents/developer.agent.md"
+---
+name: Developer
+description: Implement one approved IrisLab task.
+tools: [read, search, edit, execute]
+---
+Read and follow CONTRIBUTING.md at the repository root and any applicable project instructions.
+Read the approved task in tasks.md and the spec.md and plan.md in the same directory.
+Find the relevant tests in the repository and run them after making changes.
+Implement only the approved task. Ask before changing the plan.
+Report changed files and test results, then stop for review.
+Do not publish changes.
+```
+
+### Agent Skills
+
+IrisLab includes a CLI skill in `clients/cli/skills/irislab-cli/`. Use it as a format example, not as an implementation guide for the API or dashboard. For a [reusable procedure](./section-01.md#building-blocks), optionally save one of the following examples as `.github/skills/<name>/SKILL.md`, matching the folder to the `name` field. Ask the Architect to use it and check the evidence it returns. A skill doesn’t grant extra tools.
+
+For the initial GitHub issue investigation, reuse [issue-assessment from Section 02](./section-02.md#skill-issue-assessment). The examples below support data tracing and performance comparisons during implementation and testing.
+
+=== "performance-analysis"
+
+    Compare history response sizes and API handling times across labeled runs using the [history query](./section-02.md#history-response-size).
+
+    ```markdown
+    ---
+    name: performance-analysis
+    description: Use when investigating slow IrisLab history reads or large responses.
+    ---
+    1. Confirm the InfluxDB data source UID and labeled test intervals. Check Loki for errors.
+    2. Render available Grafana panels for each interval. If unavailable,
+       ask for screenshots or exported measurements.
+    3. For each interval, create two Grafana Explore links using the supplied query for
+       GET /api/v1/analyses. Change only the field: response_bytes or duration_ms.
+    4. Compare successful reads across intervals. Report size and handling time
+       separately. Flag missing measurements. A link alone is not evidence.
+    ```
+
+=== "trace-data"
+
+    Follow a dashboard value from Streamlit through FastAPI to MongoDB and GridFS.
+
+    ```markdown
+    ---
+    name: trace-data
+    description: Trace a dashboard value from Streamlit to FastAPI.
+    ---
+    1. Find the function that displays the value.
+    2. Follow the client call to the API route and service.
+    3. Identify database reads, image encoding and display limits. Do not edit files.
+    ```
+
+### Frontend Instructions
+
+For Task 1, keep API decisions such as `include_image=false` in the specification. Check the existing history, authentication, and owner-scoped get and delete tests in `services/api/tests/test_api.py`, then skip to [Implement Tasks Sequentially](#implement-tasks-sequentially).
+
+For Task 2, inspect `render_dashboard()` and `render_analysis_row()` in `services/frontend/dashboard.py`. Before adding instructions, ask for a layout proposal for **Previous**, **Next**, and the page number in a fresh chat. Request no edits. Then prepare both files below in `services/frontend/`.
+
+Put working rules in the first file so the Developer knows where changes belong.
+
+```markdown title="services/frontend/AGENTS.md"
+Reuse existing Streamlit controls and layouts.
+Follow the dashboard patterns in DESIGN.md.
+Keep HTTP requests in api/client.py.
+```
+
+Put the agreed visual guidelines in the second file.
+
+```markdown title="services/frontend/DESIGN.md"
+Keep the dashboard's colors, text styles, and spacing.
+Use captions for short summaries above the list.
+Keep each recent analysis in a bordered card.
+Give navigation buttons clear text labels and visible keyboard focus.
+```
+
+Repeat the same prompt in another fresh chat with the same application code. Attach both files explicitly. Which proposal reuses more of the dashboard and needs fewer manual changes?
 
 ## Development Workflow
 
-### Install Playwright Agents
+### Configure the Developer
 
-In VS Code 1.105 or later, follow the [Chapter 4 setup](../chapter-04/section-03.md#prepare-the-setup) and open the [IrisLab Dev Container](../chapter-04/section-03.md#create-the-environment). The container installs Playwright with the project’s test dependencies.
+1. **VS Code workspace:** Open `irislab-compose-project` in its Dev Container. In Explorer, open the existing `.github/agents/developer.agent.md`. Compare its header and instructions with the [Developer definition](#custom-agent-developer), preserving any applicable project rules. Don't create a duplicate agent.
+2. **Command Palette:** Run `Chat: Open Customizations`. Confirm that **Developer** appears under **Agents**, then select it in a new chat. If it isn't listed, check the file location and YAML header and save the file again.
+3. **Chat → Configure Tools:** Verify that reads, searches, edits, and command execution are available. Keep command approvals enabled and omit unrelated MCP tools. Check that commands will run in the Dev Container rather than on the host.
+4. **Task review:** Give the Architect the specification, plan, and task list. Ask it to check the first eligible task against the evidence. Resolve discrepancies yourself before approving a task ID.
+5. **Configuration check:** Attach the feature’s `tasks.md` to the Developer and ask it to summarize the eligible task, applicable instructions, and intended test commands without editing files or running anything. Compare its answer with the task and plan before starting implementation.
 
-From the repository root in the container, check that Playwright is version 1.56 or later:
+!!! info "Optional agent handoff"
+        If your VS Code version supports [handoffs](https://code.visualstudio.com/docs/agent-customization/custom-agents#_handoffs) through `chat.agentHost.handoffs.enabled`, enable it in User Settings. Add `request_agent_handoff` to the Architect’s `tools` list and append the following instructions below its Markdown body:
 
-```bash
-npx playwright --version
+        ```text
+        Only after explicit approval of a task ID, call request_agent_handoff:
+        - Label: Start implementation
+            Agent: Developer
+            Prompt: Implement only the approved task. Include its ID and tasks.md path in your summary.
+        ```
+
+        Start a fresh chat to pick up the change. Check the task ID and path before accepting the handoff. If the setting or tool is unavailable, leave the Architect unchanged and select **Developer** manually. Use only one path to start the task.
+
+### Implement Tasks Sequentially
+
+Use the [configured Developer](#configure-the-developer) through the handoff or a new chat. Attach your feature’s `tasks.md` or supply its path. Replace `<task-id>` with the single ID you approve and confirm the scope before allowing edits or commands.
+
+```text
+Implement only <task-id> from the attached tasks.md. Follow the adjacent
+spec.md and plan.md. Report the diff, tests run, results, and anything
+you couldn’t verify. Stop for my review.
 ```
 
-Generate the agent definitions for VS Code:
-
-```bash
-npx playwright init-agents --loop=vscode --config=tests/playwright.config.mjs
-```
-
-### Configure in VS Code
-
-The installation command creates the agent definitions and registers the `playwright-test` server in `.vscode/mcp.json`. If the agents already use the IrisLab configuration, skip to [Automate the Checks](#automate-the-checks).
-
-1. Open `.vscode/mcp.json` and find `playwright-test` under `servers`. IrisLab keeps its browser settings in `tests/`, so append `"--config=tests/playwright.config.mjs"` to the server’s `args` list if it’s missing. Leave the other servers unchanged.
-2. Open the Command Palette and run **MCP: List Servers**. Select **playwright-test** and choose **Start** or **Restart**. Review the command before trusting the server.
-3. Open the agent picker in VS Code Chat. Look for **Planner**, **Generator**, and **Healer**. If they’re missing, run **Developer: Reload Window** and check again.
-
-### Automate the Checks
+Compare the diff and test output with the approved task before continuing. If you reproduced the issue manually, prepare the corresponding regression test before changing application behavior.
 
 === "Task 1"
 
-	Ask the **Developer** to check the existing API tests before adding new ones:
+    1. **List results without pictures (T001).** Verify that the default v1 response still includes images and preserves field values and order. For `include_image=false`, check that `id`, `created_at`, and `result` remain and `image_base64` is absent, not null. Use a test double that fails if the service opens a GridFS download stream. Removing the field after `_history_item()` reads and encodes the image wouldn’t avoid the read.
 
-	```text
-	Use pytest to compare the default history response with include_image=false.
-	Check that IDs, order and results match. Only the default should include
-	image_base64. Fail the test if the image-free request reads from GridFS.
-	Check that the owner can download an original PNG or JPEG with matching
-	bytes and content type, and that another user cannot download it.
-	Add only missing checks. Run the relevant tests and report the results.
-	```
+        Test both modes with two accounts. Verify that each sees only its own analyses. Check the [approved filters and paging controls](./section-03.md#plan-the-change) before image reads. Include equal timestamps to catch skipped or repeated results at a page boundary.
+
+    2. **Fetch one original (T002).** For the proposed `GET /api/v1/analyses/{id}/image`, compare the bytes and content type with the uploaded PNG or JPEG. Test that another user can’t retrieve it and that unauthenticated requests fail. Existing ownership tests don’t cover the new endpoint.
+    3. **Measure performance (T003).** Leave this task open until you [compare the responses in Section 05](./section-05.md#verify-the-change). Passing API tests don’t establish a reduction in handling time.
 
 === "Task 2"
 
-	Reuse the training account and Playwright test from Section 03. Keep the 12 distinct analyses unchanged. Record their expected order, newest first, and the totals for the full history.
+    1. **Reproduce the issue (T001).** Run the [baseline Playwright test](./section-02.md#reproduce-the-issue) with 12 distinct analyses. Confirm that sign-in succeeds, History shows all 12, and the five newest rows appear on the dashboard. Save the failure at the missing inline navigation, not a setup failure.
+    2. **Add navigation (T002).** In `dashboard.py`, keep the page number in Streamlit session state. In `render_dashboard()`, page only **Recent analyses** using `RECENT_LIMIT`. Keep **History** unsliced. Compute `dashboard_stats(history)` from the full list and keep `render_cards()` showing the full-list statistics.
+    3. **Check the boundaries (T003).** Rerun the same test. Check empty, single-page, and multipage histories. With 12 results, verify five, five, and two rows, newest first, without gaps or duplicates. **Previous** must restore the same rows. Check both navigation limits, unchanged totals, and the complete **History** view.
 
-### Plan the Browser Test
+### Mark Completed Tasks
 
-A **seed test** gives the Planner a starting point. Reuse the sign-in setup from `tests/e2e/app.spec.mjs` to open the dashboard with an isolated training account. Keep credentials out of chat.
+Inspect the changed files and actual test output, not just the Developer’s summary. For a reproduction task, the expected failure is the evidence. For a fix, check the passing run against that failure. If the Developer proposes changing Streamlit for Task 1 or the API for Task 2, pause and compare the proposal with `plan.md`.
 
-In VS Code Chat, select **Planner** and attach the seed test and `tests/playwright.config.mjs`:
+Mark only the verified task `[x]` in `tasks.md`. Leave blocked or unmeasured work unchecked. Approve the next eligible ID explicitly.
 
-=== "Task 1"
+### Prepare for Testing
 
-	```text
-	Plan one dashboard test. Upload tests/samples/blue-eyes.png and identify
-	the new result in Recent analyses. Reload and find the same result again.
-	Explain how to distinguish it from earlier uploads of the same sample.
-	Save the steps and expected results in specs/dashboard-history.md.
-	```
+Keep the reviewed diff, task IDs, test commands, and results together. For Task 1, retain the original scenario, data conditions, and measurement interval for the open T003 comparison. For Task 2, keep both the original failure and the passing run with the same 12 analyses.
 
-=== "Task 2"
+Use this evidence to [verify the change in Section 05](./section-05.md#verify-the-change).
 
-	Attach the existing test, the [manual pagination check](./section-01.md#check-dashboard-pagination), and your ordered list of results.
-
-	```text
-	Review the existing test for Recent analyses. Identify missing checks for
-	card order, Next and Previous, page boundaries, and unchanged totals.
-	Include empty and single-page histories as separate cases.
-	Save the plan in specs/dashboard-pagination.md.
-	```
-
-### Generate and Run the Browser Test
-
-Give **Generator** the approved plan and seed test. Prefer [locators](https://playwright.dev/docs/locators) that find controls by role or label rather than by position.
-
-=== "Task 1"
-
-	Ask Generator to extend the existing dashboard test in `tests/e2e/`. Check that it finds the specific upload after reload. A check for any result could pass even if the upload failed.
-
-=== "Task 2"
-
-	```text
-	Add only the missing Playwright checks. Do not edit the application.
-	Check the 12 expected results in order across pages of five, five, and two.
-	Use Next twice, then Previous twice. Verify the same cards on the way back
-	and check that navigation stops at either end. Check totals against the
-	full history on every page. Use separate accounts for empty and single-page
-	histories. Do not skip missing controls.
-	```
-
-	If a required button is missing, record the failing step and report it to the **Developer**.
-
-[Run the GUI tests](../chapter-04/section-03.md#run-the-gui-tests) and confirm that the expected checks ran. If you suspect a test problem, give **Healer** the test name and failure report. Review any proposed repair before rerunning the test.
-
-!!! warning "Keep the expected result"
-	A renamed heading may need a new locator. A missing upload or an unimplemented **Next** button is not a locator problem. Don’t accept a skipped test or a weaker check to get a passing run.
-
-### Verify the Change
-
-=== "Task 1"
-
-	**Compare the responses (T003).** Once all uploads finish, ask the **Developer** to run the comparison. Grafana’s metrics omit the query string, so the two runs need separate time intervals.
-
-	```text
-	Use Artillery to send five GET /api/v1/analyses requests, then five
-	with ?include_image=false. Use the same account and client without uploads.
-	Check that IDs, order, and results match and only the default response
-	includes image_base64. Save both reports and label each run with its
-	response mode, start time, end time, and time zone.
-	```
-
-	Give the **Architect** both labeled intervals, the InfluxDB data source UID, and the [Section 01 query](./section-01.md#history-response-size). If you haven’t configured the [performance analysis skill](./section-03.md#agent-skills), omit the slash command.
-
-	```text
-	/performance-analysis Compare response_bytes and duration_ms across the runs.
-	Link both charts in Grafana Explore for each interval. Check Loki for failures.
-	Flag missing or extra reads. If you can’t see the values, ask for an export.
-	```
-
-	Check the Architect’s conclusions against the charts and successful requests. A missing `Content-Length` can leave `response_bytes` empty; don’t count it as zero. If only the response size fell, report less traffic, not a faster dashboard. Save the measurements and mark T003 complete only if the evidence meets your acceptance criteria.
-
-=== "Task 2"
-
-	1. Open the failure report from Section 03. Check that the test reached the five newest cards but could not reach older results.
-	2. In the latest report, confirm that **Next** now shows five older results and then the last two. Check that navigation stops at both ends.
-	3. Check that all 12 results appear exactly once on the forward trip, **Previous** restores each page, and the totals never change. Save both reports for review.
-
-	If the reports disagree with what you see, repeat the [manual pagination check](./section-01.md#check-dashboard-pagination) with the same account.
-
-Attach the test reports and any relevant charts and time windows to the pull request for [AI-assisted review](./section-05.md).
