@@ -2,6 +2,21 @@
 
 Integration tests verify that connected parts of an application work together in a running system. They exercise workflows that cross service boundaries, such as signing in through an identity provider, submitting a request through a frontend, and checking the API response. IrisLab's `integration.yml` tests the frontend and API against the same Compose services with Playwright and Artillery.
 
+## Building Blocks
+
+Native AMD64 and ARM64 runners each use the Dev Containers CI action to build and start a Compose stack. By default, the API image installs published IrisLab Tools and pAIguard packages. A manual run with `build_libs` enabled builds those libraries from the checkout instead. Both modes build the API image.
+
+The workflow waits for the backend and frontend to become ready before running either test suite. Playwright uses Chromium to check what a user can do through the frontend. Artillery uses a browser to sign in and then exercises an authenticated API upload. Trivy examines the built service images for known vulnerabilities, a separate check from whether the services work together.
+
+| Building block | What it does | Role in this workflow |
+| --- | --- | --- |
+| Native runners, Dev Containers CI, and Compose | Build and start the services on each architecture. | Exercise a stack built from the checkout on AMD64 and ARM64. |
+| `build_libs` | Switches the API build from published libraries to checkout builds. | Lets a manual run test unreleased library changes. |
+| Readiness checks | Wait for the backend and frontend to respond. | Prevent tests from starting while services are still coming up. |
+| Playwright | Runs browser assertions against the frontend. | Checks user journeys through the running stack. |
+| Artillery | Runs a browser-authenticated API smoke scenario. | Checks that a user can submit an authenticated API request. |
+| Trivy | Scans locally built service images. | Checks for known vulnerabilities in the images tested by CI. |
+
 ## Target Workflow
 
 The target workflow that implements the *Integration Tests* of `irislab` is [`integration.yml`](https://github.com/ValentinTwin1206/irislab/blob/b4619753d607f8c9852e42d2a16ff73ab61db362/.github/workflows/integration.yml), which builds the Compose stack on native AMD64 and ARM64 runners. It runs the Playwright GUI suite and an Artillery API smoke scenario, then scans the locally built service images. Together these checks tell contributors whether the assembled application works across service boundaries on each architecture.
@@ -65,6 +80,8 @@ on:
         default: false
 ```
 
+- `build_libs` - Builds IrisLab Tools and pAIguard from the checkout when enabled on a manual run. The default is `false`.
+
 ### Workflow Steps
 
 #### Read the production API build argument
@@ -87,8 +104,11 @@ Each runner needs the version of IrisLab Tools to install in the production API 
     echo "IRISLAB_TOOLS_VERSION=$version" >> "$GITHUB_ENV"
 ```
 
-- `run` installs the root dev tools from the lockfile and uses their Poe task to read the recipe.
-- `GITHUB_ENV` makes `IRISLAB_TOOLS_VERSION` available to the later Compose build. This is a library version, not an API image tag.
+- `--locked` - Requires uv to use the existing lockfile without changing it.
+- `--only-group` - Installs just the `dev` dependency group for the lookup.
+- `-q` - Runs Poe quietly so the shell can capture the recipe version without task logging.
+
+The step installs the root development tools and uses their Poe task to read the recipe. It writes `IRISLAB_TOOLS_VERSION` to `GITHUB_ENV` for the later Compose build. This is a library version, not an API image tag.
 
 #### Build, run and test the stack
 
@@ -136,9 +156,12 @@ On AMD64 (`ubuntu-latest`) and ARM64 (`ubuntu-24.04-arm`), the same action start
       exit "$status"
 ```
 
-- `uses` runs the pinned Dev Containers CI action. `with.configFile` selects [the integration configuration](https://github.com/ValentinTwin1206/irislab/blob/b4619753d607f8c9852e42d2a16ff73ab61db362/.devcontainer/integration/devcontainer.json), whose `dockerComposeFile` points to `../../compose.yml`. Its `runServices` starts the development shell, backend, frontend, MongoDB, Keycloak and supporting services. Tests run in `/workspace` in the `devcontainer` service, not inside `backend`.
-- The step's `env` selects the architecture, Dockerfile and browser installation. `with.env` instead passes test settings into the running shell, including where Playwright should write artifacts.
-- `push: never` prevents image publication; it does not disable building. `runCmd` waits for both readiness endpoints, then records failures from either suite. A GUI failure does not suppress the smoke test.
+- `configFile` - Selects [the integration configuration](https://github.com/ValentinTwin1206/irislab/blob/b4619753d607f8c9852e42d2a16ff73ab61db362/.devcontainer/integration/devcontainer.json), which points to `../../compose.yml`.
+- `push` - Uses `never` to prevent image publication while still allowing builds.
+- `env` - Passes test settings into the running shell, including where Playwright should write artifacts.
+- `runCmd` - Waits for both readiness endpoints and runs both suites. A GUI failure does not suppress the smoke test, and either failure makes the command fail.
+
+The step's environment variables select the architecture, Dockerfile, and browser installation before the pinned Dev Containers CI action starts the stack. The configuration's `runServices` starts the development shell, backend, frontend, MongoDB, Keycloak, and supporting services. Tests run in `/workspace` in the `devcontainer` service, not inside `backend`.
 
 **Is the API rebuilt?** Yes, on a fresh runner that reaches stack startup. In [the root Compose file](https://github.com/ValentinTwin1206/irislab/blob/b4619753d607f8c9852e42d2a16ff73ab61db362/compose.yml), `backend.build.context` is `./services/api`, and `dockerfile` is `${IRISLAB_API_DOCKERFILE:-Dockerfile}`. Compose builds the API image from the checkout and starts it; it does not simply pull a released API image or require every layer to be rebuilt without cache. The frontend has a separate `./services/frontend` build context.
 
@@ -151,12 +174,6 @@ The [Playwright suite](https://github.com/ValentinTwin1206/irislab/blob/b4619753
 Artillery controls how many users run a scenario. Its Playwright engine performs the browser login, then the helper uses an access token to call the API at `http://backend:8080`. Compose resolves `backend` directly on the service network. Artillery does not read the GUI suite's Playwright config, so [`tests/load/smoke.yml`](https://github.com/ValentinTwin1206/irislab/blob/b4619753d607f8c9852e42d2a16ff73ab61db362/tests/load/smoke.yml) sets its own Chromium hostname rules. It specifies one arrival and one upload, and checks that no virtual user failed.
 
 The scenario's `ensure` condition, `vusers.failed == 0`, makes a failed user fail the smoke test.
-
-### Workflow Results
-
-After a successful stack step, Trivy scans both service images. If the step fails without cancellation, the workflow checks which images exist and selects each available image for scanning. A [version-loader failure](section-06.md#workflow-results) happens earlier, before the action builds the stack.
-
-Look for `playwright-report-amd64` or `playwright-report-arm64` in the run's artifacts when report files exist. If readiness failed, the browser suites never started. If readiness succeeded, inspect the failing assertion or smoke scenario. The workflow uses development examples rather than publishing secrets. The [tests guide](https://github.com/ValentinTwin1206/irislab/blob/b4619753d607f8c9852e42d2a16ff73ab61db362/tests/README.md) also describes optional load scenarios beyond these two CI suites.
 
 ### Run the Commands Locally
 
